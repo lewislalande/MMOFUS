@@ -1,5 +1,5 @@
 {
-  "name": "mmo-tactique",
+  "name": "mmofus",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,14 +10,18 @@
     "apps/*"
   ],
   "scripts": {
+    "start": "npm run build && npm start -w @mmo/server",
+    "dev": "npm run dev -w @mmo/client",
+    "dev:serveur": "npm run dev -w @mmo/server",
+    "build": "npm run build -w @mmo/client",
+    "build:demo": "npm run build -w @mmo/client -- --mode demo",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev": "npm run dev -w @mmo/client",
-    "build": "npm run build -w @mmo/client",
     "demo": "node tools/demo.ts",
     "equilibrage": "node tools/balance.ts"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

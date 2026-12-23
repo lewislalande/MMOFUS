@@ -115,3 +115,4 @@ export function loadContent(raw: RawContent = rawContent): Content {
   }
   return content;
 }
+export { loadWorld } from "./world.ts";

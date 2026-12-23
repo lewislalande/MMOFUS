@@ -1,38 +1,58 @@
-# MMORPG tactique : combat jouable (étapes 1 et 2)
+# MMOFUS
 
-Il faut Node.js 22.18 ou plus récent. Dans ce dossier :
+MMORPG tactique en 2D : on incarne une créature dans un monde corrompu que les humains ont fui.
 
-```
-npm install
-npm run dev            # lance le jeu dans le navigateur
-npm run build          # crée apps/client/dist/index.html, une page autonome
-npm test               # vérifie les règles
-npm run demo           # raconte un combat en texte
-npm run demo -- 12     # un autre combat (graine 12)
-npm run equilibrage    # simule 500 combats par situation
-```
+## Jouer
+
+Il faut [Node.js](https://nodejs.org) 22.18 ou plus récent.
+
+- **Windows :** double-clique sur `jouer.bat`.
+- **Mac ou Linux :** lance `./jouer.sh`.
+- **À la main :** `npm install`, puis `npm start`.
+
+Ouvre ensuite <http://localhost:2567>. Les personnes sur le même réseau utilisent l'adresse affichée dans la fenêtre du serveur. Le jeu s'arrête quand cette fenêtre est fermée.
+
+Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt appuyé.
+
+## Où en est le jeu
+
+| Étape | État |
+| --- | --- |
+| Moteur de combat | Fait |
+| Combat solo dans le navigateur | Fait, page « S'entraîner » |
+| Monde partagé : village, terres corrompues, monstres visibles | Fait |
+| Lancer et rejoindre un combat depuis le monde | À faire |
+| Groupes | À faire |
+| Comptes et sauvegarde sur disque | À faire |
+| Quêtes du sage, points à répartir | À faire |
+
+Pour l'instant, la position d'un joueur est gardée tant que le serveur tourne. Les bâtiments n'ont pas encore de fonction.
 
 ## Modifier le jeu sans toucher au code
 
 Tout est dans `packages/content/data` :
 
+- `world.json` : carte, bâtiments et groupes de monstres. `.` herbe, `:` chemin, `,` terre corrompue, `;` route, `T` arbre, `x` arbre mort, `r` ruine, `o` gravats, `~` acide
 - `rules.json` : PA, PM, durée des tours, brûlure, expérience, baies
-- `spells.json` : sorts
-- `creatures.json` et `monsters.json` : statistiques
-- `elements.json` : forces et faiblesses
-- `encounters.json` : groupes de monstres et difficulté
+- `spells.json`, `creatures.json`, `monsters.json`, `elements.json`
+- `encounters.json` : composition et difficulté des groupes
 - `arenas.json` : `.` sol, `#` rocher, `o` trou, `P` départ joueur, `M` départ monstre
 
-Une erreur dans ces fichiers est signalée au démarrage.
+Une erreur dans ces fichiers est signalée au démarrage. Les dessins sont dans `apps/client/src/sprites.ts` et `world-art.ts`.
 
-## Organisation
+## Développer
 
-- `packages/game-core` : règles, sans réseau ni affichage
-- `apps/client` : affichage (Phaser) et interface
+```
+npm run dev:serveur    # serveur, relancé à chaque changement
+npm run dev            # page du jeu, dans un second terminal
+npm test               # tests des règles, de la carte et du serveur
+npm run typecheck
+npm run equilibrage    # simule des centaines de combats
+npm run build:demo     # combat solo en une seule page HTML
+```
+
+- `packages/game-core` : règles du combat et des déplacements, sans réseau ni affichage
 - `packages/content` : valeurs du jeu et leur vérification
-- `tools` : démonstration et simulation d'équilibrage
-- `docs` : plan de cette étape
-
-Les dessins provisoires sont dans `apps/client/src/sprites.ts`.
-
-Le monde partagé, le multijoueur et la sauvegarde sur serveur arrivent aux étapes suivantes.
+- `packages/protocol` : messages entre le navigateur et le serveur
+- `apps/server` : serveur Colyseus. Il décide de tout ; le navigateur n'envoie que des intentions
+- `apps/client` : affichage Phaser et interface

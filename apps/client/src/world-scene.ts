@@ -1,0 +1,244 @@
+import Phaser from "phaser";
+import type { Content, Pos, World } from "@mmo/game-core";
+import { inSafeZone, WALK_SPEED, WORLD_TICK_MS, walk } from "@mmo/game-core";
+import type { MoveInput, WorldView } from "@mmo/protocol";
+import { boardSpriteUrl, SPRITE_IDS } from "./sprites.ts";
+import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
+
+const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
+const LEVELS: Record<string, string> = { facile: "#a6e88c", moyenne: "#ffd35c", difficile: "#ff9a7a", "extrême": "#ff6f94" };
+type Body = { box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image[]; label: Phaser.GameObjects.Text; phase: number; x: number; y: number };
+export type Link = { me: string; view: () => WorldView; send: (input: MoveInput) => void };
+
+export class WorldScene extends Phaser.Scene {
+  /** Groupe de monstres le plus proche, s'il y en a un à côté. */
+  onNear: (encounter: string | null) => void = () => {};
+  onZone: (safe: boolean) => void = () => {};
+  private world: World;
+  private content: Content;
+  private ready: () => void;
+  private link: Link | null = null;
+  private bodies = new Map<string, Body>();
+  private keys = new Set<string>();
+  private pending: MoveInput[] = [];
+  private seq = 0;
+  private clock = 0;
+  private before: Pos = { x: 0, y: 0 };
+  private now: Pos = { x: 0, y: 0 };
+  private walking = false;
+  private near: string | null | undefined;
+  private safe: boolean | undefined;
+  private still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  constructor(world: World, content: Content, ready: () => void) {
+    super("monde");
+    this.world = world;
+    this.content = content;
+    this.ready = ready;
+  }
+
+  async create() {
+    const images: [string, string][] = [
+      ...SPRITE_IDS.map((id): [string, string] => [id, boardSpriteUrl(id)]),
+      ...Object.entries(PROPS).map(([id, p]): [string, string] => [id, p.src]),
+      ...this.world.buildings.map((b): [string, string] => [`b-${b.id}`, buildingArt(b).src]),
+    ];
+    await Promise.all(images.map(async ([id, src]) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      this.textures.addImage(id, img);
+    }));
+    const { width, height } = this.world;
+    const canvas = this.textures.createCanvas("sol", width * TILE, height * TILE)!;
+    paintGround(canvas.getContext(), this.world);
+    canvas.refresh();
+    this.add.image(0, 0, "sol").setOrigin(0);
+    this.addProps();
+    this.cameras.main.setBounds(0, 0, width * TILE, height * TILE).setBackgroundColor("#3a2f45");
+    this.fit();
+    this.scale.on("resize", () => this.fit());
+    addEventListener("keydown", (e) => {
+      if ((e.target as Element).closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (MOVES[e.code]) { this.keys.add(e.code); e.preventDefault(); }
+    });
+    addEventListener("keyup", (e) => this.keys.delete(e.code));
+    addEventListener("blur", () => this.keys.clear());
+    this.ready();
+  }
+
+  private addProps() {
+    const place = (key: string, x: number, bottom: number, w: number, h: number) =>
+      this.add.image(x, bottom, key).setOrigin(0.5, 1).setDisplaySize(w, h).setDepth(bottom);
+    this.world.terrain.forEach((row, y) => row.forEach((t, x) => {
+      const key = t === "tree" ? `tree-${variant(x, y, 2)}` : t === "deadTree" ? `dead-${variant(x, y, 2)}`
+        : t === "ruin" ? `ruin-${variant(x, y, 3)}` : t === "rubble" ? "rubble" : null;
+      if (!key) return;
+      const p = PROPS[key]!;
+      const flip = t !== "ruin" && variant(y, x, 2) === 1;
+      place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" ? 0 : 4), p.w, p.h).setFlipX(flip);
+    }));
+    for (const b of this.world.buildings) {
+      const art = buildingArt(b);
+      const bottom = (b.y + b.h) * TILE;
+      place(`b-${b.id}`, (b.x + b.w / 2) * TILE, bottom, art.w, art.h);
+      if (b.name) this.text((b.x + b.w / 2) * TILE, bottom - art.h - 4, b.name, "#fff6dc", 17).setDepth(9000);
+    }
+  }
+
+  private text(x: number, y: number, value: string, color: string, size: number) {
+    return this.add.text(x, y, value, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: "600", color, stroke: "#1c1426", strokeThickness: 5, align: "center", resolution: 2 }).setOrigin(0.5, 1);
+  }
+
+  /** Garde une quinzaine de tuiles visibles, quel que soit l'écran. */
+  private fit() {
+    const { width, height } = this.scale;
+    this.cameras.main.setZoom(Phaser.Math.Clamp(Math.max(width / (24 * TILE), height / (15 * TILE)), 0.5, 4));
+  }
+
+  /** Branche ou débranche la scène du serveur. */
+  connect(link: Link | null) {
+    this.link = link;
+    this.pending = [];
+    this.seq = 0;
+    for (const b of this.bodies.values()) this.drop(b);
+    this.bodies.clear();
+    const mine = link?.view().players.get(link.me);
+    if (mine) {
+      this.now = this.before = { x: mine.x, y: mine.y };
+      this.cameras.main.centerOn(mine.x * TILE, mine.y * TILE);
+    }
+  }
+  /** Après une coupure, repart de la position du serveur. */
+  resync() { this.pending = []; }
+  get position(): Pos { return this.now; }
+
+  private direction(): Pos {
+    let x = 0, y = 0;
+    for (const k of this.keys) { x += MOVES[k]![0]; y += MOVES[k]![1]; }
+    if (x || y) { const l = Math.hypot(x, y); return { x: Math.sign(x) * Math.abs(x) / l, y: Math.sign(y) * Math.abs(y) / l }; }
+    // Souris ou doigt maintenu : marcher vers le pointeur.
+    const p = this.input.activePointer;
+    if (!p.isDown) return { x: 0, y: 0 };
+    const at = this.cameras.main.getWorldPoint(p.x, p.y);
+    const dx = at.x / TILE - this.now.x, dy = at.y / TILE - this.now.y, far = Math.hypot(dx, dy);
+    return far < 0.35 ? { x: 0, y: 0 } : { x: dx / far, y: dy / far };
+  }
+
+  override update(_: number, delta: number) {
+    const link = this.link;
+    const view = link?.view();
+    const mine = view?.players.get(link!.me);
+    if (!link || !view || !mine) return;
+    this.clock = Math.min(this.clock + delta, WORLD_TICK_MS * 5);
+    while (this.clock >= WORLD_TICK_MS) {
+      this.clock -= WORLD_TICK_MS;
+      const dir = mine.online ? this.direction() : { x: 0, y: 0 };
+      this.walking = dir.x !== 0 || dir.y !== 0;
+      if (this.walking) {
+        const input = { seq: ++this.seq, ...dir };
+        this.pending.push(input);
+        link.send(input);
+      }
+      // Position du serveur, plus les pas qu'il n'a pas encore reçus.
+      this.pending = this.pending.filter((i) => i.seq > mine.seq).slice(-60);
+      this.before = this.now;
+      this.now = this.pending.reduce((p, i) => walk(this.world, p, i, WALK_SPEED), { x: mine.x, y: mine.y });
+    }
+    const k = this.clock / WORLD_TICK_MS;
+    const seen = new Set<string>();
+    for (const [id, p] of view.players) {
+      const body = this.body(`p-${id}`, () => this.playerBody(p.name, p.creature, id === link.me, p));
+      seen.add(`p-${id}`);
+      const self = id === link.me;
+      const at = self ? { x: this.before.x + (this.now.x - this.before.x) * k, y: this.before.y + (this.now.y - this.before.y) * k } : this.ease(body, p, delta);
+      this.place(body, at, self ? this.walking : p.moving, delta);
+      body.box.setAlpha(p.online ? 1 : 0.45);
+    }
+    let near: string | null = null, best = 2.6;
+    for (const [id, g] of view.groups) {
+      const body = this.body(`g-${id}`, () => this.groupBody(g.encounter, g));
+      seen.add(`g-${id}`);
+      const was = { x: body.x, y: body.y };
+      const at = this.ease(body, g, delta);
+      this.place(body, at, Math.hypot(at.x - was.x, at.y - was.y) > 0.0015 * delta / 16, delta);
+      const far = Math.hypot(g.x - this.now.x, g.y - this.now.y);
+      if (far < best) { best = far; near = g.encounter; }
+    }
+    for (const [id, b] of this.bodies) if (!seen.has(id)) { this.drop(b); this.bodies.delete(id); }
+    const me = this.bodies.get(`p-${link.me}`)!;
+    this.cameras.main.centerOn(me.box.x, me.box.y - 20);
+    if (near !== this.near) { this.near = near; this.onNear(near); }
+    const safe = inSafeZone(this.world, this.now);
+    if (safe !== this.safe) { this.safe = safe; this.onZone(safe); }
+  }
+
+  /** Rapproche en douceur un autre personnage de sa position reçue. */
+  private ease(b: Body, to: Pos, delta: number): Pos {
+    if (Math.hypot(to.x - b.x, to.y - b.y) > 4) return { x: to.x, y: to.y };
+    const f = 1 - Math.exp(-delta / 70);
+    return { x: b.x + (to.x - b.x) * f, y: b.y + (to.y - b.y) * f };
+  }
+
+  private body(id: string, make: () => Body): Body {
+    let b = this.bodies.get(id);
+    if (!b) this.bodies.set(id, b = make());
+    return b;
+  }
+
+  private place(b: Body, at: Pos, moving: boolean, delta: number) {
+    const dx = at.x - b.x;
+    if (Math.abs(dx) > 0.004) b.art.forEach((a) => a.setFlipX(dx < 0));
+    b.x = at.x;
+    b.y = at.y;
+    b.phase += moving && !this.still ? delta / 85 : 0;
+    b.art.forEach((a, i) => {
+      const step = moving && !this.still ? Math.abs(Math.sin(b.phase + i * 1.3)) : 0;
+      a.y = (a.getData("y") as number) - step * 6;
+      a.setAngle(moving && !this.still ? Math.sin(b.phase + i) * 4 : 0);
+    });
+    const depth = at.y * TILE + 12;
+    b.box.setPosition(at.x * TILE, at.y * TILE).setDepth(depth);
+    b.label.setPosition(at.x * TILE, at.y * TILE - (b.label.getData("up") as number)).setDepth(9500 + at.y);
+  }
+
+  private sprite(key: string, x: number, y: number, size: number) {
+    return this.add.image(x, y, key).setOrigin(0.5, 0.92).setDisplaySize(size, size).setData("y", y);
+  }
+  private playerBody(name: string, creature: string, self: boolean, at: Pos): Body {
+    const shadow = this.add.graphics().fillStyle(0x1c1426, 0.35).fillEllipse(0, 12, 42, 16);
+    shadow.lineStyle(3, self ? 0xffd35c : 0x7fd8f5, 1).strokeEllipse(0, 12, 42, 16);
+    const art = this.sprite(creature, 0, 17, creature === "cendrel" ? 84 : 70);
+    const label = this.text(0, 0, name, self ? "#ffe39a" : "#ffffff", 16).setData("up", creature === "cendrel" ? 60 : 50);
+    return { box: this.add.container(0, 0, [shadow, art]), art: [art], label, phase: 0, x: at.x, y: at.y };
+  }
+  private groupBody(encounter: string, at: Pos): Body {
+    const e = this.content.encounters[encounter]!;
+    const spots = [[0, 14], [-32, -2], [32, -4], [2, -20]].slice(0, e.monsters.length).reverse();
+    const shadow = this.add.graphics().fillStyle(0x1c1426, 0.4);
+    spots.forEach(([x, y]) => shadow.fillEllipse(x!, y! - 4, 40, 15));
+    const art = spots.map(([x, y], i) => this.sprite(e.monsters[e.monsters.length - 1 - i]!, x!, y!, 58));
+    const label = this.text(0, 0, `${e.name}\n${e.difficulty}, ${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""}`, LEVELS[e.difficulty]!, 15).setData("up", e.monsters.length > 3 ? 76 : 56);
+    return { box: this.add.container(0, 0, [shadow, ...art]), art, label, phase: 0, x: at.x, y: at.y };
+  }
+  private drop(b: Body) { b.box.destroy(); b.label.destroy(); }
+}
+
+/** Touches physiques : ZQSD sur un clavier français, WASD ailleurs. */
+const MOVES: Record<string, [number, number]> = {
+  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+};
+
+export function startWorld(parent: HTMLElement, world: World, content: Content): Promise<WorldScene> {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  return new Promise((resolve) => {
+    const scene: WorldScene = new WorldScene(world, content, () => resolve(scene));
+    const game = new Phaser.Game({
+      type: Phaser.AUTO, parent, banner: false, audio: { noAudio: true }, input: { keyboard: false }, scene,
+      scale: { mode: Phaser.Scale.NONE, width: parent.clientWidth * dpr, height: parent.clientHeight * dpr, zoom: 1 / dpr },
+    });
+    new ResizeObserver(() => {
+      if (parent.clientWidth && parent.clientHeight) game.scale.resize(parent.clientWidth * dpr, parent.clientHeight * dpr);
+    }).observe(parent);
+  });
+}

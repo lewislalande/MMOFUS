@@ -3,96 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Combat de la clairière</title>
-<meta name="claude:search" content="Prototype jouable de combat tactique au tour par tour sur une grille, en français. On choisit une créature et quatre sorts, puis on affronte des monstres avec des points d'action et de mouvement. Vue de dessus sur une clairière verte, créatures dessinées, portées et dégâts prévus affichés. Jeu de stratégie, tactical RPG, inspiré des combats de Dofus.">
+<title>MMOFUS</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@500;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#14403a;--panel:#1d544b;--deep:#0e2f2a;--ink:#f5fbe8;--soft:#bfdccb;--gold:#ffd35c;--sky:#7fd8f5;--coral:#ff7a5c}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
+:root{color-scheme:dark;--night:#241a30;--panel:#3a2a4a;--ink:#fff8ea;--soft:#d8c8dc;--gold:#ffd35c;--pink:#ec7fe0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,"Trebuchet MS",sans-serif;overflow-x:clip}
-h1,h2,h3,button,.num{font-family:Fredoka,"Trebuchet MS",sans-serif;font-weight:600}
-h1,h2,h3,p{margin:0}
-button{font-size:16px;color:var(--ink);background:var(--panel);border:0;border-radius:14px;min-height:44px;padding:8px 16px;cursor:pointer}
-button:hover:not(:disabled){filter:brightness(1.12)}
-button:disabled{opacity:.45;cursor:not-allowed}
+body{margin:0;overflow:hidden;background:var(--night);color:var(--ink);font:500 16px/1.45 Nunito,"Trebuchet MS",sans-serif}
+h1,h2,button,b,label{font-family:Fredoka,"Trebuchet MS",sans-serif;font-weight:600}h1,h2,p{margin:0}
+button,input{font-size:17px;min-height:48px;border-radius:14px;border:0;padding:8px 16px}
+button{cursor:pointer;color:var(--ink);background:var(--panel)}button:disabled{opacity:.5;cursor:wait}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.go{background:var(--gold);color:#2b2205}
-.wrap{max-width:1180px;margin:auto;padding:16px}
-.feu{--e:#ff7a3c}.eau{--e:#4fb8f0}.plante{--e:#7ccf4f}.roche{--e:#d0ab7c}
-.tag{display:inline-block;background:var(--e);color:#1b1a14;border-radius:99px;padding:0 10px;font-size:14px;font-weight:700}
-.bar{height:12px;border-radius:9px;background:var(--deep);overflow:hidden}.bar i{display:block;height:100%;background:#7be06a;border-radius:9px}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#world{position:fixed;inset:0;touch-action:none;user-select:none}#world canvas{display:block}
+.box{position:fixed;background:#241a30e6;border-radius:16px;padding:10px 14px}
+#where{top:12px;left:12px;max-width:calc(100vw - 190px)}#where h2{font-size:20px;line-height:1.15}#where.wild h2{color:var(--pink)}
+#where p{color:var(--soft);font-size:14.5px}
+#map{top:12px;right:12px;padding:6px}#map canvas{display:block;border-radius:10px;width:150px;height:100px}
+#foe{bottom:16px;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));display:flex;gap:12px;align-items:center}
+#foe img{width:50px;margin-right:-14px}#foe img:last-child{margin-right:0}#foe div{flex:none}#foe b{font-size:19px}#foe p{color:var(--soft);font-size:15px}
+#lost{inset:auto 0 0;border-radius:0;text-align:center;background:#c9264f;font-weight:700}
+#gate{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#6b3f7ad9,#1a1224f2)}
+form{display:grid;gap:18px;width:min(520px,100%)}
+form h1{font-size:clamp(44px,12vw,72px);line-height:1;text-align:center}
+form>p{text-align:center;color:var(--soft)}
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:0;padding:0;margin:0}
+#pick label{position:relative;display:grid;justify-items:center;background:var(--panel);border-radius:22px;padding:12px;cursor:pointer;font-size:22px}
+#pick small{font:500 15px Nunito,sans-serif;color:var(--soft)}#pick img{width:min(150px,30vw)}
+#pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+#pick label:has(:checked){background:var(--gold);color:#2b2205}#pick label:has(:checked) small{color:#5c4a10}#pick label:has(:focus-visible){outline:3px solid #fff;outline-offset:3px}
+#name{width:100%;background:#fff8ea;color:#241a30;margin-top:4px}
+#go{background:var(--gold);color:#2b2205;font-size:21px}#oops{color:#ffb3a6;min-height:1.45em}
+form a{color:var(--soft);text-align:center;padding:8px}
 </style>
 </head>
 <body>
-<style>
-#camp{display:grid;gap:26px}
-#camp h1{font-size:clamp(32px,6vw,48px);line-height:1.05}
-#heroes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;text-align:left;border-radius:26px;padding:14px;background:#86c25c;color:#12291c}
-.hero img{width:clamp(76px,17vw,168px);grid-row:span 3}
-.hero b{font-size:clamp(20px,3.4vw,30px);line-height:1.1}
-.hero small{font:700 15px/1.35 Nunito,sans-serif}
-.hero[aria-pressed=true]{background:var(--gold);box-shadow:0 0 0 4px var(--ink)}
-@media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.hero img{width:110px;grid-row:auto}}
-#care{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--deep);border-radius:20px;padding:14px 18px}
-#care>div{flex:1 1 240px}
-#spells,#foes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:10px;margin-top:10px}
-.spell{display:block;text-align:left;border-radius:18px;padding:12px 14px;background:var(--deep)}
-.spell small,.foe small{display:block;font:500 14.5px/1.4 Nunito,sans-serif;color:var(--soft)}
-.spell[aria-pressed=true]{background:var(--panel);box-shadow:inset 0 0 0 3px var(--e)}
-.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.foe{text-align:left;border-radius:18px;padding:12px 14px;background:var(--panel)}
-.foe div img{width:62px;margin-right:-8px}
-.lv{border-radius:99px;padding:1px 11px;font-size:14px;color:#1b1a14;background:#a6e88c}.lv.moyenne{background:var(--gold)}.lv.difficile{background:var(--coral)}.lv.extrême{background:#c9264f;color:#fff}
-</style>
-<main id="camp" class="wrap">
-  <h1>Prépare ton combat</h1>
-  <section id="heroes" aria-label="Ta créature"></section>
-  <section id="care"><div><div class="row"><span id="hp" class="num"></span><span id="xp"></span></div><div class="bar"><i id="hpbar"></i></div></div>
-    <button id="berry"></button><button id="center">Centre de soin</button></section>
-  <section><h2 id="spelltitle"></h2><p>Touche un sort équipé pour le retirer, puis choisis-en un autre.</p><div id="spells"></div></section>
-  <section><h2>Choisis tes adversaires</h2><div id="foes"></div></section>
-</main>
-
-<style>
-#fight{display:grid;gap:10px;padding:10px 12px;min-height:100%;align-content:start;justify-items:center;--s:min(100%,max(300px,calc(100svh - 292px)))}
-#order{display:flex;gap:6px;overflow-x:auto;padding:4px;width:var(--s)}
-.chip{flex:0 1 66px;background:var(--deep);border-radius:13px;padding:3px 5px 6px;text-align:center}
-.chip img{width:40px;height:40px;display:block;margin:auto}.chip .bar{height:6px}
-.chip.on{box-shadow:0 0 0 3px var(--gold)}.chip.foe-side{background:#5b2530}
-#clock{margin-left:auto;flex:none;align-self:center;font-size:26px;width:46px;text-align:right}#clock.low{color:var(--coral)}
-#board{width:var(--s);aspect-ratio:1;border-radius:18px;overflow:hidden;background:#86c25c;touch-action:manipulation}
-#board canvas{display:block}
-#hud{width:max(var(--s),min(100%,600px));display:grid;gap:8px}
-#info{min-height:48px;display:flex;align-items:center;font-size:15.5px;line-height:1.35}
-#stats{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:19px;align-items:center}#stats .pa{color:var(--gold)}#stats .pm{color:var(--sky)}
-#bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px}
-.cast{padding:6px 4px;line-height:1.15;background:var(--deep);border-bottom:5px solid var(--e);font-size:15px}
-.cast small{display:block;font:700 13px/1.3 Nunito,sans-serif;color:var(--soft)}
-.cast[aria-pressed=true]{background:var(--e);color:#17150f}.cast[aria-pressed=true] small{color:#17150f}
-#side summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}#side summary::before{content:"▸"}#side[open] summary::before{content:"▾"}
-#log{margin:0;padding:0;list-style:none;max-height:220px;overflow:auto;font-size:15px;color:var(--soft)}#log .t{color:var(--ink);font-weight:700;margin-top:6px}
-#quit{background:none;text-decoration:underline;font-size:15px;padding:0 8px}
-@media(max-width:520px){#bar{grid-template-columns:repeat(4,minmax(0,1fr))}#next{grid-column:1/-1}.cast{font-size:13.5px}}
-@media(min-width:1000px){#fight{grid-template-columns:auto minmax(320px,380px);justify-content:center;column-gap:24px;--s:min(62vw,calc(100svh - 24px))}
-#board{grid-column:1;grid-row:1/4}#order,#hud,#side{grid-column:2;width:100%}#order{flex-wrap:wrap}#bar{grid-template-columns:1fr 1fr}#next{grid-column:1/-1}.cast{min-height:62px;font-size:17px}#fight{grid-template-rows:auto auto 1fr}#log{max-height:32svh}}
-dialog{border:0;border-radius:26px;background:var(--gold);color:#2b2205;padding:26px;width:min(420px,calc(100% - 32px));text-align:center}
-dialog::backdrop{background:#0b241fcc}dialog h2{font-size:36px;line-height:1.1}dialog img{width:130px}dialog button{background:#14403a;color:#f5fbe8;margin-top:14px}
-</style>
-<main id="fight" hidden>
-  <div id="order"></div>
-  <div id="board" role="application" tabindex="0" aria-label="Plateau. Flèches pour viser, Entrée pour valider."></div>
-  <div id="hud">
-    <div id="stats"></div>
-    <div id="info" aria-live="polite"></div>
-    <div id="bar"></div>
-  </div>
-  <details id="side"><summary>Journal du combat</summary><ol id="log"></ol><button id="quit">Abandonner</button></details>
-</main>
-<dialog id="end"><img id="endimg" alt=""><h2 id="endtitle"></h2><p id="endtext"></p><button id="endok">Continuer</button></dialog>
-<script type="module" src="/src/main.ts"></script>
+<main id="world" aria-label="Le monde. Déplacement : ZQSD, flèches, ou clic maintenu."></main>
+<section id="where" class="box" hidden><h2 id="zone"></h2><p id="who"></p></section>
+<section id="map" class="box" hidden><canvas id="mini" width="300" height="200" aria-label="Carte du monde"></canvas></section>
+<section id="foe" class="box" aria-live="polite" hidden><div id="foeart"></div><span><b id="foename"></b><p id="foetext"></p></span></section>
+<div id="lost" class="box" role="status" hidden>Connexion perdue. Nouvelle tentative…</div>
+<div id="gate"><form id="join">
+  <h1>MMOFUS</h1>
+  <p>Les humains ont fui. Les terres sont corrompues. Il reste un village.</p>
+  <fieldset id="pick" aria-label="Ta créature"></fieldset>
+  <label for="name">Ton nom<input id="name" name="name" autocomplete="nickname" maxlength="16" required></label>
+  <button id="go">Entrer dans le monde</button>
+  <p id="oops" role="alert"></p>
+  <a href="./combat.html">S'entraîner au combat, seul</a>
+</form></div>
+<script type="module" src="/src/online.ts"></script>
 </body>
 </html>
