@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { isActive, posKey } from "@mmo/game-core";
 import type { Arena, CombatEvent, CombatState, Content, Pos, Unit } from "@mmo/game-core";
-import { SPRITES, spriteUrl } from "./sprites.ts";
+import { SPRITE_IDS, boardSpriteUrl } from "./sprites.ts";
 
 export const CELL = 64;
 const center = (p: Pos) => ({ x: p.x * CELL + CELL / 2, y: p.y * CELL + CELL / 2 });
@@ -39,9 +39,9 @@ export class Board extends Phaser.Scene {
 
   async create() {
     // Images décodées par le navigateur : aucune requête réseau, la page reste autonome.
-    await Promise.all(Object.keys(SPRITES).map(async (id) => {
-      const img = new Image(256, 256);
-      img.src = spriteUrl(id);
+    await Promise.all(SPRITE_IDS.map(async (id) => {
+      const img = new Image();
+      img.src = boardSpriteUrl(id);
       await img.decode();
       this.textures.addImage(id, img);
     }));
