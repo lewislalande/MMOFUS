@@ -10,7 +10,7 @@ export const hero = (id = "p1", creature = "cendrel", spells = ["tison", "brasie
   createCharacter(content, { id, name: id, creature, spells });
 
 export const openArena = (size = 15): Arena => ({
-  id: "test", width: size, height: size, playerStarts: [], monsterStarts: [],
+  id: "test", theme: "blight", width: size, height: size, playerStarts: [], monsterStarts: [],
   tiles: Array.from({ length: size }, () => Array.from({ length: size }, () => "floor" as const)),
 });
 

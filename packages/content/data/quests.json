@@ -1,0 +1,62 @@
+[
+  {
+    "id": "batisse",
+    "name": "Des bruits dans la bâtisse",
+    "giver": "ormeau",
+    "goal": {
+      "type": "rooms",
+      "building": "abandonne",
+      "encounters": [
+        "batisse-1",
+        "batisse-2"
+      ]
+    },
+    "reward": {
+      "xp": 100,
+      "berries": 2
+    },
+    "objective": "Vide la bâtisse abandonnée, au sud-est du village",
+    "back": "Retourne voir Ormeau, devant le temple",
+    "offer": [
+      "Ah… des pas dans l'herbe. Approche, n'aie pas peur. Je suis Ormeau, et je garde ce temple depuis avant la guerre.",
+      "Les humains et les monstres se sont battus ici, longtemps. Leurs armes ont empoisonné la terre, et beaucoup des nôtres avec elle. Beaucoup, mais pas tous.",
+      "Les humains ont fini par fuir. Ils n'ont laissé que des villes vides. Nous, nous avons ce village, et il est encore paisible.",
+      "Mais cette nuit, j'ai entendu gratter dans la bâtisse abandonnée, au sud-est. Des jeunes, à peine corrompus. Veux-tu t'en occuper ? Mes pattes sont bien lentes."
+    ],
+    "reminder": [
+      "La bâtisse abandonnée est au sud-est du village, avec des planches sur la porte. Il y a deux salles à vider.",
+      "Si tu es blessé, mange une baie ou passe au centre de soin. Tu reprendras où tu en étais."
+    ],
+    "thanks": [
+      "Le silence est revenu. Merci à toi.",
+      "Je sens que quelque chose a changé en toi. Tu as grandi."
+    ]
+  },
+  {
+    "id": "points",
+    "name": "Trouver sa voie",
+    "giver": "ormeau",
+    "goal": {
+      "type": "points"
+    },
+    "reward": {
+      "xp": 50,
+      "berries": 1
+    },
+    "objective": "Ouvre « Personnage » : dépense un point de caractéristique et un point de sort",
+    "back": "Retourne voir Ormeau, devant le temple",
+    "offer": [
+      "À chaque niveau, ta force s'éveille un peu plus. Encore faut-il lui donner une direction.",
+      "Ouvre « Personnage ». Renforce une caractéristique, puis apprends un nouveau sort ou améliore un sort que tu connais.",
+      "Ne crains pas de te tromper : le temple te rendra tes points quand tu voudras."
+    ],
+    "reminder": [
+      "Ouvre « Personnage », en bas à gauche. Il me faut un point de caractéristique et un point de sort.",
+      "Prends ton temps. Deux créatures semblables peuvent suivre des chemins très différents."
+    ],
+    "thanks": [
+      "Bien. C'est ta voie, maintenant, et celle de personne d'autre.",
+      "Les terres corrompues commencent à la porte de l'est. Plus tu t'éloignes, plus elles sont dangereuses. N'y va pas seul trop loin."
+    ]
+  }
+]

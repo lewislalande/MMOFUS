@@ -39,6 +39,25 @@ const SVGS: Record<string, string> = {
     ${eye(53, 68, "#23202f")}${eye(76, 68, "#23202f")}
     <path d="M43 58l15 6M86 58l-15 6" stroke="#23202f" stroke-width="5"/>
     <path d="M54 84l5-4 5 4 5-4 5 4" stroke="#23202f" stroke-width="3" fill="none"/>`),
+  // Vieille tortue moussue, un petit temple sur le dos
+  ormeau: svg(`
+    <g stroke="#2b2a22" stroke-width="4">
+      <path d="M24 96l-8 18h20l4-14zM84 98l4 16h19l-6-20z" fill="#8f9a5e"/>
+      <path d="M12 92C4 92 4 98 6 102l14-2z" fill="#8f9a5e"/>
+      <path d="M12 94c0-30 20-48 46-48s44 18 44 48c-10 12-80 12-90 0z" fill="#7a5c40"/>
+      <path d="M14 82c4-24 22-38 44-38s38 14 42 36c-6-4-10 4-16 0s-10 6-17 1-11 6-18 1-11 5-17 1-10 4-18-1z" fill="#6fa04c"/>
+    </g>
+    <path d="M30 92l8-10h14l6 10M66 92l7-10h12l5 9" stroke="#2b2a22" stroke-width="3" fill="none"/>
+    <g stroke="#2b2a22" stroke-width="3">
+      <path d="M32 48V28h44v20z" fill="#e9e2d0"/><path d="M27 29L54 9l27 20z" fill="#d9a441"/><path d="M48 48V36a6 6 0 0 1 12 0v12z" fill="#3b2c4d"/><path d="M38 30v18M70 30v18" stroke="#b9ae97"/>
+    </g>
+    <circle cx="26" cy="58" r="4" fill="#ffc2d4"/><circle cx="82" cy="60" r="4" fill="#fff6e0"/><circle cx="40" cy="68" r="3" fill="#ffd35c"/>
+    <g stroke="#2b2a22" stroke-width="4">
+      <path d="M92 88c-2-14 4-28 16-30 12-1 18 9 17 20-1 13-12 20-24 18z" fill="#a9b36f"/>
+      <path d="M99 93c4 6 5 14 2 21 7-2 13-9 14-20z" fill="#f2efe2"/>
+    </g>
+    <path d="M100 66c4-5 9-5 12-2M115 63c3-2 6-1 8 1" stroke="#f2efe2" stroke-width="5"/>
+    <path d="M102 74q4 3 8 0M115 73q3 3 7 0" stroke="#2b2a22" stroke-width="3" fill="none"/><path d="M104 86c5 3 11 2 16-2" stroke="#2b2a22" stroke-width="3" fill="none"/>`),
   // Escargot à la coquille en goutte
   gouttelin: svg(`
     <g stroke="#1f2b4d" stroke-width="4">
@@ -64,6 +83,10 @@ const SVGS: Record<string, string> = {
     <path d="M44 98l8-8 10 7M84 100l-7-9M94 64l8 8" stroke="#6d625c" stroke-width="3" fill="none"/>
     <path d="M44 84l4 6 4-4zM80 86l-3 6-5-4z" fill="#fff" stroke="#2a2530" stroke-width="2"/>`),
 };
+
+// Les jeunes ont le dessin des adultes, affiché en plus petit.
+SVGS["jeune-epineux"] = SVGS.epineux!;
+SVGS["jeune-crapierre"] = SVGS.crapierre!;
 
 /** Vrais dessins : l'image de portrait, et une version aux traits épaissis pour le plateau. */
 const DRAWINGS: Record<string, { portrait: string; board: string }> = { cendrel: { portrait: kelly, board: kellyBoard } };

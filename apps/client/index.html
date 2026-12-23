@@ -24,15 +24,23 @@ button{cursor:pointer;color:var(--ink);background:var(--panel)}button:disabled{o
 #dock .box{position:static;pointer-events:auto}#dock button{min-height:44px;font-size:16px;background:#5b4470}#dock button.go{background:var(--gold);color:#2b2205}
 #hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;width:min(390px,100%)}#hero img{width:62px;grid-row:span 2}
 #hero .row{display:flex;justify-content:space-between;gap:8px;font-size:15px}#hero b{font-size:18px}#tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}#tools button{flex:1 1 auto;padding:6px 12px}
-#foe,#aura{width:min(430px,100%);display:flex;gap:12px;align-items:center;margin-left:auto}
-#foe img{width:50px;margin-right:-14px}#foe img:last-child{margin-right:0}#foe div{flex:none}#dock .box b{font-size:19px}#foe p,#aura p{color:var(--soft);font-size:15px}
+#foe,#aura,#act{width:min(430px,100%);display:flex;gap:12px;align-items:center;margin-left:auto}
+#foe img{width:50px;margin-right:-14px}#foe img:last-child{margin-right:0}#foe div{flex:none}#dock .box b{font-size:19px}#foe p,#aura p,#act p{color:var(--soft);font-size:15px}
+#act{justify-content:space-between}#act button{flex:none}
 #aura{justify-content:space-between;box-shadow:0 0 0 3px var(--gold)}#aura button{flex:none}
 #toast{left:50%;top:84px;transform:translateX(-50%);z-index:5;font-weight:700;text-align:center;max-width:calc(100vw - 24px)}
-#where button{min-height:36px;font-size:14px;padding:4px 12px;margin-top:6px}#team{color:var(--gold)!important}
+#where button{min-height:36px;font-size:14px;padding:4px 12px;margin-top:6px}#team{color:#8df08a!important}#goal{color:var(--gold)!important;max-width:300px}
 #invite{left:50%;top:84px;transform:translateX(-50%);z-index:6;width:min(380px,calc(100vw - 24px));box-shadow:0 0 0 3px var(--gold);text-align:center}#invite div{display:flex;gap:10px;justify-content:center;margin-top:8px}
 .go{background:var(--gold);color:#2b2205}
 #people ul{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}#people li{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:14px;padding:8px 12px}#people li img{width:44px}#people li button{background:var(--gold);color:#2b2205;min-height:44px;font-size:16px}#people>button{display:block;margin-top:8px}#people li span{flex:1}#people li small{display:block;color:var(--soft);font:500 14px Nunito,sans-serif}
 #auto{display:flex;gap:10px;align-items:center;margin-top:12px;font:500 16px/1.35 Nunito,sans-serif;cursor:pointer}#auto input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--gold)}
+#book h3{margin:18px 0 8px;font:600 20px Fredoka,sans-serif}#stats4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#stats4 button{display:grid;gap:2px;text-align:left;border-radius:16px;padding:10px 14px;font-size:17px}#stats4 small{font:500 14px Nunito,sans-serif;color:var(--soft)}#stats4 .can{box-shadow:inset 0 0 0 3px var(--gold)}
+.sheet{background:#0e2f2a;border-radius:18px;padding:12px 14px;display:grid;gap:4px;align-content:start}.sheet.on{background:#1d544b;box-shadow:inset 0 0 0 3px var(--e)}.sheet.off{background:#2c2338}
+.sheet small{color:var(--soft);font:500 14.5px/1.4 Nunito,sans-serif}.sheet .row{display:flex;justify-content:space-between;gap:8px;align-items:center}.sheet .do{display:flex;gap:8px;margin-top:6px}#cards .sheet button{flex:1;width:auto;min-height:44px;font-size:15px;padding:6px 10px;background:#5b4470}#cards .sheet button.go{background:var(--gold);color:#2b2205}
+#talk{border:0;border-radius:26px;background:#fff8ea;color:#2b2438;width:min(640px,calc(100% - 24px));padding:20px;margin-bottom:24px}#talk[open]{display:flex;gap:18px;align-items:center}#talk::backdrop{background:#0d081488}
+#talk img{width:clamp(84px,24vw,150px);flex:none}#talk b{font-size:22px;color:#6b4a2c}#talktext{font-size:18px;min-height:5.6em;margin:6px 0 12px}#talkgo{display:flex;flex-wrap:wrap;gap:8px}#talkgo button{background:#e3d6c4;color:#2b2438}#talkgo .go{background:var(--gold);color:#2b2205}
+@media(max-width:480px){#talk[open]{display:block;text-align:center}#talkgo{justify-content:center}}
 #book,#people{border:0;border-radius:24px;background:#241a30;color:var(--ink);width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:20px}#book::backdrop,#people::backdrop{background:#0d0814cc}
 #book header,#people header{display:flex;justify-content:space-between;align-items:center;gap:12px}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:10px;margin-top:14px}#cards button{font-size:16px;width:100%}
 #lost{inset:auto 0 0;border-radius:0;text-align:center;background:#c9264f;font-weight:700}
@@ -56,21 +64,25 @@ form a{color:var(--soft);text-align:center;padding:8px}
 </head>
 <body>
 <main id="world" aria-label="Le monde. Déplacement : ZQSD, flèches, ou clic maintenu."></main>
-<section id="where" class="box" hidden><h2 id="zone"></h2><p id="who"></p><p id="team"></p><button id="openpeople">Joueurs</button></section>
+<section id="where" class="box" hidden><h2 id="zone"></h2><p id="who"></p><p id="team"></p><p id="goal"></p><button id="openpeople">Joueurs</button></section>
 <section id="map" class="box" hidden><canvas id="mini" width="300" height="200" aria-label="Carte du monde"></canvas></section>
 <div id="toast" class="box" role="status" hidden></div>
 <div id="dock" hidden>
   <section id="hero" class="box" aria-label="Ton personnage"><img id="face" alt=""><div class="row"><b id="heroname"></b><span id="herohp"></span></div>
     <div><div class="bar"><i id="herobar"></i></div><div class="row"><span id="herolevel"></span><span id="heroxp"></span></div></div>
-    <div id="tools"><button id="openbook">Sorts</button><button id="berry"></button><button id="heal" class="go" hidden>Se soigner</button></div></section>
+    <div id="tools"><button id="openbook">Personnage</button><button id="berry"></button></div></section>
   <section id="foe" class="box" aria-live="polite" hidden><div id="foeart"></div><span><b id="foename"></b><p id="foetext"></p></span></section>
+  <section id="act" class="box" aria-live="polite" hidden><span><b id="actname"></b><p id="acttext"></p></span><button id="actgo" class="go"></button></section>
   <section id="aura" class="box" aria-live="polite" hidden><span><b id="auraname"></b><p id="auratext"></p></span><button id="joinfight" class="go">Rejoindre (E)</button></section>
 </div>
 <div id="invite" class="box" role="alertdialog" aria-labelledby="invitetext" hidden><p id="invitetext"></p><div><button id="accept" class="go">Rejoindre</button><button id="refuse">Refuser</button></div></div>
 <dialog id="people"><header><h2>Joueurs</h2><button id="closepeople" class="go">Fermer</button></header>
   <label id="auto"><input type="checkbox" id="autojoin"> Rejoindre automatiquement les combats du groupe quand je suis dans l'aura</label>
   <ul id="list"></ul><button id="quitparty" hidden>Quitter le groupe</button><button id="logout">Se déconnecter</button></dialog>
-<dialog id="book"><header><h2 id="booktitle"></h2><button id="closebook" class="go">Fermer</button></header><p>Touche un sort équipé pour le retirer, puis choisis-en un autre.</p><div id="cards"></div></dialog>
+<dialog id="book"><header><h2 id="bookname"></h2><button id="closebook" class="go">Fermer</button></header>
+  <h3 id="stattitle"></h3><div id="stats4"></div>
+  <h3 id="booktitle"></h3><p id="booktext"></p><div id="cards"></div></dialog>
+<dialog id="talk" aria-labelledby="talkname"><img id="talkface" alt=""><div><b id="talkname"></b><p id="talktext"></p><div id="talkgo"></div></div></dialog>
 <div id="lost" class="box" role="status" hidden>Connexion perdue. Nouvelle tentative…</div>
 <div id="gate"><form id="join">
   <h1>MMOFUS</h1>

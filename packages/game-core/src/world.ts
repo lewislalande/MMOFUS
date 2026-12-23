@@ -2,6 +2,7 @@ import type { Pos } from "./types.ts";
 import { randomInt, nextRandom } from "./rng.ts";
 
 export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house"; name: string; x: number; y: number; w: number; h: number };
+export type Npc = { id: string; name: string; sprite: string; x: number; y: number; idle: string[] };
 export type GroupSpawn = { id: string; encounter: string; x: number; y: number; radius: number };
 export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid";
 
@@ -16,6 +17,7 @@ export type World = {
   safe: { x: number; y: number; w: number; h: number };
   buildings: Building[];
   groups: GroupSpawn[];
+  npcs: Npc[];
 };
 
 export const WORLD_TICK_MS = 50;
@@ -26,6 +28,9 @@ export const BODY = 0.3;
 
 const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road"]);
 export const isSolidTerrain = (t: Terrain) => !WALKABLE.has(t);
+
+/** Devant la porte d'un bâtiment. */
+export const doorOf = (b: Building): Pos => ({ x: b.x + b.w / 2, y: b.y + b.h + 0.5 });
 
 export const inSafeZone = (w: World, p: Pos, margin = 0) =>
   p.x > w.safe.x - margin && p.x < w.safe.x + w.safe.w + margin && p.y > w.safe.y - margin && p.y < w.safe.y + w.safe.h + margin;

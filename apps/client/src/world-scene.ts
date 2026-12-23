@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Content, Pos, World } from "@mmo/game-core";
-import { inSafeZone, WALK_SPEED, WORLD_TICK_MS, walk } from "@mmo/game-core";
-import { AURA, CARE_REACH } from "@mmo/protocol";
+import { doorOf, inSafeZone, WALK_SPEED, WORLD_TICK_MS, walk } from "@mmo/game-core";
+import { AURA, CARE_REACH, TALK_REACH } from "@mmo/protocol";
 import type { FightView, MoveInput, WorldView } from "@mmo/protocol";
 import { boardSpriteUrl, SPRITE_IDS } from "./sprites.ts";
 import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
@@ -9,6 +9,7 @@ import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
 const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
 const LEVELS: Record<string, string> = { facile: "#a6e88c", moyenne: "#ffd35c", difficile: "#ff9a7a", "extrême": "#ff6f94" };
 type Body = { box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image[]; label: Phaser.GameObjects.Text; phase: number; x: number; y: number };
+export type Spot = { kind: "npc" | "building"; id: string };
 export type Link = { me: string; view: () => WorldView; send: (input: MoveInput) => void };
 
 export class WorldScene extends Phaser.Scene {
@@ -16,7 +17,8 @@ export class WorldScene extends Phaser.Scene {
   onNear: (encounter: string | null) => void = () => {};
   /** Combat ouvert dans lequel on se trouve, s'il y en a un. */
   onAura: (id: string | null) => void = () => {};
-  onCare: (near: boolean) => void = () => {};
+  /** Habitants et bâtiments à portée, du plus proche au plus loin. */
+  onSpots: (spots: Spot[]) => void = () => {};
   onZone: (safe: boolean) => void = () => {};
   private world: World;
   private content: Content;
@@ -25,7 +27,8 @@ export class WorldScene extends Phaser.Scene {
   private bodies = new Map<string, Body>();
   private auras = new Map<string, { ring: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; open: boolean }>();
   private aura: string | null | undefined;
-  private care: boolean | undefined;
+  private spots: string | undefined;
+  private marks = new Map<string, Phaser.GameObjects.Container>();
   private keys = new Set<string>();
   /** Touches effleurées entre deux pas : elles comptent quand même pour un pas. */
   private tapped = new Set<string>();
@@ -64,6 +67,7 @@ export class WorldScene extends Phaser.Scene {
     canvas.refresh();
     this.add.image(0, 0, "sol").setOrigin(0);
     this.addProps();
+    this.addNpcs();
     this.cameras.main.setBounds(0, 0, width * TILE, height * TILE).setBackgroundColor("#3a2f45");
     this.fit();
     this.scale.on("resize", () => this.fit());
@@ -114,7 +118,7 @@ export class WorldScene extends Phaser.Scene {
     this.bodies.clear();
     for (const a of this.auras.values()) { a.ring.destroy(); a.label.destroy(); }
     this.auras.clear();
-    this.near = this.aura = this.care = this.safe = undefined;
+    this.near = this.aura = this.spots = this.safe = undefined;
     const mine = link?.view().players.get(link.me);
     if (mine) {
       this.now = this.before = { x: mine.x, y: mine.y };
@@ -190,9 +194,9 @@ export class WorldScene extends Phaser.Scene {
       if (f.open && far <= close) { close = far; aura = id; }
     }
     if (aura !== this.aura) { this.aura = aura; this.onAura(aura); }
-    const door = this.world.buildings.find((b) => b.kind === "care")!;
-    const care = Math.hypot(door.x + door.w / 2 - this.now.x, door.y + door.h + 0.5 - this.now.y) <= CARE_REACH;
-    if (care !== this.care) { this.care = care; this.onCare(care); }
+    const spots = this.nearbySpots();
+    const key = spots.map((s) => s.id).join();
+    if (key !== this.spots) { this.spots = key; this.onSpots(spots); }
     for (const [id, b] of this.bodies) if (!seen.has(id)) { this.drop(b); this.bodies.delete(id); }
     const me = this.bodies.get(`p-${link.me}`)!;
     this.cameras.main.centerOn(me.box.x, me.box.y - 20);
@@ -201,6 +205,33 @@ export class WorldScene extends Phaser.Scene {
     if (safe !== this.safe) { this.safe = safe; this.onZone(safe); }
   }
 
+  private nearbySpots(): Spot[] {
+    const all = [
+      ...this.world.npcs.map((n) => ({ kind: "npc" as const, id: n.id, at: { x: n.x, y: n.y }, reach: TALK_REACH })),
+      ...this.world.buildings.map((b) => ({ kind: "building" as const, id: b.id, at: doorOf(b), reach: b.kind === "abandoned" ? TALK_REACH : CARE_REACH })),
+    ].map((s) => ({ ...s, far: Math.hypot(s.at.x - this.now.x, s.at.y - this.now.y) }));
+    return all.filter((s) => s.far <= s.reach).sort((a, b) => a.far - b.far).map(({ kind, id }) => ({ kind, id }));
+  }
+  /** Signe au-dessus d'un habitant : « ! » nouvelle quête, « ? » quête à rendre. */
+  mark(npc: string, sign: string) {
+    const badge = this.marks.get(npc);
+    (badge?.getAt(1) as Phaser.GameObjects.Text | undefined)?.setText(sign);
+    badge?.setVisible(sign !== "");
+  }
+  private addNpcs() {
+    for (const n of this.world.npcs) {
+      const x = n.x * TILE, y = n.y * TILE;
+      this.add.graphics().fillStyle(0x1c1426, 0.35).fillEllipse(x, y + 12, 74, 20).setDepth(y);
+      const art = this.sprite(n.sprite, x, y + 18, 104).setDepth(y + 12);
+      this.text(x, y - 80, n.name, "#c9f0b0", 17).setDepth(9000);
+      const disc = this.add.graphics().fillStyle(0xffd35c).fillCircle(0, 0, 19).lineStyle(4, 0x1c1426).strokeCircle(0, 0, 19);
+      const sign = this.add.container(x, y - 126, [disc, this.text(0, 0, "", "#1c1426", 28).setOrigin(0.5).setStroke("#1c1426", 0)]).setDepth(9001).setVisible(false);
+      this.marks.set(n.id, sign);
+      if (this.still) continue;
+      this.tweens.add({ targets: art, scaleY: art.scaleY * 1.03, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+      this.tweens.add({ targets: sign, y: sign.y - 10, duration: 600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    }
+  }
   /** Aura dorée tant qu'on peut rejoindre, marque rouge ensuite. */
   private drawAuras(fights: Map<string, FightView>) {
     for (const [id, a] of this.auras) if (!fights.has(id)) { a.ring.destroy(); a.label.destroy(); this.auras.delete(id); }

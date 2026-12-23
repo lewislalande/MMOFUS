@@ -53,7 +53,7 @@ test("montée de niveau, y compris plusieurs à la fois, plafonnée à 5", () =>
   c.hp = 10;
   gainXp(c, 350, content);
   expect(c).toMatchObject({ level: 3, xp: 50, hp: 20 });
-  expect(characterStats(c, content)).toMatchObject({ maxHp: 60, power: 14 });
+  expect(characterStats(c, content)).toMatchObject({ maxHp: 60, power: 10 });
   gainXp(c, 99999, content);
   expect(c).toMatchObject({ level: 5, xp: 0 });
 });

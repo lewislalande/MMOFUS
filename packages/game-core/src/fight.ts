@@ -41,14 +41,16 @@ export class Fight {
   readonly state: CombatState;
   deadline: number;
   private content: Content;
+  private turnMs: number;
 
-  constructor(content: Content, encounter: string, seed: number, now: number) {
+  constructor(content: Content, encounter: string, seed: number, now: number, pace: { prepSeconds: number; turnSeconds: number } = content.rules) {
     const e = content.encounters[encounter];
     if (!e) throw new Error(`Rencontre inconnue : ${encounter}`);
     this.content = content;
+    this.turnMs = pace.turnSeconds * 1000;
     this.encounter = encounter;
     this.state = createCombat(content, { arena: e.arena, monsters: e.monsters, level: e.level, seed });
-    this.deadline = now + content.rules.prepSeconds * 1000;
+    this.deadline = now + pace.prepSeconds * 1000;
   }
 
   join(character: Character): Result { return joinCombat(this.state, this.content, character); }
@@ -69,7 +71,7 @@ export class Fight {
     const current = currentUnit(s);
     const absent = current !== undefined && !isOnline(current.id);
     // Le tour d'un absent passe vite, mais lui laisse le temps d'un rechargement de page.
-    const limit = absent ? this.deadline - (this.content.rules.turnSeconds - 5) * 1000 : this.deadline;
+    const limit = absent ? this.deadline - (this.turnMs - 5000) : this.deadline;
     if (now < limit) return null;
     const result = s.phase === "preparation" ? startCombat(s, this.content) : act(s, this.content, current!.id, { type: "endTurn" });
     return result.ok ? this.follow(result.events, now) : null;
@@ -80,7 +82,7 @@ export class Fight {
 
   private follow(events: CombatEvent[], now: number): CombatEvent[] {
     const all = [...events, ...playMonsters(this.state, this.content)];
-    if (all.some((e) => e.type === "turnStarted")) this.deadline = now + animationMs(all) + this.content.rules.turnSeconds * 1000;
+    if (all.some((e) => e.type === "turnStarted")) this.deadline = now + animationMs(all) + this.turnMs;
     return all;
   }
 }

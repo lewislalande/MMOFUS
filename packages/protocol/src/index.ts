@@ -9,6 +9,8 @@ export const NAME = { min: 2, max: 16 };
 export const AURA = 5;
 export const CONTACT = 0.9;
 export const CARE_REACH = 2.5;
+/** Distance pour parler à un habitant ou pousser une porte. */
+export const TALK_REACH = 2.2;
 
 export const PASSWORD = { min: 6, max: 100 };
 export const PARTY_MAX = 8;
@@ -46,6 +48,14 @@ export type ToServer = {
   answer: { from: string; accept: boolean };
   leaveParty: null;
   autoJoin: boolean;
+  quest: { id: string; action: "accept" | "finish" };
+  /** Entrer dans un bâtiment pour une quête. */
+  enter: string;
+  spend: string;
+  learn: string;
+  improve: string;
+  /** Au temple : reprendre tous ses points. */
+  respec: null;
 };
 
 /** Le terrain est déjà connu du navigateur, et le tirage au sort reste secret. */
@@ -54,6 +64,8 @@ export type FightOutcome = { won: boolean; xp: number; hp: number; berry: boolea
 export type FightUpdate = {
   /** Vrai à l'ouverture ou au retour dans un combat : repartir de zéro. */
   fresh: boolean;
+  /** Combat d'apprentissage : sans chronomètre, avec des conseils. */
+  tutorial: boolean;
   you: string;
   state: SharedState;
   events: CombatEvent[];

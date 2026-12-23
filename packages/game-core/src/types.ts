@@ -22,7 +22,12 @@ export type Rules = {
   maxLevel: number;
   xpPerLevel: number;
   hpPerLevel: number;
-  powerPerLevel: number;
+  /** Points gagnés à chaque niveau, et valeur d'un point dans chaque caractéristique. */
+  statPointsPerLevel: number;
+  skillPointsPerLevel: number;
+  statValue: Stats;
+  maxSpellRank: number;
+  spellRankBonus: number;
   berryHeal: number;
   berryStart: number;
   berryMax: number;
@@ -31,6 +36,10 @@ export type Rules = {
   monsterPowerPerLevel: number;
   monsterXpPerLevel: number;
 };
+
+export const STATS = ["vitality", "power", "initiative", "resistance"] as const;
+export type Stat = (typeof STATS)[number];
+export type Stats = Record<Stat, number>;
 
 export type Effect =
   | { type: "damage"; min: number; max: number; lifesteal?: number | undefined }
@@ -71,6 +80,8 @@ export type Creature = {
   resistances: Record<string, number>;
 };
 
+/** Créature jouable, avec ses sorts de départ. */
+export type Playable = Creature & { starters: string[] };
 export type Monster = Creature & { ai: "melee" | "ranged"; spells: string[]; xp: number };
 
 /** `tiles[y][x]` */
@@ -78,25 +89,46 @@ export type Arena = {
   id: string;
   width: number;
   height: number;
+  theme: "blight" | "house";
   tiles: Tile[][];
   playerStarts: Pos[];
   monsterStarts: Pos[];
+};
+
+export type Quest = {
+  id: string;
+  name: string;
+  /** Habitant qui la donne et à qui on la rend. */
+  giver: string;
+  /** Vider les salles d'un bâtiment, ou dépenser au moins un point de chaque sorte. */
+  goal: { type: "rooms"; building: string; encounters: string[] } | { type: "points" };
+  reward: { xp: number; berries: number };
+  /** Ce qu'il faut faire, puis où revenir. */
+  objective: string;
+  back: string;
+  offer: string[];
+  reminder: string[];
+  thanks: string[];
 };
 
 /** Groupe de monstres visible dans le monde, avec sa difficulté annoncée. */
 export type Encounter = {
   id: string; name: string; arena: string; level: number; monsters: string[];
   difficulty: "facile" | "moyenne" | "difficile" | "extrême";
+  /** Réservé à une quête : absent du monde et de l'entraînement. */
+  quest?: boolean | undefined;
 };
 
 export type Content = {
   rules: Rules;
   elements: Record<string, Element>;
   spells: Record<string, Spell>;
-  creatures: Record<string, Creature>;
+  creatures: Record<string, Playable>;
   monsters: Record<string, Monster>;
   arenas: Record<string, Arena>;
   encounters: Record<string, Encounter>;
+  /** Dans l'ordre où elles se débloquent. */
+  quests: Quest[];
 };
 
 export type Unit = {
@@ -116,6 +148,8 @@ export type Unit = {
   power: number;
   resistances: Record<string, number>;
   spells: string[];
+  /** Rang des sorts améliorés ; 1 sinon. */
+  ranks: Record<string, number>;
   ready: boolean;
   /** Parti ou abandonné : ne revient plus dans ce combat. */
   left: boolean;
@@ -176,5 +210,10 @@ export type Character = {
   xp: number;
   hp: number;
   berries: number;
+  /** Sorts équipés, parmi ceux connus. */
   spells: string[];
+  known: string[];
+  ranks: Record<string, number>;
+  stats: Stats;
+  quests: Record<string, { step: number; done: boolean }>;
 };

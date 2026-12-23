@@ -32,7 +32,9 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Lancer et rejoindre un combat depuis le monde, jusqu'à 8 joueurs | Fait |
 | Groupes de joueurs, avec entrée automatique en combat | Fait |
 | Comptes avec mot de passe, sauvegarde dans Supabase | Fait |
-| Quêtes du sage, points à répartir | À faire |
+| Le sage Ormeau, première quête qui sert de tutoriel, points et sorts à apprendre | Fait |
+| Maîtrises élémentaires, équipement, marchand | À faire |
+| Créatures Plante et Roche, donjons | À faire |
 
 Le centre de soin fonctionne ; le temple, le marchand et le bâtiment abandonné n'ont pas encore de fonction.
 

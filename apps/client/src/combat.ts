@@ -56,7 +56,7 @@ ui.onClose = () => { $("camp").hidden = false; drawCamp(); scrollTo(0, 0); };
 function show(events: CombatEvent[], first: boolean) {
   if (!fight) return;
   const { arena, rng: _, ...rest } = fight.state;
-  const update = { fresh: first, you: ME, state: structuredClone({ ...rest, arena: arena.id }), events, remainingMs: fight.deadline - performance.now() };
+  const update = { fresh: first, tutorial: false, you: ME, state: structuredClone({ ...rest, arena: arena.id }), events, remainingMs: fight.deadline - performance.now() };
   if (fight.state.phase !== "ended") return ui.receive(update);
   const o = combatOutcomes(fight.state, content).find((x) => x.id === ME)!;
   const c = hero(), level = c.level;
@@ -77,6 +77,8 @@ function begin(encounter: string) {
 }
 
 function drawCamp() {
+  // À l'entraînement, les points de caractéristique vont tout seuls dans la Puissance.
+  for (const h of Object.values(save.heroes)) h.stats.power = (h.level - 1) * rules.statPointsPerLevel;
   const c = hero();
   const stats = characterStats(c, content);
   $("heroes").innerHTML = Object.values(content.creatures).map((x) => {
@@ -95,7 +97,7 @@ function drawCamp() {
   $<HTMLButtonElement>("center").disabled = full;
   $("spelltitle").textContent = `Tes sorts : ${c.spells.length} sur ${rules.equippedSpells}`;
   $("spells").innerHTML = spellCards(c, content);
-  $("foes").innerHTML = Object.values(content.encounters).map((e) => {
+  $("foes").innerHTML = Object.values(content.encounters).filter((e) => !e.quest).map((e) => {
     const xp = e.monsters.reduce((t, m) => t + content.monsters[m]!.xp, 0) * (1 + rules.monsterXpPerLevel * (e.level - 1));
     const types = [...new Set(e.monsters.map((m) => content.elements[content.monsters[m]!.element]!.name))].join(", ");
     return `<button class="card foe" id="foe-${e.id}" data-foe="${e.id}" ${c.spells.length ? "" : "disabled"}><span class="row"><b>${e.name}</b><span class="lv ${e.difficulty}">${e.difficulty}</span></span>

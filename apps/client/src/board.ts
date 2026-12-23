@@ -11,7 +11,7 @@ const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
 export const ELEMENT_COLORS: Record<string, number> = { feu: 0xff7a3c, eau: 0x4fb8f0, plante: 0x7ccf4f, roche: 0xd0ab7c };
 
 /** Taille à l'écran, si elle diffère de 76. */
-const SIZES: Record<string, number> = { cendrel: 92 };
+const SIZES: Record<string, number> = { cendrel: 92, "jeune-epineux": 58, "jeune-crapierre": 58 };
 
 type View = {
   box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
@@ -235,52 +235,97 @@ export class Board extends Phaser.Scene {
     const key = `sol-${arena.id}`;
     if (!this.textures.exists(key)) {
       const texture = this.textures.createCanvas(key, arena.width * CELL, arena.height * CELL)!;
-      const c = texture.getContext();
-      const noise = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return n - Math.floor(n); };
-      arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
-        const px = x * CELL, py = y * CELL;
-        c.fillStyle = (x + y) % 2 ? "#6a546e" : "#745d77";
-        c.fillRect(px, py, CELL, CELL);
-        const n = noise(x, y);
-        if (tile === "floor" && n > 0.62) {
-          c.strokeStyle = "#513f58"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
-          for (const d of [-7, 0, 7]) { c.moveTo(px + 20 + n * 20 + d / 2, py + 46); c.lineTo(px + 20 + n * 20 + d, py + 34); }
-          c.stroke();
-        }
-        if (tile === "floor" && n < 0.09) {
-          for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) { c.fillStyle = "#e98adf"; c.beginPath(); c.arc(px + 34 + dx!, py + 30 + dy!, 5, 0, 7); c.fill(); }
-          c.fillStyle = "#fff0fb"; c.beginPath(); c.arc(px + 34, py + 30, 4, 0, 7); c.fill();
-        }
-      }));
-      const water = new Set(arena.tiles.flatMap((r, y) => r.flatMap((t, x) => (t === "hole" ? [posKey({ x, y })] : []))));
-      const blob = (grow: number, fill: string) => {
-        c.fillStyle = fill;
-        for (const k of water) {
-          const [x, y] = k.split(",").map(Number) as [number, number];
-          c.beginPath(); c.roundRect(x * CELL + 5 - grow, y * CELL + 7 - grow, CELL - 10 + 2 * grow, CELL - 14 + 2 * grow, 18); c.fill();
-          if (water.has(posKey({ x: x + 1, y }))) c.fillRect(x * CELL + 32, y * CELL + 7 - grow, CELL, CELL - 14 + 2 * grow);
-        }
-      };
-      blob(4, "#4a3851"); blob(0, "#b0309f");
-      for (const k of water) {
-        const [x, y] = k.split(",").map(Number) as [number, number];
-        c.strokeStyle = "#f0a5ea"; c.lineWidth = 4; c.lineCap = "round";
-        c.beginPath(); c.moveTo(x * CELL + 18, y * CELL + 26); c.quadraticCurveTo(x * CELL + 28, y * CELL + 19, x * CELL + 40, y * CELL + 26); c.stroke();
-      }
-      arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
-        if (tile !== "rock") return;
-        const px = x * CELL, py = y * CELL;
-        const shape = (points: number[][], fill: string) => { c.fillStyle = fill; c.beginPath(); points.forEach(([a, b], i) => (i ? c.lineTo(px + a!, py + b!) : c.moveTo(px + a!, py + b!))); c.closePath(); c.fill(); };
-        c.fillStyle = "#4a3851"; c.beginPath(); c.ellipse(px + 36, py + 52, 29, 10, 0, 0, 7); c.fill();
-        shape([[4, 50], [8, 24], [24, 5], [45, 7], [59, 27], [60, 51], [46, 58], [16, 58]], "#8d889a");
-        shape([[8, 24], [24, 5], [45, 7], [40, 26], [20, 32]], "#cfcad8");
-        shape([[40, 26], [45, 7], [59, 27], [60, 51], [46, 58]], "#6a6479");
-      }));
+      (arena.theme === "house" ? paintHouse : paintBlight)(texture.getContext(), arena);
       texture.refresh();
     }
     this.ground?.destroy();
     this.ground = this.add.image(0, 0, key).setOrigin(0).setDepth(0);
   }
+}
+
+const noise = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return n - Math.floor(n); };
+
+/** Terres corrompues : herbe violette, flaques d'acide, rochers. */
+function paintBlight(c: CanvasRenderingContext2D, arena: Arena) {
+  arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
+    const px = x * CELL, py = y * CELL;
+    c.fillStyle = (x + y) % 2 ? "#6a546e" : "#745d77";
+    c.fillRect(px, py, CELL, CELL);
+    const n = noise(x, y);
+    if (tile === "floor" && n > 0.62) {
+      c.strokeStyle = "#513f58"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
+      for (const d of [-7, 0, 7]) { c.moveTo(px + 20 + n * 20 + d / 2, py + 46); c.lineTo(px + 20 + n * 20 + d, py + 34); }
+      c.stroke();
+    }
+    if (tile === "floor" && n < 0.09) {
+      for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) { c.fillStyle = "#e98adf"; c.beginPath(); c.arc(px + 34 + dx!, py + 30 + dy!, 5, 0, 7); c.fill(); }
+      c.fillStyle = "#fff0fb"; c.beginPath(); c.arc(px + 34, py + 30, 4, 0, 7); c.fill();
+    }
+  }));
+  const water = new Set(arena.tiles.flatMap((r, y) => r.flatMap((t, x) => (t === "hole" ? [posKey({ x, y })] : []))));
+  const blob = (grow: number, fill: string) => {
+    c.fillStyle = fill;
+    for (const k of water) {
+      const [x, y] = k.split(",").map(Number) as [number, number];
+      c.beginPath(); c.roundRect(x * CELL + 5 - grow, y * CELL + 7 - grow, CELL - 10 + 2 * grow, CELL - 14 + 2 * grow, 18); c.fill();
+      if (water.has(posKey({ x: x + 1, y }))) c.fillRect(x * CELL + 32, y * CELL + 7 - grow, CELL, CELL - 14 + 2 * grow);
+    }
+  };
+  blob(4, "#4a3851"); blob(0, "#b0309f");
+  for (const k of water) {
+    const [x, y] = k.split(",").map(Number) as [number, number];
+    c.strokeStyle = "#f0a5ea"; c.lineWidth = 4; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x * CELL + 18, y * CELL + 26); c.quadraticCurveTo(x * CELL + 28, y * CELL + 19, x * CELL + 40, y * CELL + 26); c.stroke();
+  }
+  arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
+    if (tile !== "rock") return;
+    const px = x * CELL, py = y * CELL;
+    const shape = (points: number[][], fill: string) => { c.fillStyle = fill; c.beginPath(); points.forEach(([a, b], i) => (i ? c.lineTo(px + a!, py + b!) : c.moveTo(px + a!, py + b!))); c.closePath(); c.fill(); };
+    c.fillStyle = "#4a3851"; c.beginPath(); c.ellipse(px + 36, py + 52, 29, 10, 0, 0, 7); c.fill();
+    shape([[4, 50], [8, 24], [24, 5], [45, 7], [59, 27], [60, 51], [46, 58], [16, 58]], "#8d889a");
+    shape([[8, 24], [24, 5], [45, 7], [40, 26], [20, 32]], "#cfcad8");
+    shape([[40, 26], [45, 7], [59, 27], [60, 51], [46, 58]], "#6a6479");
+  }));
+}
+
+/** Bâtisse abandonnée : plancher, murs, caisses et trous dans le sol. */
+function paintHouse(c: CanvasRenderingContext2D, arena: Arena) {
+  arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
+    const px = x * CELL, py = y * CELL;
+    c.fillStyle = (x + y) % 2 ? "#7b5a4a" : "#856352";
+    c.fillRect(px, py, CELL, CELL);
+    c.strokeStyle = "#5e4338";
+    c.lineWidth = 2;
+    c.beginPath();
+    for (const d of [21, 42]) { c.moveTo(px, py + d); c.lineTo(px + CELL, py + d); }
+    c.moveTo(px + 14 + noise(x, y) * 36, py + 21);
+    c.lineTo(px + 14 + noise(x, y) * 36, py + 42);
+    c.stroke();
+    if (tile === "floor" && noise(y, x) > 0.9) {
+      c.strokeStyle = "#e05bd0"; c.lineWidth = 3; c.lineCap = "round";
+      c.beginPath(); c.moveTo(px + 8, py + 40); c.lineTo(px + 24, py + 28); c.lineTo(px + 32, py + 38); c.lineTo(px + 54, py + 22); c.stroke();
+    }
+    if (tile === "hole") {
+      c.fillStyle = "#1c1220";
+      c.beginPath();
+      [[8, 20], [22, 7], [40, 12], [56, 26], [50, 46], [34, 57], [14, 48]].forEach(([a, b], i) => (i ? c.lineTo(px + a!, py + b!) : c.moveTo(px + a!, py + b!)));
+      c.closePath(); c.fill();
+      c.strokeStyle = "#4a342c"; c.lineWidth = 5; c.stroke();
+    }
+    if (tile !== "rock") return;
+    const edge = x === 0 || y === 0 || x === arena.width - 1 || y === arena.height - 1;
+    if (edge) {
+      c.fillStyle = "#4b3d57"; c.fillRect(px, py, CELL, CELL);
+      c.strokeStyle = "#372b42"; c.lineWidth = 3;
+      for (const [a, b, w] of [[0, 0, 40], [40, 0, 24], [0, 21, 20], [20, 21, 44], [0, 42, 40], [40, 42, 24]]) c.strokeRect(px + a!, py + b!, w!, 21);
+    } else {
+      c.fillStyle = "rgba(28,18,32,.45)"; c.beginPath(); c.ellipse(px + 34, py + 56, 28, 7, 0, 0, 7); c.fill();
+      c.fillStyle = "#b5834f"; c.fillRect(px + 7, py + 8, 50, 47);
+      c.fillStyle = "#d3a468"; c.fillRect(px + 7, py + 8, 50, 13);
+      c.strokeStyle = "#4a3022"; c.lineWidth = 4; c.lineJoin = "round"; c.strokeRect(px + 7, py + 8, 50, 47);
+      c.beginPath(); c.moveTo(px + 7, py + 21); c.lineTo(px + 57, py + 21); c.moveTo(px + 11, py + 51); c.lineTo(px + 53, py + 25); c.stroke();
+    }
+  }));
 }
 
 export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {

@@ -1,26 +1,107 @@
+import { validSpells } from "./combat.ts";
 import { nextRandom } from "./rng.ts";
-import type { Character, CombatState, Content } from "./types.ts";
+import { STATS } from "./types.ts";
+import type { Character, CombatState, Content, Stats } from "./types.ts";
+
+const noStats = (): Stats => ({ vitality: 0, power: 0, initiative: 0, resistance: 0 });
 
 export function createCharacter(
-  content: Content, input: { id: string; name: string; creature: string; spells: string[] },
+  content: Content, input: { id: string; name: string; creature: string; spells?: string[] },
 ): Character {
   const creature = content.creatures[input.creature];
   if (!creature) throw new Error(`Créature inconnue : ${input.creature}`);
-  return { ...input, spells: [...input.spells], level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart };
+  const spells = [...(input.spells ?? creature.starters)];
+  return {
+    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart,
+    spells, known: [...spells], ranks: {}, stats: noStats(), quests: {},
+  };
+}
+
+/** Remet d'aplomb un personnage enregistré par une version plus ancienne du jeu, ou après un changement de contenu. */
+export function repairCharacter(c: Character, content: Content) {
+  const { rules } = content;
+  const real = (id: string) => Object.hasOwn(content.spells, id);
+  c.level = Math.min(Math.max(1, c.level), rules.maxLevel);
+  c.known = [...new Set((c.known ?? c.spells).filter(real))];
+  if (c.known.length === 0) c.known = [...content.creatures[c.creature]!.starters];
+  c.ranks ??= {};
+  c.stats = { ...noStats(), ...c.stats };
+  c.quests ??= {};
+  // Trop dépensé (règles modifiées) : on rend tout plutôt que de garder un personnage impossible.
+  if (statPoints(c, content) < 0) c.stats = noStats();
+  if (skillPoints(c, content) < 0) { c.ranks = {}; c.known = [...content.creatures[c.creature]!.starters]; }
+  c.spells = c.spells.filter((id) => c.known.includes(id)).slice(0, rules.equippedSpells);
+  if (c.spells.length === 0) c.spells = c.known.slice(0, rules.equippedSpells);
+  c.hp = Math.min(Math.max(1, c.hp), characterStats(c, content).maxHp);
 }
 
 export function characterStats(c: Character, content: Content) {
   const base = content.creatures[c.creature];
   if (!base) throw new Error(`Créature inconnue : ${c.creature}`);
+  const { rules } = content;
+  const bonus = (s: keyof Stats) => c.stats[s] * rules.statValue[s];
+  const resistance = bonus("resistance");
   return {
     element: base.element,
-    maxHp: base.hp + (c.level - 1) * content.rules.hpPerLevel,
-    power: base.power + (c.level - 1) * content.rules.powerPerLevel,
-    initiative: base.initiative,
-    mp: base.mp ?? content.rules.mp,
-    maxMp: base.mp ?? content.rules.mp,
-    resistances: base.resistances,
+    maxHp: base.hp + (c.level - 1) * rules.hpPerLevel + bonus("vitality"),
+    power: base.power + bonus("power"),
+    initiative: base.initiative + bonus("initiative"),
+    mp: base.mp ?? rules.mp,
+    maxMp: base.mp ?? rules.mp,
+    resistances: Object.fromEntries(Object.keys(content.elements)
+      .map((e): [string, number] => [e, (base.resistances[e] ?? 0) + resistance]).filter(([, v]) => v !== 0)),
   };
+}
+
+// ---------- Points ----------
+
+const spentStats = (c: Character) => STATS.reduce((sum, s) => sum + c.stats[s], 0);
+/** Un sort appris coûte 1 point, comme chaque rang gagné. Les sorts de départ sont offerts. */
+const spentSkills = (c: Character, content: Content) => {
+  const starters = content.creatures[c.creature]!.starters;
+  // Les personnages d'avant les points gardent leurs 4 premiers sorts, quels qu'ils soient.
+  const learned = Math.max(0, c.known.length - starters.length);
+  return learned + Object.values(c.ranks).reduce((sum, r) => sum + r - 1, 0);
+};
+export const statPoints = (c: Character, content: Content) => (c.level - 1) * content.rules.statPointsPerLevel - spentStats(c);
+export const skillPoints = (c: Character, content: Content) => (c.level - 1) * content.rules.skillPointsPerLevel - spentSkills(c, content);
+
+export function spendStat(c: Character, stat: string, content: Content): boolean {
+  if (!(STATS as readonly string[]).includes(stat) || statPoints(c, content) < 1) return false;
+  c.stats[stat as keyof Stats]++;
+  if (stat === "vitality") c.hp += content.rules.statValue.vitality;
+  return true;
+}
+/** Sorts qu'un joueur peut apprendre : ceux qu'aucun monstre n'utilise. */
+export const isPlayerSpell = (content: Content, id: string) =>
+  Object.hasOwn(content.spells, id) && !Object.values(content.monsters).some((m) => m.spells.includes(id));
+
+export function learnSpell(c: Character, id: string, content: Content): boolean {
+  if (!isPlayerSpell(content, id) || c.known.includes(id) || skillPoints(c, content) < 1) return false;
+  c.known.push(id);
+  if (c.spells.length < content.rules.equippedSpells) c.spells.push(id);
+  return true;
+}
+export function improveSpell(c: Character, id: string, content: Content): boolean {
+  const rank = c.ranks[id] ?? 1;
+  if (!c.known.includes(id) || rank >= content.rules.maxSpellRank || skillPoints(c, content) < 1) return false;
+  c.ranks[id] = rank + 1;
+  return true;
+}
+/** Rend tous les points. Le personnage retrouve ses sorts de départ. */
+export function resetPoints(c: Character, content: Content) {
+  c.stats = noStats();
+  c.ranks = {};
+  c.known = [...content.creatures[c.creature]!.starters];
+  c.spells = c.spells.filter((id) => c.known.includes(id));
+  for (const id of c.known) if (c.spells.length < content.rules.equippedSpells && !c.spells.includes(id)) c.spells.push(id);
+  c.hp = Math.min(c.hp, characterStats(c, content).maxHp);
+}
+/** Change les sorts équipés, hors combat. */
+export function equipSpells(c: Character, spells: string[], content: Content): boolean {
+  if (!validSpells(spells, content) || !spells.every((id) => c.known.includes(id))) return false;
+  c.spells = [...spells];
+  return true;
 }
 
 export function healAtCenter(c: Character, content: Content) {

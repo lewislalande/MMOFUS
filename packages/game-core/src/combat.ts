@@ -47,7 +47,7 @@ export function createCombat(content: Content, setup: { arena: string; monsters:
 function newUnit(id: string, name: string, side: Side, pos: Pos, content: Content): Unit {
   return {
     id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
-    initiative: 0, power: 0, resistances: {}, spells: [], ready: false, left: false, turns: 0, casts: {},
+    initiative: 0, power: 0, resistances: {}, spells: [], ranks: {}, ready: false, left: false, turns: 0, casts: {},
     burnTurns: 0, slowed: false, shield: 0,
   };
 }
@@ -66,7 +66,7 @@ export function joinCombat(s: CombatState, content: Content, character: Characte
   s.units = s.units.filter((u) => u.id !== character.id);
   s.units.push({
     ...newUnit(character.id, character.name, "players", start, content),
-    ...stats, hp: Math.min(character.hp, stats.maxHp), spells: [...character.spells],
+    ...stats, hp: Math.min(character.hp, stats.maxHp), spells: [...character.spells], ranks: { ...character.ranks },
   });
   return accept([{ type: "joined", unit: character.id }]);
 }
@@ -256,18 +256,19 @@ function applyEffect(
 ) {
   const { rules } = content;
   const native = caster.element === spell.element ? rules.nativeBonus : 1;
+  const rank = rankBonus(content, caster.ranks[spell.id]);
   switch (effect.type) {
     case "damage": {
-      const amount = computeDamage(content, caster, target, spell.element, randomInt(s, effect.min, effect.max));
+      const amount = computeDamage(content, caster, target, spell.element, randomInt(s, effect.min, effect.max) * rank);
       const lost = hurt(target, amount, "spell", events);
       if (effect.lifesteal) heal(caster, Math.floor(lost * effect.lifesteal), events);
       break;
     }
     case "heal":
-      heal(target, scaled(randomInt(s, effect.min, effect.max) * native), events);
+      heal(target, scaled(randomInt(s, effect.min, effect.max) * native * rank), events);
       break;
     case "shield":
-      target.shield = Math.max(target.shield, scaled(effect.amount * native));
+      target.shield = Math.max(target.shield, scaled(effect.amount * native * rank));
       events.push({ type: "shielded", unit: target.id, amount: target.shield });
       break;
     case "push":
@@ -283,6 +284,9 @@ function applyEffect(
       break;
   }
 }
+
+/** Multiplicateur d'un sort selon son rang. */
+export const rankBonus = (content: Content, rank = 1) => 1 + content.rules.spellRankBonus * (rank - 1);
 
 /** Arrondi inférieur, protégé contre les erreurs du type 11,999999. */
 const scaled = (value: number) => Math.floor(value + 1e-9);

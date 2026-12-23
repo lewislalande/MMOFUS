@@ -153,8 +153,10 @@ test("rejoindre de trop loin, se soigner de trop loin ou tricher sur les sorts e
   b.room.send("fight", { type: "ready" });
   await wait(150);
   expect(b.hero.spells).toEqual(before);
-  b.room.send("spells", ["ronces", "tison"]);
+  b.room.send("spells", ["ronces"]);
+  b.room.send("spells", ["rempart", "tison"]);
   await until(() => b.hero.spells.length === 2, "sorts changés");
+  expect(b.hero.spells).toEqual(["rempart", "tison"]);
   command(a, { type: "leave" });
   await until(() => a.left === 1, "sortie");
 }, 30_000);

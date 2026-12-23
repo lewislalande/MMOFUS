@@ -7,3 +7,4 @@ export { nextRandom, randomInt } from "./rng.ts";
 export * from "./preview.ts";
 export * from "./world.ts";
 export * from "./fight.ts";
+export * from "./quests.ts";

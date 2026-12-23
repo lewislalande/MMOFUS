@@ -9,6 +9,9 @@
     {"id": "abandonne", "kind": "abandoned", "name": "Bâtiment abandonné", "x": 18, "y": 25, "w": 5, "h": 3},
     {"id": "maison", "kind": "house", "name": "", "x": 5, "y": 23, "w": 4, "h": 3}
   ],
+  "npcs": [
+    {"id": "ormeau", "name": "Ormeau", "sprite": "ormeau", "x": 17.4, "y": 16.6, "idle": ["Le village respire encore. C'est grâce à des créatures comme toi.", "Va, explore. Et reviens me raconter ce que tu as vu."]}
+  ],
   "groups": [
     {"id": "g1", "encounter": "epineux-seul", "x": 31.5, "y": 14.5, "radius": 2.5},
     {"id": "g2", "encounter": "crapierre-seul", "x": 31.5, "y": 24.5, "radius": 2.5},

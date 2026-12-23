@@ -1,3 +1,4 @@
+import { rankBonus } from "@mmo/game-core";
 import type { CombatEvent, CombatState, Content, Refusal, Spell } from "@mmo/game-core";
 
 export const REFUSALS: Partial<Record<Refusal, string>> = {
@@ -14,12 +15,13 @@ export const REFUSALS: Partial<Record<Refusal, string>> = {
   "invalid-start": "Choisis une case de départ libre.",
 };
 
-export function describeSpell(spell: Spell, content: Content): string {
+export function describeSpell(spell: Spell, content: Content, rank = 1): string {
+  const up = (n: number) => Math.floor(n * rankBonus(content, rank) + 1e-9);
   const parts = spell.effects.map((e) => {
     switch (e.type) {
-      case "damage": return `${e.min}–${e.max} dégâts${e.lifesteal ? ", la moitié te soigne" : ""}`;
-      case "heal": return `rend ${e.min}–${e.max} PV`;
-      case "shield": return `bouclier de ${e.amount}`;
+      case "damage": return `${up(e.min)}–${up(e.max)} dégâts${e.lifesteal ? ", la moitié te soigne" : ""}`;
+      case "heal": return `rend ${up(e.min)}–${up(e.max)} PV`;
+      case "shield": return `bouclier de ${up(e.amount)}`;
       case "push": return `repousse de ${e.cells} cases`;
       case "burn": return `brûle (${content.rules.burnDamage} PV pendant ${content.rules.burnTurns} tours)`;
       case "slow": return `retire ${content.rules.slowMp} PM au prochain tour`;

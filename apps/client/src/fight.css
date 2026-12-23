@@ -37,3 +37,4 @@
 #end{border:0;border-radius:26px;background:var(--gold);color:#2b2205;padding:26px;width:min(420px,calc(100% - 32px));text-align:center}
 #end::backdrop{background:#0b241fcc}#end h2{font-size:36px;line-height:1.1}#end img{width:130px}#end button{background:#14403a;color:#f5fbe8;margin-top:14px}
 #order .me{color:var(--gold)}.chip b{display:block;font:600 12px/1.2 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#coach{background:var(--gold);color:#2b2205;border-radius:16px;padding:10px 14px;font:600 16px/1.35 Nunito,sans-serif}

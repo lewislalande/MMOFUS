@@ -1,14 +1,16 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
-import { characterStats, validSpells } from "@mmo/game-core";
-import type { Character } from "@mmo/game-core";
+import { characterStats, currentQuest, nextRoom, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import type { Character, Stat } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
-import { spellCards, toggleSpell } from "./cards.ts";
+import { playerSpells, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
 import { spriteUrl } from "./sprites.ts";
+import { describeSpell, rangeText } from "./text.ts";
 import { startWorld } from "./world-scene.ts";
+import type { Spot } from "./world-scene.ts";
 
 const content = loadContent();
 const world = loadWorld(content);
@@ -47,9 +49,10 @@ const listen = <T extends keyof ToClient>(r: Room, type: T, f: (m: ToClient[T]) 
 let hero: Character | null = null;
 let aura: string | null = null;
 let invitation: string | null = null;
+let spots: Spot[] = [];
 
 const ui = new FightUi(content, (command) => send("fight", command));
-ui.onClose = () => { scene.wake(); drawHero(); };
+ui.onClose = () => { scene.wake(); drawHero(); drawAct(); };
 
 type Mode = "create" | "login";
 let mode: Mode = memory.get("compte") ? "login" : "create";
@@ -79,8 +82,8 @@ async function connect(options: JoinOptions): Promise<boolean> {
       $<HTMLInputElement>("autojoin").checked = w.autoJoin;
       if (!w.durable) toast("Attention : la progression n'est pas encore sauvegardée.");
     });
-    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) drawHero(); });
-    listen(r, "fight", (u) => { if (u.fresh) { for (const id of ["book", "people"]) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
+    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); } });
+    listen(r, "fight", (u) => { if (u.fresh) { for (const id of ["book", "people", "talk"]) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
     listen(r, "fightLeft", () => ui.close());
     listen(r, "refused", (why) => { if (ui.open) ui.refused(why); else toast(why === "combat-full" ? "Ce combat est complet." : why === "too-far" ? "Tu es trop loin." : "Trop tard, le combat a commencé."); });
     listen(r, "invited", (i) => { invitation = i.from; $("invitetext").textContent = `${i.name} t'invite dans son groupe.`; $("invite").hidden = false; });
@@ -131,9 +134,9 @@ function enter(r: Room) {
     room = null;
     if (ui.open) ui.close();
     scene.connect(null);
-    for (const id of ["where", "map", "dock", "foe", "aura", "lost", "invite"]) $(id).hidden = true;
+    for (const id of ["where", "map", "dock", "foe", "aura", "lost", "invite", "act"]) $(id).hidden = true;
     $("gate").hidden = false;
-    for (const id of ["book", "people"]) $<HTMLDialogElement>(id).close();
+    for (const id of ["book", "people", "talk"]) $<HTMLDialogElement>(id).close();
     const name = memory.get("nom");
     if (name) $<HTMLInputElement>("name").value = name;
     // Coupure ou mise à jour du serveur : on retente seul avec le jeton.
@@ -156,7 +159,7 @@ scene.onNear = (id) => {
   $("foetext").textContent = `Difficulté ${e.difficulty}, niveau ${e.level}. ${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""} : ${types}. Touche-les pour lancer le combat.`;
 };
 scene.onAura = (id) => { aura = id; drawAura(); };
-scene.onCare = (near) => { $("heal").hidden = !near; };
+scene.onSpots = (s) => { spots = s; drawAct(); };
 
 function drawAura() {
   const f = aura && room ? view().fights.get(aura) : undefined;
@@ -168,7 +171,7 @@ function drawAura() {
 }
 const join = () => { if (aura && !ui.open) send("joinFight", aura); };
 $("joinfight").addEventListener("click", join);
-addEventListener("keydown", (e) => { if (e.code === "KeyE" && !(e.target as Element).closest?.("input, dialog")) join(); });
+addEventListener("keydown", (e) => { if (e.code !== "KeyE" || e.repeat || (e.target as Element).closest?.("input, dialog")) return; if (aura) join(); else act(); });
 
 let toastTimer = 0;
 function toast(message: string) {
@@ -180,7 +183,98 @@ function toast(message: string) {
 
 // ---------- Personnage ----------
 
-let draft: string[] = [];
+const npc = (id: string) => world.npcs.find((n) => n.id === id)!;
+function rooms(goal: { type: string; encounters?: string[] }): string {
+  if (goal.type !== "rooms" || !hero) return "";
+  const step = hero.quests[currentQuest(hero, content)!.quest.id]!.step;
+  return ` (${step} / ${goal.encounters!.length})`;
+}
+
+type Action = { name: string; text: string; label: string; run: () => void };
+/** Action possible ici. Un habitant passe avant les bâtiments. */
+function action(): Action | null {
+  const order = [...spots].sort((a, b) => Number(b.kind === "npc") - Number(a.kind === "npc"));
+  for (const s of order) { const a = actionAt(s); if (a) return a; }
+  return null;
+}
+/** Parler, entrer, se soigner ou reprendre ses points. */
+function actionAt(spot: Spot): Action | null {
+  if (!hero || !room || ui.open) return null;
+  if (spot.kind === "npc") {
+    const n = npc(spot.id);
+    return { name: n.name, text: "Gardien du temple", label: "Parler", run: () => talk(n.id) };
+  }
+  const b = world.buildings.find((x) => x.id === spot.id)!;
+  if (b.kind === "care") {
+    const full = hero.hp >= characterStats(hero, content).maxHp;
+    return full ? null : { name: b.name, text: "Rend tous tes PV, gratuitement.", label: "Se soigner", run: () => send("heal", null) };
+  }
+  if (b.kind === "temple") {
+    const spent = Object.values(hero.stats).some((n) => n > 0) || Object.values(hero.ranks).some((n) => n > 1) || skillPoints(hero, content) < (hero.level - 1) * content.rules.skillPointsPerLevel;
+    return spent ? { name: b.name, text: "Reprends tous tes points pour les répartir autrement.", label: "Reprendre", run: confirmRespec } : null;
+  }
+  const next = nextRoom(hero, b.id, content);
+  if (!next) return null;
+  return { name: b.name, text: `${content.encounters[next.encounter]!.name}, salle ${next.index + 1} sur ${next.total}`, label: "Entrer", run: () => send("enter", b.id) };
+}
+function act() { if (!document.querySelector("dialog[open]")) action()?.run(); }
+function drawAct() {
+  const a = action();
+  $("act").hidden = !a;
+  if (!a) return;
+  $("actname").textContent = a.name;
+  $("acttext").textContent = a.text;
+  $("actgo").textContent = `${a.label} (E)`;
+}
+$("actgo").addEventListener("click", act);
+
+// ---------- Dialogues ----------
+
+function say(who: { name: string; sprite: string }, pages: string[], last: { label: string; run?: () => void }[]) {
+  $<HTMLImageElement>("talkface").src = spriteUrl(who.sprite);
+  $("talkname").textContent = who.name;
+  let page = 0;
+  const box = $<HTMLDialogElement>("talk");
+  const show = () => {
+    $("talktext").textContent = pages[page]!;
+    const choices = page < pages.length - 1 ? [{ label: "Continuer", run: () => { page++; show(); } }] : last;
+    $("talkgo").replaceChildren(...choices.map((c, i) => {
+      const b = document.createElement("button");
+      b.textContent = c.label;
+      if (i === 0) b.className = "go";
+      b.addEventListener("click", () => { if (page >= pages.length - 1 && choices === last) box.close(); c.run?.(); });
+      return b;
+    }));
+    $("talkgo").querySelector("button")?.focus();
+  };
+  if (!box.open) box.showModal();
+  show();
+}
+function talk(id: string) {
+  const n = npc(id);
+  const now = hero && currentQuest(hero, content);
+  if (!now || now.quest.giver !== id) return say(n, n.idle, [{ label: "Au revoir" }]);
+  const { quest, status } = now;
+  if (status === "available") return say(n, quest.offer, [{ label: "J'y vais", run: () => send("quest", { id: quest.id, action: "accept" }) }, { label: "Plus tard" }]);
+  if (status === "active") return say(n, quest.reminder, [{ label: "D'accord" }]);
+  const { xp, berries } = quest.reward;
+  say(n, quest.thanks, [{
+    label: `Recevoir ${xp} XP et ${berries} baie${berries > 1 ? "s" : ""}`,
+    run: () => {
+      const level = hero!.level;
+      send("quest", { id: quest.id, action: "finish" });
+      // La suite s'enchaîne quand le serveur a répondu.
+      setTimeout(() => { if (hero!.level > level) toast(`Tu passes au niveau ${hero!.level} !`); const next = currentQuest(hero!, content); if (next?.status === "available" && next.quest.giver === id && !ui.open) talk(id); }, 700);
+    },
+  }]);
+}
+function confirmRespec() {
+  say({ name: "Temple", sprite: "ormeau" }, ["Reprendre tous tes points ? Tu retrouveras tes sorts de départ, et tu pourras tout répartir à nouveau. C'est gratuit."],
+    [{ label: "Reprendre mes points", run: () => send("respec", null) }, { label: "Non, garder" }]);
+}
+
+// ---------- Personnage : points et sorts ----------
+
 function drawHero() {
   if (!hero) return;
   const { rules } = content;
@@ -194,23 +288,58 @@ function drawHero() {
   const berry = $<HTMLButtonElement>("berry");
   berry.textContent = `Baie +${rules.berryHeal} PV (${hero.berries})`;
   berry.disabled = hero.hp >= maxHp || hero.berries === 0;
-  $<HTMLButtonElement>("heal").disabled = hero.hp >= maxHp;
+  const free = statPoints(hero, content) + skillPoints(hero, content);
+  $("openbook").textContent = free > 0 ? `Personnage (${free})` : "Personnage";
+  $("openbook").classList.toggle("go", free > 0);
+  const now = currentQuest(hero, content);
+  $("goal").textContent = !now ? "" : now.status === "available" ? `Va voir ${npc(now.quest.giver).name}, devant le temple.`
+    : now.status === "ready" ? `${now.quest.back}.` : `${now.quest.objective}${rooms(now.quest.goal)}.`;
+  for (const n of world.npcs) scene.mark(n.id, now?.quest.giver !== n.id ? "" : now.status === "available" ? "!" : now.status === "ready" ? "?" : "");
 }
+
+const STAT_TEXT: Record<Stat, (n: number) => [string, string]> = {
+  vitality: (n) => ["Vitalité", `+${n} PV`], power: (n) => ["Puissance", `+${n} % de dégâts`],
+  initiative: (n) => ["Initiative", `+${n}, pour jouer plus tôt`], resistance: (n) => ["Résistance", `+${n} % contre tout`],
+};
+const plural = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
+let draft: string[] = [];
 function drawBook() {
   if (!hero) return;
-  $("booktitle").textContent = `Tes sorts : ${draft.length} sur ${content.rules.equippedSpells}`;
-  $("cards").innerHTML = spellCards({ ...hero, spells: draft }, content);
+  const { rules } = content;
+  const h = hero, stats = characterStats(h, content), free = statPoints(h, content), skill = skillPoints(h, content);
+  $("bookname").textContent = `${h.name}, niveau ${h.level}`;
+  $("stattitle").textContent = `Caractéristiques : ${plural(free)} à dépenser`;
+  const value: Record<Stat, string> = { vitality: `${stats.maxHp} PV`, power: `${stats.power}`, initiative: `${stats.initiative}`, resistance: `${h.stats.resistance * rules.statValue.resistance} %` };
+  $("stats4").innerHTML = (Object.keys(STAT_TEXT) as Stat[]).map((s) => {
+    const [name, effect] = STAT_TEXT[s](rules.statValue[s]);
+    return `<button id="stat-${s}" data-stat="${s}" class="${free > 0 ? "can" : ""}" ${free > 0 ? "" : "disabled"}><span>${name} : ${value[s]}</span><small>${effect} par point (${h.stats[s]})</small></button>`;
+  }).join("");
+  $("booktitle").textContent = `Sorts équipés : ${draft.length} sur ${rules.equippedSpells}`;
+  $("booktext").textContent = `Points de sort à dépenser : ${skill}. Un point apprend un sort ou en améliore un.`;
+  $("cards").innerHTML = playerSpells(content).sort((a, b) => Number(h.known.includes(b.id)) - Number(h.known.includes(a.id))).map((d) => {
+    const known = h.known.includes(d.id), on = draft.includes(d.id), rank = h.ranks[d.id] ?? 1;
+    const full = !on && draft.length >= rules.equippedSpells;
+    const equip = `<button data-equip="${d.id}" id="equip-${d.id}" ${full ? "disabled" : ""}>${on ? "Retirer" : "Équiper"}</button>`;
+    const up = rank >= rules.maxSpellRank ? "<small>Rang maximum</small>" : `<button data-improve="${d.id}" id="improve-${d.id}" class="${skill > 0 ? "go" : ""}" ${skill > 0 ? "" : "disabled"}>Améliorer</button>`;
+    const learn = `<button data-learn="${d.id}" id="learn-${d.id}" class="${skill > 0 ? "go" : ""}" ${skill > 0 ? "" : "disabled"}>Apprendre (1 point)</button>`;
+    return `<div class="sheet ${d.element} ${on ? "on" : known ? "" : "off"}"><span class="row"><b>${d.name}${known ? `, rang ${rank}` : ""}</b><span class="tag">${content.elements[d.element]!.name}</span></span>
+      <small>${d.ap} PA, ${rangeText(d)}</small><small>${describeSpell(d, content, rank)}</small><div class="do">${known ? equip + up : learn}</div></div>`;
+  }).join("");
 }
 $("berry").addEventListener("click", () => send("berry", null));
-$("heal").addEventListener("click", () => send("heal", null));
 $("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); $<HTMLDialogElement>("book").showModal(); });
 $("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").close());
-$("cards").addEventListener("click", (e) => {
-  const id = (e.target as Element).closest<HTMLElement>("[data-spell]")?.dataset.spell;
-  if (!id) return;
-  draft = toggleSpell(draft, id, content);
+$("book").addEventListener("click", (e) => {
+  const b = (e.target as Element).closest<HTMLButtonElement>("button");
+  if (!b || !hero) return;
+  const { stat, equip, improve, learn } = b.dataset;
+  if (stat) send("spend", stat);
+  if (improve) send("improve", improve);
+  if (learn) { send("learn", learn); if (draft.length < content.rules.equippedSpells) draft = [...draft, learn]; }
+  if (!equip) return;
+  draft = toggleSpell(draft, equip, content);
   drawBook();
-  $(`spell-${id}`)?.focus();
+  $(`equip-${equip}`)?.focus();
   // Chaque choix valide est enregistré ; une liste vide attend un sort.
   if (validSpells(draft, content)) send("spells", draft);
 });

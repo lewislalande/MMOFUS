@@ -13,7 +13,7 @@ const MARKUP = `
 <main id="fight" hidden>
   <div id="order"></div>
   <div id="board" role="application" tabindex="0" aria-label="Plateau. Flèches pour viser, Entrée pour valider."></div>
-  <div id="hud"><div id="stats"></div><div id="info" aria-live="polite"></div><div id="bar"></div></div>
+  <div id="hud"><div id="coach" role="status" hidden></div><div id="stats"></div><div id="info" aria-live="polite"></div><div id="bar"></div></div>
   <details id="side"><summary>Journal du combat</summary><ol id="log"></ol><button id="quit">Abandonner</button></details>
 </main>
 <dialog id="end"><img id="endimg" alt=""><h2 id="endtitle"></h2><p id="endtext"></p><button id="endok">Continuer</button></dialog>`;
@@ -41,6 +41,8 @@ export class FightUi {
   private hover: Pos | null = null;
   private deadline = 0;
   private notice = "";
+  /** Combat d'apprentissage : ce que le joueur a déjà fait. */
+  private lesson: Set<string> | null = null;
 
   constructor(content: Content, send: (c: FightCommand) => void) {
     this.content = content;
@@ -85,13 +87,14 @@ export class FightUi {
       const received = performance.now();
       const arena = this.content.arenas[u.state.arena]!;
       const next: CombatState = { ...u.state, arena, rng: 0 };
-      if (u.fresh || !this.state) await this.start(next, u.you);
+      if (u.fresh || !this.state) { this.lesson = u.tutorial ? new Set() : null; await this.start(next, u.you); }
       this.state = next;
       this.refresh();
       for (const e of u.events) {
         // Un nouvel état complet est arrivé (reconnexion) : inutile de finir l'ancienne animation.
         if (this.queue[0]?.fresh) break;
         this.write(e);
+        this.learn(e);
         try { await this.board!.play(e); } catch (error) { console.error("Animation ignorée", error); }
       }
       this.board!.sync(next);
@@ -134,6 +137,31 @@ export class FightUi {
       ? `+${o.xp} XP. Il te reste ${o.hp} PV.${o.levelUp ? ` Tu passes au niveau ${o.level} !` : ""}${o.berry ? " Tu trouves une baie de soin." : ""}`
       : "Tu te réveilles au centre de soin avec tous tes PV. Rien n'est perdu.";
     $<HTMLDialogElement>("end").showModal();
+  }
+
+  // ---------- Leçon ----------
+
+  private learn(e: CombatEvent) {
+    if (!this.lesson || !("unit" in e) || e.unit !== this.me) return;
+    if (e.type === "moved") this.lesson.add("move");
+    if (e.type === "cast") this.lesson.add("cast");
+    if (e.type === "turnStarted" && e.round > 1) this.lesson.add("end");
+  }
+  /** Conseil adapté à ce que le joueur n'a pas encore essayé. */
+  private advice(): string {
+    const s = this.state!, me = this.mine!, done = this.lesson!;
+    if (s.phase === "preparation") return "Avant un combat, tu choisis ta place : touche une case jaune. Quand tu es prêt, touche « Je suis prêt ».";
+    if (s.phase === "ended") return "";
+    if (currentUnit(s)?.id !== this.me) return "C'est au tour des monstres. Regarde comment ils avancent et de quelle distance ils frappent.";
+    if (!done.has("cast")) {
+      if (this.spell) return "Les cases orange sont à portée. Vise un monstre : les dégâts prévus s'affichent. Les cases sombres sont cachées par un obstacle.";
+      const reach = me.spells.some((id) => s.units.some((u) => u.side === "monsters" && isActive(u) && castRefusal(s, this.content, me, id, u.pos) === null));
+      if (reach) return "Un monstre est à portée ! Choisis un sort en bas. Chaque sort coûte des PA, en jaune.";
+      return me.mp > 0 ? "Trop loin pour attaquer. Avance sur une case bleue : chaque case coûte 1 PM." : "Tu n'as plus de PM. Termine ton tour : PA et PM reviennent au prochain.";
+    }
+    if (me.ap >= 3) return "Bien joué ! Il te reste des PA : tu peux relancer un sort, ou te protéger.";
+    if (me.mp > 0 && !done.has("end")) return "Plus assez de PA. Garde tes PM pour reculer : un monstre qui n'arrive pas jusqu'à toi ne frappe pas.";
+    return done.has("end") ? "Chaque élément en bat un autre : Feu, Plante, Eau, Roche, puis Feu. Survole un monstre pour voir sa faiblesse." : "Touche « Fin du tour » quand tu as fini.";
   }
 
   private write(e: CombatEvent) {
@@ -248,7 +276,7 @@ export class FightUi {
     if (me && !isActive(me)) return "Tu es K.-O. Si ton équipe gagne, tu reçois ta part d'expérience.";
     const current = currentUnit(s);
     if (this.playing || current?.id !== this.me) return current ? `${current.name} joue…` : "";
-    if (this.spell) { const d = this.content.spells[this.spell]!; return `${d.name} : ${d.ap} PA, ${rangeText(d)}, ${describeSpell(d, this.content)}.`; }
+    if (this.spell) { const d = this.content.spells[this.spell]!; return `${d.name} : ${d.ap} PA, ${rangeText(d)}, ${describeSpell(d, this.content, me!.ranks[this.spell])}.`; }
     return me!.mp > 0 ? "Case bleue pour te déplacer, ou choisis un sort." : "Choisis un sort ou termine ton tour.";
   }
   private describe(u: Unit): string {
@@ -267,12 +295,15 @@ export class FightUi {
       <img src="${spriteUrl(spriteOf(u))}" alt="${safe(u.name)}, ${u.hp} PV"><div class="bar"><i style="width:${(100 * u.hp) / u.maxHp}%"></i></div>${u.side === "players" ? `<b class="${u.id === this.me ? "me" : ""}">${u.id === this.me ? "Toi" : safe(u.name)}</b>` : ""}</div>`).join("") + `<span id="clock" class="num"></span>`;
     $("stats").innerHTML = `<span class="num">${me.hp} / ${me.maxHp} PV${me.shield ? ` + ${me.shield}` : ""}</span><span class="num pa">${me.ap} PA</span><span class="num pm">${me.mp} PM</span>`;
     $("info").textContent = this.infoText();
+    const advice = this.lesson ? this.advice() : "";
+    $("coach").hidden = !advice;
+    if ($("coach").textContent !== advice) $("coach").textContent = advice;
     const focused = document.activeElement?.id;
     $("bar").innerHTML = me.spells.map((id, i) => {
       const d = this.content.spells[id]!;
       const why = castRefusal(s, this.content, me, id, me.pos);
       const off = !this.myTurn || why === "not-enough-ap" || why === "cast-limit" || why === "cooldown";
-      return `<button class="cast ${d.element}" id="cast-${i}" data-cast="${id}" aria-pressed="${this.spell === id}" title="${describeSpell(d, this.content)}" ${off ? "disabled" : ""}>${d.name}<small>${d.ap} PA (${i + 1})</small></button>`;
+      return `<button class="cast ${d.element}" id="cast-${i}" data-cast="${id}" aria-pressed="${this.spell === id}" title="${describeSpell(d, this.content, me.ranks[id])}" ${off ? "disabled" : ""}>${d.name}<small>${d.ap} PA (${i + 1})</small></button>`;
     }).join("") + `<button id="next" class="go" ${this.myTurn || (this.preparing && !me.ready) ? "" : "disabled"}>${s.phase === "preparation" ? "Je suis prêt" : "Fin du tour"}</button>`;
     if (focused && /^(cast-|next)/.test(focused)) $(focused)?.focus({ preventScroll: true });
     $("quit").textContent = s.phase === "preparation" ? "Quitter la préparation" : "Abandonner";
@@ -285,8 +316,8 @@ export class FightUi {
     if (!clock || !s) return;
     const left = Math.max(0, Math.ceil((this.deadline - performance.now()) / 1000));
     const shown = !this.playing && (s.phase === "preparation" || (s.phase === "active" && currentUnit(s)?.side === "players"));
-    clock.textContent = shown ? String(Math.min(left, this.content.rules.turnSeconds)) : "";
-    clock.classList.toggle("low", left <= 5);
+    clock.textContent = shown && !this.lesson ? String(Math.min(left, this.content.rules.turnSeconds)) : "";
+    clock.classList.toggle("low", left <= 5 && !this.lesson);
     // La réponse s'est perdue : on rend la main.
     if (this.waiting && performance.now() > this.waiting) { this.waiting = 0; this.refresh(); }
   }
