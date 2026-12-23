@@ -4,6 +4,7 @@ import { z } from "zod";
 import arenas from "../data/arenas.json" with { type: "json" };
 import creatures from "../data/creatures.json" with { type: "json" };
 import elements from "../data/elements.json" with { type: "json" };
+import encounters from "../data/encounters.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
 import spells from "../data/spells.json" with { type: "json" };
@@ -46,6 +47,9 @@ const creatureSchema = z.strictObject(creatureFields);
 const monsterSchema = z.strictObject({
   ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count,
 });
+const encounterSchema = z.strictObject({
+  id, name: z.string().min(1), arena: id, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile"]),
+});
 const elementSchema = z.strictObject({ id, name: z.string().min(1), beats: z.array(id) });
 const arenaSchema = z.strictObject({ id, rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
 
@@ -78,8 +82,8 @@ function parseArena(input: z.infer<typeof arenaSchema>, players: number, foes: n
   return arena;
 }
 
-export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas", unknown>;
-export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas };
+export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas" | "encounters", unknown>;
+export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas, encounters };
 
 /** Vérifie tout le contenu. Une erreur empêche le démarrage au lieu de casser une partie. */
 export function loadContent(raw: RawContent = rawContent): Content {
@@ -90,6 +94,7 @@ export function loadContent(raw: RawContent = rawContent): Content {
     spells: index("Sorts", z.array(spellSchema).parse(raw.spells)),
     creatures: index("Créatures", z.array(creatureSchema).parse(raw.creatures)),
     monsters: index("Monstres", z.array(monsterSchema).parse(raw.monsters)),
+    encounters: index("Rencontres", z.array(encounterSchema).parse(raw.encounters)),
     arenas: index("Arènes", z.array(arenaSchema).parse(raw.arenas).map((a) => parseArena(a, r.maxPlayers, r.maxMonsters))),
   };
   const known = (table: object, ref: string, where: string) => {
@@ -102,5 +107,10 @@ export function loadContent(raw: RawContent = rawContent): Content {
     Object.keys(c.resistances).forEach((e) => known(content.elements, e, c.name));
   }
   for (const m of Object.values(content.monsters)) m.spells.forEach((s) => known(content.spells, s, m.name));
+  for (const e of Object.values(content.encounters)) {
+    known(content.arenas, e.arena, e.name);
+    e.monsters.forEach((m) => known(content.monsters, m, e.name));
+    if (e.monsters.length > r.maxMonsters) throw new Error(`${e.name} : trop de monstres`);
+  }
   return content;
 }

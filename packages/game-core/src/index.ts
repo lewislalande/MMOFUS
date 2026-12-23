@@ -4,3 +4,4 @@ export * from "./combat.ts";
 export * from "./character.ts";
 export * from "./ai.ts";
 export { nextRandom, randomInt } from "./rng.ts";
+export * from "./preview.ts";

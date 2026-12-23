@@ -1,0 +1,4 @@
+{ "name": "@mmo/client", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "dev": "vite --open", "build": "vite build" },
+  "dependencies": { "@mmo/content": "0.1.0", "@mmo/game-core": "0.1.0", "phaser": "4.2.1" },
+  "devDependencies": { "vite": "^8.0.0", "vite-plugin-singlefile": "^2.3.4" } }

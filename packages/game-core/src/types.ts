@@ -78,6 +78,11 @@ export type Arena = {
   monsterStarts: Pos[];
 };
 
+/** Groupe de monstres visible dans le monde, avec sa difficulté annoncée. */
+export type Encounter = {
+  id: string; name: string; arena: string; monsters: string[]; difficulty: "facile" | "moyenne" | "difficile";
+};
+
 export type Content = {
   rules: Rules;
   elements: Record<string, Element>;
@@ -85,6 +90,7 @@ export type Content = {
   creatures: Record<string, Creature>;
   monsters: Record<string, Monster>;
   arenas: Record<string, Arena>;
+  encounters: Record<string, Encounter>;
 };
 
 export type Unit = {

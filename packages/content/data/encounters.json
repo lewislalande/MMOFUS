@@ -1,0 +1,41 @@
+[
+  {
+    "id": "epineux-seul",
+    "name": "Épineux solitaire",
+    "arena": "clairiere",
+    "monsters": [
+      "epineux"
+    ],
+    "difficulty": "facile"
+  },
+  {
+    "id": "crapierre-seul",
+    "name": "Crapierre embusqué",
+    "arena": "ruisseau",
+    "monsters": [
+      "crapierre"
+    ],
+    "difficulty": "facile"
+  },
+  {
+    "id": "duo",
+    "name": "Duo des ronces",
+    "arena": "clairiere",
+    "monsters": [
+      "epineux",
+      "crapierre"
+    ],
+    "difficulty": "moyenne"
+  },
+  {
+    "id": "trio",
+    "name": "Bande du sous-bois",
+    "arena": "ruisseau",
+    "monsters": [
+      "epineux",
+      "epineux",
+      "crapierre"
+    ],
+    "difficulty": "difficile"
+  }
+]

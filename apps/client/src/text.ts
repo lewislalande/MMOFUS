@@ -1,0 +1,53 @@
+import type { CombatEvent, CombatState, Content, Refusal, Spell } from "@mmo/game-core";
+
+export const REFUSALS: Partial<Record<Refusal, string>> = {
+  "unreachable": "Cette case est inaccessible.",
+  "not-enough-mp": "Pas assez de PM pour aller si loin.",
+  "not-enough-ap": "Pas assez de PA pour ce sort.",
+  "out-of-range": "Cette case est hors de portée.",
+  "not-in-line": "Ce sort se lance en ligne droite.",
+  "no-line-of-sight": "Un obstacle bloque la vue.",
+  "no-target": "Il faut viser un combattant.",
+  "invalid-cell": "On ne peut pas viser cette case.",
+  "cast-limit": "Ce sort ne peut plus être lancé ce tour.",
+  "cooldown": "Ce sort sera prêt au prochain tour.",
+  "invalid-start": "Choisis une case de départ libre.",
+};
+
+export function describeSpell(spell: Spell, content: Content): string {
+  const parts = spell.effects.map((e) => {
+    switch (e.type) {
+      case "damage": return `${e.min}–${e.max} dégâts${e.lifesteal ? ", la moitié te soigne" : ""}`;
+      case "heal": return `rend ${e.min}–${e.max} PV`;
+      case "shield": return `bouclier de ${e.amount}`;
+      case "push": return `repousse de ${e.cells} cases`;
+      case "burn": return `brûle (${content.rules.burnDamage} PV pendant ${content.rules.burnTurns} tours)`;
+      case "slow": return `retire ${content.rules.slowMp} PM au prochain tour`;
+    }
+  });
+  if (spell.area === "cross") parts.push("zone en croix");
+  if (spell.straightLine) parts.push("en ligne droite");
+  if (spell.perTurn) parts.push(`${spell.perTurn} fois par tour`);
+  if (spell.everyTurns) parts.push(`1 fois tous les ${spell.everyTurns} tours`);
+  return parts.join(", ");
+}
+export const rangeText = (s: Spell) =>
+  s.maxRange === 0 ? "sur soi" : `portée ${s.minRange === s.maxRange ? s.minRange : `${s.minRange}–${s.maxRange}`}`;
+
+export function describeEvent(e: CombatEvent, s: CombatState, content: Content): string | null {
+  const n = (id: string) => s.units.find((u) => u.id === id)?.name ?? id;
+  switch (e.type) {
+    case "turnStarted": return `Tour ${e.round} : ${n(e.unit)}`;
+    case "cast": return `${n(e.unit)} lance ${content.spells[e.spell]!.name}.`;
+    case "damaged": {
+      const why = e.cause === "burn" ? " (brûlure)" : e.cause === "collision" ? " (choc)" : "";
+      return `${n(e.unit)} perd ${e.amount} PV${why}${e.absorbed ? `, ${e.absorbed} absorbés` : ""}.`;
+    }
+    case "healed": return `${n(e.unit)} récupère ${e.amount} PV.`;
+    case "shielded": return `${n(e.unit)} se protège : bouclier de ${e.amount}.`;
+    case "status": return `${n(e.unit)} est ${e.status === "burn" ? "en feu" : "ralenti"}.`;
+    case "knockedOut": return `${n(e.unit)} est K.-O. !`;
+    case "left": return `${n(e.unit)} quitte le combat.`;
+    default: return null;
+  }
+}

@@ -3,7 +3,7 @@
     "target": "ES2023", "module": "NodeNext", "moduleResolution": "NodeNext",
     "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true,
     "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true,
-    "resolveJsonModule": true, "skipLibCheck": true, "types": ["node"]
+    "resolveJsonModule": true, "skipLibCheck": true, "types": ["node"], "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
-  "include": ["packages", "tools"]
+  "include": ["packages", "tools", "apps"], "exclude": ["**/dist", "node_modules"]
 }

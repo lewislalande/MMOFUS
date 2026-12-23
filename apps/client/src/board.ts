@@ -1,0 +1,269 @@
+import Phaser from "phaser";
+import { isActive, posKey } from "@mmo/game-core";
+import type { Arena, CombatEvent, CombatState, Content, Pos, Unit } from "@mmo/game-core";
+import { SPRITES, spriteUrl } from "./sprites.ts";
+
+export const CELL = 64;
+const center = (p: Pos) => ({ x: p.x * CELL + CELL / 2, y: p.y * CELL + CELL / 2 });
+export type Tint = { pos: Pos; color: number; alpha: number };
+export type Overlay = { cells: Tint[]; path: Pos[]; area: Pos[]; cursor: Pos | null; labels: { unit: string; text: string; color: string }[] };
+const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
+export const ELEMENT_COLORS: Record<string, number> = { feu: 0xff7a3c, eau: 0x4fb8f0, plante: 0x7ccf4f, roche: 0xd0ab7c };
+
+type View = {
+  box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
+  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; mine: boolean; idle: Phaser.Tweens.Tween | undefined;
+};
+
+export class Board extends Phaser.Scene {
+  onHover: (p: Pos | null) => void = () => {};
+  onTap: (p: Pos, touch: boolean) => void = () => {};
+  private views = new Map<string, View>();
+  private marks!: Phaser.GameObjects.Graphics;
+  private front!: Phaser.GameObjects.Graphics;
+  private labels: Phaser.GameObjects.Text[] = [];
+  private ground: Phaser.GameObjects.Image | undefined;
+  private still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  private content: Content;
+  private ready: (b: Board) => void;
+
+  constructor(content: Content, ready: (b: Board) => void) {
+    super("board");
+    this.content = content;
+    this.ready = ready;
+  }
+
+  async create() {
+    // Images décodées par le navigateur : aucune requête réseau, la page reste autonome.
+    await Promise.all(Object.keys(SPRITES).map(async (id) => {
+      const img = new Image(256, 256);
+      img.src = spriteUrl(id);
+      await img.decode();
+      this.textures.addImage(id, img);
+    }));
+    this.marks = this.add.graphics().setDepth(1);
+    this.front = this.add.graphics().setDepth(900);
+    const cell = (p: Phaser.Input.Pointer): Pos | null => {
+      const c = { x: Math.floor(p.worldX / CELL), y: Math.floor(p.worldY / CELL) };
+      return c.x >= 0 && c.y >= 0 && c.x < 15 && c.y < 15 ? c : null;
+    };
+    this.input.on("pointermove", (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.onHover(cell(p)); });
+    this.input.on("gameout", () => this.onHover(null));
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => { const c = cell(p); if (c) this.onTap(c, p.wasTouch); });
+    this.ready(this);
+  }
+
+  show(s: CombatState) {
+    this.paintGround(s.arena);
+    for (const v of this.views.values()) { v.idle?.stop(); v.box.destroy(); }
+    this.views.clear();
+    for (const u of s.units) if (isActive(u)) this.addView(u);
+  }
+
+  private addView(u: Unit) {
+    const { x, y } = center(u.pos);
+    const mine = u.side === "players";
+    const ring = this.add.graphics();
+    ring.fillStyle(0x0b241f, 0.35).fillEllipse(0, 20, 48, 20);
+    ring.lineStyle(3, mine ? 0xffd35c : 0xff5a5f, 1).strokeEllipse(0, 20, 50, 21);
+    const key = u.monsterId ?? (u.element === "feu" ? "cendrel" : "ondil");
+    const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(76, 76).setFlipX(!mine);
+    const bar = this.add.graphics();
+    const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);
+    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed, mine, idle: undefined };
+    if (!this.still) v.idle = this.tweens.add({ targets: art, scaleY: art.scaleY * 1.045, duration: 700 + 90 * this.views.size, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.views.set(u.id, v);
+    this.paintBar(v);
+  }
+
+  private paintBar(v: View) {
+    const g = v.bar.clear();
+    const ratio = Math.max(0, v.hp / v.maxHp);
+    g.fillStyle(0x10201d, 0.9).fillRoundedRect(-25, -44, 50, 9, 4);
+    if (ratio > 0) g.fillStyle(ratio > 0.5 ? 0x7be06a : ratio > 0.25 ? 0xffc940 : 0xff5a5f, 1).fillRoundedRect(-23, -42, Math.max(4, 46 * ratio), 5, 2);
+    if (v.shield > 0) g.lineStyle(3, 0xe9dcc4, 1).strokeRoundedRect(-27, -46, 54, 13, 6);
+    if (v.burn) g.fillStyle(0xff7a3c, 1).fillTriangle(20, 6, 26, -8, 32, 6);
+    if (v.slow) g.lineStyle(4, 0x7ccf4f, 1).lineBetween(-32, 4, -20, 4).lineBetween(-32, -3, -20, -3);
+  }
+
+  /** Remet l'affichage exactement en accord avec l'état du combat. */
+  sync(s: CombatState) {
+    for (const u of s.units) {
+      const v = this.views.get(u.id);
+      if (!v) continue;
+      Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed });
+      const { x, y } = center(u.pos);
+      v.box.setPosition(x, y).setDepth(10 + y);
+      this.paintBar(v);
+    }
+  }
+
+  draw(o: Overlay) {
+    const g = this.marks.clear();
+    for (const c of o.cells) {
+      g.fillStyle(c.color, c.alpha).fillRoundedRect(c.pos.x * CELL + 3, c.pos.y * CELL + 3, CELL - 6, CELL - 6, 10);
+    }
+    for (const p of o.area) g.lineStyle(5, 0xffffff, 0.95).strokeRoundedRect(p.x * CELL + 5, p.y * CELL + 5, CELL - 10, CELL - 10, 9);
+    o.path.forEach((p, i) => {
+      const { x, y } = center(p);
+      g.fillStyle(0xffffff, 0.95).fillCircle(x, y, i === o.path.length - 1 ? 13 : 7);
+    });
+    this.front.clear();
+    if (o.cursor) this.front.lineStyle(4, 0xffd35c, 1).strokeRoundedRect(o.cursor.x * CELL + 2, o.cursor.y * CELL + 2, CELL - 4, CELL - 4, 11);
+    this.labels.forEach((l) => l.destroy());
+    this.labels = o.labels.flatMap(({ unit, text, color }) => {
+      const v = this.views.get(unit);
+      return v ? [this.text(v.box.x, v.box.y - 58, text, color, 25)] : [];
+    });
+  }
+
+  private text(x: number, y: number, value: string, color: string, size: number) {
+    return this.add.text(Phaser.Math.Clamp(x, 60, 900), Math.max(18, y), value, {
+      fontFamily: FONT, fontSize: `${size}px`, fontStyle: "600", color, stroke: "#10201d", strokeThickness: 7,
+    }).setOrigin(0.5).setDepth(1000);
+  }
+
+  private tween(config: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
+    const duration = this.still ? 1 : config.duration;
+    return new Promise((done) => { this.tweens.add({ ...config, duration, onComplete: () => done() }); });
+  }
+  wait = (ms: number) => new Promise<void>((done) => { this.time.delayedCall(ms, done); });
+
+  private float(v: View, value: string, color: string) {
+    const t = this.text(v.box.x, v.box.y - 50, value, color, 32);
+    this.tweens.add({ targets: t, y: t.y - 34, alpha: { from: 1, to: 0 }, duration: 950, ease: "Cubic.in", onComplete: () => t.destroy() });
+  }
+
+  async play(e: CombatEvent) {
+    const v = "unit" in e ? this.views.get(e.unit) : undefined;
+    if (!v) return;
+    switch (e.type) {
+      case "turnStarted":
+        v.shield = 0; v.slow = false;
+        this.paintBar(v);
+        await this.wait(this.still ? 60 : 180);
+        break;
+      case "moved":
+        for (const p of e.path) {
+          const { x, y } = center(p);
+          if (x !== v.box.x) v.art.setFlipX(x < v.box.x);
+          await this.tween({ targets: v.box, x, y, duration: 125 });
+          v.box.setDepth(10 + y);
+        }
+        break;
+      case "pushed": {
+        const { x, y } = center(e.to);
+        await this.tween({ targets: v.box, x, y, duration: 190, ease: "Cubic.out" });
+        v.box.setDepth(10 + y);
+        break;
+      }
+      case "cast": await this.playCast(v, e.spell, e.target); break;
+      case "damaged":
+        v.hp -= e.amount; v.shield = Math.max(0, v.shield - e.absorbed);
+        this.paintBar(v);
+        this.float(v, e.amount ? `-${e.amount}` : "Bloqué", e.amount ? "#ff8b7d" : "#e9dcc4");
+        if (e.cause === "burn") this.burst(v.box.x, v.box.y, ELEMENT_COLORS.feu!);
+        await this.tween({ targets: v.art, x: v.art.x + 6, duration: 45, yoyo: true, repeat: 2 });
+        v.art.x = 0;
+        break;
+      case "healed": v.hp += e.amount; this.paintBar(v); this.float(v, `+${e.amount}`, "#a6f08c"); await this.wait(220); break;
+      case "shielded": v.shield = e.amount; this.paintBar(v); this.float(v, `Bouclier ${e.amount}`, "#f3e6cd"); await this.wait(280); break;
+      case "status": if (e.status === "burn") v.burn = true; else v.slow = true; this.paintBar(v); break;
+      case "knockedOut": case "left":
+        v.idle?.stop();
+        await this.tween({ targets: v.box, alpha: 0, scale: 0.4, duration: 320, ease: "Back.in" });
+        v.box.destroy();
+        this.views.delete(e.unit);
+        break;
+    }
+  }
+
+  private async playCast(v: View, spellId: string, target: Pos) {
+    const spell = this.content.spells[spellId]!;
+    const color = ELEMENT_COLORS[spell.element] ?? 0xffffff;
+    const to = center(target);
+    if (to.x !== v.box.x) v.art.setFlipX(to.x < v.box.x);
+    const angle = Math.atan2(to.y - v.box.y, to.x - v.box.x);
+    const self = to.x === v.box.x && to.y === v.box.y;
+    await this.tween({ targets: v.box, x: v.box.x + (self ? 0 : Math.cos(angle) * 14), y: v.box.y + (self ? -10 : Math.sin(angle) * 14), duration: 90, yoyo: true });
+    if (!self) {
+      const orb = this.add.graphics({ x: v.box.x, y: v.box.y }).setDepth(950);
+      orb.fillStyle(color, 0.45).fillCircle(0, 0, 18).fillStyle(color, 1).fillCircle(0, 0, 11).fillStyle(0xffffff, 0.9).fillCircle(-3, -3, 4);
+      await this.tween({ targets: orb, x: to.x, y: to.y, duration: 110 + 35 * Math.hypot(to.x - v.box.x, to.y - v.box.y) / CELL });
+      orb.destroy();
+    }
+    const cells = spell.area === "cross" ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]];
+    for (const [dx, dy] of cells) this.burst(to.x + dx! * CELL, to.y + dy! * CELL, color);
+  }
+
+  private burst(x: number, y: number, color: number) {
+    if (this.still) return;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const dot = this.add.circle(x, y, 7, color).setDepth(940);
+      this.tweens.add({ targets: dot, x: x + Math.cos(a) * 30, y: y + Math.sin(a) * 30, scale: 0, duration: 340, ease: "Cubic.out", onComplete: () => dot.destroy() });
+    }
+  }
+
+  /** Décor peint une fois par arène. */
+  private paintGround(arena: Arena) {
+    const key = `sol-${arena.id}`;
+    if (!this.textures.exists(key)) {
+      const texture = this.textures.createCanvas(key, arena.width * CELL, arena.height * CELL)!;
+      const c = texture.getContext();
+      const noise = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return n - Math.floor(n); };
+      arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
+        const px = x * CELL, py = y * CELL;
+        c.fillStyle = (x + y) % 2 ? "#86c25c" : "#92cc66";
+        c.fillRect(px, py, CELL, CELL);
+        const n = noise(x, y);
+        if (tile === "floor" && n > 0.62) {
+          c.strokeStyle = "#69a848"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
+          for (const d of [-7, 0, 7]) { c.moveTo(px + 20 + n * 20 + d / 2, py + 46); c.lineTo(px + 20 + n * 20 + d, py + 34); }
+          c.stroke();
+        }
+        if (tile === "floor" && n < 0.09) {
+          for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) { c.fillStyle = "#fff6e0"; c.beginPath(); c.arc(px + 34 + dx!, py + 30 + dy!, 5, 0, 7); c.fill(); }
+          c.fillStyle = "#ffc940"; c.beginPath(); c.arc(px + 34, py + 30, 4, 0, 7); c.fill();
+        }
+      }));
+      const water = new Set(arena.tiles.flatMap((r, y) => r.flatMap((t, x) => (t === "hole" ? [posKey({ x, y })] : []))));
+      const blob = (grow: number, fill: string) => {
+        c.fillStyle = fill;
+        for (const k of water) {
+          const [x, y] = k.split(",").map(Number) as [number, number];
+          c.beginPath(); c.roundRect(x * CELL + 5 - grow, y * CELL + 7 - grow, CELL - 10 + 2 * grow, CELL - 14 + 2 * grow, 18); c.fill();
+          if (water.has(posKey({ x: x + 1, y }))) c.fillRect(x * CELL + 32, y * CELL + 7 - grow, CELL, CELL - 14 + 2 * grow);
+        }
+      };
+      blob(4, "#5d8f45"); blob(0, "#2c7fa6");
+      for (const k of water) {
+        const [x, y] = k.split(",").map(Number) as [number, number];
+        c.strokeStyle = "#7cc9e0"; c.lineWidth = 4; c.lineCap = "round";
+        c.beginPath(); c.moveTo(x * CELL + 18, y * CELL + 26); c.quadraticCurveTo(x * CELL + 28, y * CELL + 19, x * CELL + 40, y * CELL + 26); c.stroke();
+      }
+      arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
+        if (tile !== "rock") return;
+        const px = x * CELL, py = y * CELL;
+        const shape = (points: number[][], fill: string) => { c.fillStyle = fill; c.beginPath(); points.forEach(([a, b], i) => (i ? c.lineTo(px + a!, py + b!) : c.moveTo(px + a!, py + b!))); c.closePath(); c.fill(); };
+        c.fillStyle = "#5d8f45"; c.beginPath(); c.ellipse(px + 36, py + 52, 29, 10, 0, 0, 7); c.fill();
+        shape([[4, 50], [8, 24], [24, 5], [45, 7], [59, 27], [60, 51], [46, 58], [16, 58]], "#7a7285");
+        shape([[8, 24], [24, 5], [45, 7], [40, 26], [20, 32]], "#b3abbb");
+        shape([[40, 26], [45, 7], [59, 27], [60, 51], [46, 58]], "#5f586b");
+      }));
+      texture.refresh();
+    }
+    this.ground?.destroy();
+    this.ground = this.add.image(0, 0, key).setOrigin(0).setDepth(0);
+  }
+}
+
+export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {
+  return new Promise((resolve) => {
+    new Phaser.Game({
+      type: Phaser.AUTO, parent, width: 15 * CELL, height: 15 * CELL, transparent: true, banner: false,
+      audio: { noAudio: true }, scale: { mode: Phaser.Scale.FIT }, input: { keyboard: false }, scene: new Board(content, resolve),
+    });
+  });
+}
