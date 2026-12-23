@@ -129,6 +129,9 @@ test("recharger la page en plein combat y ramène", async () => {
   const again = await join("Denis");
   await until(() => again.fights.length > 0, "reprise");
   expect(last(again)).toMatchObject({ fresh: true, you: last(p).you, state: { phase: "preparation" } });
+  again.fights.length = 0;
+  again.room.send("sync", null);
+  await until(() => again.fights.length === 1 && last(again).fresh, "renvoi du combat");
   command(again, { type: "leave" });
   await until(() => again.left === 1, "sortie");
 }, 30_000);

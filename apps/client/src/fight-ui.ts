@@ -92,7 +92,7 @@ export class FightUi {
         // Un nouvel état complet est arrivé (reconnexion) : inutile de finir l'ancienne animation.
         if (this.queue[0]?.fresh) break;
         this.write(e);
-        await this.board!.play(e);
+        try { await this.board!.play(e); } catch (error) { console.error("Animation ignorée", error); }
       }
       this.board!.sync(next);
       this.deadline = received + u.remainingMs;

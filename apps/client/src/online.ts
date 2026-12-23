@@ -3,7 +3,7 @@ import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
 import { characterStats, validSpells } from "@mmo/game-core";
 import type { Character } from "@mmo/game-core";
-import { cleanName, NAME, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
+import { cleanName, NAME, OUTDATED, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { ToClient, ToServer, WorldView } from "@mmo/protocol";
 import { spellCards, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
@@ -21,6 +21,17 @@ const memory = {
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const key = memory.get("cle") ?? newKey();
 memory.set("cle", key);
+const version = document.querySelector<HTMLMetaElement>('meta[name="mmofus-version"]')?.content;
+/** Recharge la page pour avoir la dernière version, puis rentre dans le monde. Une seule fois, pour ne pas boucler. */
+const RELOAD = "mmofus-recharge";
+function update(): boolean {
+  try {
+    if (sessionStorage.getItem(RELOAD)) return false;
+    sessionStorage.setItem(RELOAD, "1");
+  } catch { return false; }
+  location.reload();
+  return true;
+}
 
 $("pick").innerHTML = Object.values(content.creatures).map((c, i) =>
   `<label><input type="radio" name="creature" value="${c.id}" ${(memory.get("creature") ?? "cendrel") === c.id || (!memory.get("creature") && i === 0) ? "checked" : ""}><img src="${spriteUrl(c.id)}" alt="">${c.name}<small>${content.elements[c.element]!.name}</small></label>`).join("");
@@ -48,7 +59,7 @@ $<HTMLFormElement>("join").addEventListener("submit", async (event) => {
   $<HTMLButtonElement>("go").disabled = true;
   $("oops").textContent = "";
   try {
-    room = await client.joinOrCreate(WORLD_ROOM, { name, creature, key });
+    room = await client.joinOrCreate(WORLD_ROOM, { name, creature, key, version });
     // À écouter tout de suite : le serveur envoie le personnage dès l'entrée.
     listen(room, "hero", (h) => { hero = h; if (!ui.open) drawHero(); });
     listen(room, "fight", (u) => { if (u.fresh) { $<HTMLDialogElement>("book").close(); scene.sleep(); } ui.receive(u); });
@@ -62,9 +73,11 @@ $<HTMLFormElement>("join").addEventListener("submit", async (event) => {
       check();
     });
     enter(room);
+    try { sessionStorage.removeItem(RELOAD); } catch { /* sans importance */ }
   } catch (error) {
     room = null;
     const message = error instanceof Error ? error.message : "";
+    if (message === OUTDATED && update()) return;
     // Les refus du serveur sont déjà en français ; le reste vient du réseau.
     $("oops").textContent = /^(Choisis|Ce |Cette|Recharge)/.test(message) ? message : "Impossible de joindre le serveur. Est-il lancé ?";
   }
@@ -176,6 +189,17 @@ const paint = base.getContext("2d")!;
 const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", rubble: "#847d8e", acid: "#c25bc4" };
 world.terrain.forEach((row, y) => row.forEach((t, x) => { paint.fillStyle = TINTS[t]!; paint.fillRect(x, y, 1, 1); }));
 for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b.x, b.y, b.w, b.h); }
+
+// Page rechargée par une mise à jour : on rentre tout de suite.
+try { if (sessionStorage.getItem(RELOAD) && $<HTMLInputElement>("name").value) $<HTMLFormElement>("join").requestSubmit(); } catch { /* sans importance */ }
+
+// Filet de sécurité : marqué en combat par le serveur, mais sans écran de combat.
+let unseen = 0;
+setInterval(() => {
+  const me = room && view().players?.get(room.sessionId);
+  unseen = me?.fight && me.online && !ui.open ? unseen + 1 : 0;
+  if (unseen >= 2) { unseen = 0; send("sync", null); }
+}, 1000);
 
 setInterval(() => {
   if (!room || !view().players) return;

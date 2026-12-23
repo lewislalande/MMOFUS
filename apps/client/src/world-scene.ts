@@ -220,7 +220,7 @@ export class WorldScene extends Phaser.Scene {
           for (let i = -4; i <= 4; i++) { const h = Math.sqrt(AURA * AURA - i * i) * TILE; ring.lineBetween(i * TILE, -h, i * TILE, h).lineBetween(-h, i * TILE, h, i * TILE); }
         }
         this.drawSwords(ring);
-        this.auras.set(id, a = { ring, open: f.open, label: this.text(x, y - (f.open ? 2.9 * TILE : 34), "", f.open ? "#ffe39a" : "#ff9a9a", 17).setDepth(9400) });
+        this.auras.set(id, a = { ring, open: f.open, label: this.text(x, y + (f.open ? -2.9 * TILE : 2.2 * TILE), "", f.open ? "#ffe39a" : "#ff9a9a", 17).setDepth(9400) });
       }
       const e = this.content.encounters[f.encounter]!;
       const text = f.open ? `${e.name} (${e.difficulty})\n${f.seconds} s, ${f.players} / ${this.content.rules.maxPlayers} joueurs` : `${e.name}\ncombat en cours`;

@@ -1,10 +1,10 @@
 import { exec } from "node:child_process";
 import { networkInterfaces } from "node:os";
 import { PORT } from "@mmo/protocol";
-import { createGameServer } from "./app.ts";
+import { createGameServer, servedVersion } from "./app.ts";
 
 const port = Number(process.env.PORT ?? PORT);
-await createGameServer().listen(port);
+await createGameServer(undefined, undefined, servedVersion()).listen(port);
 const local = Object.values(networkInterfaces()).flat().filter((n) => n && n.family === "IPv4" && !n.internal).map((n) => n!.address);
 console.log(`\nMMOFUS est lancé. Garde cette fenêtre ouverte.\n\n  Sur cet ordinateur :   http://localhost:${port}`);
 for (const ip of local) console.log(`  Sur le même réseau :   http://${ip}:${port}`);

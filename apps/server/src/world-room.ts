@@ -7,7 +7,7 @@ import {
   animationMs, applyOutcome, characterStats, cleanCommand, combatOutcomes, createCharacter, createRoamer, eatBerry, Fight, healAtCenter,
   isFree, roam, validSpells, walk, WALK_SPEED, WORLD_TICK_MS,
 } from "@mmo/game-core";
-import { AURA, CARE_REACH, cleanName, CONTACT, NAME, validName } from "@mmo/protocol";
+import { AURA, CARE_REACH, cleanName, CONTACT, NAME, OUTDATED, validName } from "@mmo/protocol";
 import type { FightOutcome, FightUpdate, JoinOptions, MoveInput, SharedState, ToClient } from "@mmo/protocol";
 
 const Player = schema({
@@ -51,6 +51,7 @@ export class WorldRoom extends Room {
   override state = new WorldState();
   private world!: World;
   private content!: Content;
+  private version: string | null = null;
   private profiles = new Map<string, Profile>();
   private sessions = new Map<string, Session>();
   private fights = new Map<string, Running>();
@@ -84,6 +85,10 @@ export class WorldRoom extends Room {
       if (result.ok) this.publish(p.fight!, running, result.events);
       else this.tell(client, "refused", result.reason);
     },
+    sync: (client: Client) => {
+      const p = this.sessions.get(client.sessionId)?.profile;
+      if (p) this.resume(p, client);
+    },
     spells: (client: Client, raw: unknown) => {
       const s = this.sessions.get(client.sessionId);
       if (!s || s.profile.fight || !Array.isArray(raw) || !raw.every((x) => typeof x === "string")) return;
@@ -108,7 +113,8 @@ export class WorldRoom extends Room {
     },
   };
 
-  override onCreate(options: { world: World; content: Content }) {
+  override onCreate(options: { world: World; content: Content; version: string | null }) {
+    this.version = options.version;
     this.world = options.world;
     this.content = options.content;
     for (const spawn of this.world.groups) {
@@ -120,6 +126,7 @@ export class WorldRoom extends Room {
   }
 
   override onJoin(client: Client, options: JoinOptions) {
+    if (this.version && options?.version !== this.version) throw new ServerError(426, OUTDATED);
     const name = cleanName(options?.name);
     if (!validName(name)) throw new ServerError(400, `Choisis un nom de ${NAME.min} à ${NAME.max} lettres ou chiffres.`);
     if (typeof options.creature !== "string" || !Object.hasOwn(this.content.creatures, options.creature)) throw new ServerError(400, "Cette créature n'existe pas.");

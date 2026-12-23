@@ -15,12 +15,17 @@ export type JoinOptions = {
   creature: string;
   /** Clé secrète gardée par le navigateur : elle permet de reprendre son personnage après un rechargement. */
   key: string;
+  /** Numéro de construction de la page. */
+  version?: string | undefined;
 };
 
 /** Un pas demandé par le joueur. Le serveur calcule la position lui-même. */
 export type MoveInput = { seq: number; x: number; y: number };
 
 /** Messages du navigateur vers le serveur. */
+/** Refus d'entrée : la page date d'avant la dernière mise à jour. */
+export const OUTDATED = "Recharge la page : le jeu a été mis à jour.";
+
 export type ToServer = {
   move: MoveInput;
   joinFight: string;
@@ -28,6 +33,8 @@ export type ToServer = {
   spells: string[];
   berry: null;
   heal: null;
+  /** « Je suis marqué en combat mais je ne le vois pas » : le serveur renvoie tout. */
+  sync: null;
 };
 
 /** Le terrain est déjà connu du navigateur, et le tirage au sort reste secret. */
