@@ -3,10 +3,8 @@ import { rusher, runCombat, tactician } from "./bots.ts";
 
 const content = loadContent();
 const N = Number(process.argv[2] ?? 300);
-const builds: [string, string[]][] = [
-  ["cendrel", ["tison", "brasier", "ressac", "rempart"]],
-  ["ondil", ["ressac", "ronces", "tison", "rempart"]],
-];
+// Chaque créature avec ses sorts de départ.
+const builds = Object.values(content.creatures).map((c) => [c.id, c.starters] as const);
 const rows: Record<string, Record<string, string>> = {};
 for (const e of Object.values(content.encounters)) {
   const row: Record<string, string> = {};

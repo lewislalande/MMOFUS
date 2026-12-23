@@ -66,7 +66,7 @@ export function joinCombat(s: CombatState, content: Content, character: Characte
   s.units = s.units.filter((u) => u.id !== character.id);
   s.units.push({
     ...newUnit(character.id, character.name, "players", start, content),
-    ...stats, hp: Math.min(character.hp, stats.maxHp), spells: [...character.spells], ranks: { ...character.ranks },
+    ...stats, creature: character.creature, hp: Math.min(character.hp, stats.maxHp), spells: [...character.spells], ranks: { ...character.ranks },
   });
   return accept([{ type: "joined", unit: character.id }]);
 }

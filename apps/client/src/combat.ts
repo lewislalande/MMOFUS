@@ -2,7 +2,7 @@ import { loadContent } from "@mmo/content";
 import { applyOutcome, characterStats, combatOutcomes, createCharacter, eatBerry, Fight, healAtCenter, validSpells } from "@mmo/game-core";
 import type { Character, CombatEvent } from "@mmo/game-core";
 import type { FightOutcome } from "@mmo/protocol";
-import { playerSpells, spellCards, toggleSpell } from "./cards.ts";
+import { spellCards, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
 import { spriteUrl } from "./sprites.ts";
 
@@ -14,13 +14,10 @@ const SAVE = "mmo-combat-v1";
 const ME = "joueur";
 type Save = { selected: string; heroes: Record<string, Character> };
 
-const defaults: Record<string, string[]> = {
-  cendrel: ["tison", "brasier", "ressac", "rempart"], ondil: ["ressac", "source-vive", "ronces", "eclat-silex"],
-};
 const fresh = (): Save => ({
   selected: "cendrel",
   heroes: Object.fromEntries(Object.values(content.creatures).map((c) =>
-    [c.id, createCharacter(content, { id: ME, name: c.name, creature: c.id, spells: defaults[c.id] ?? playerSpells(content).slice(0, 4).map((s) => s.id) })])),
+    [c.id, createCharacter(content, { id: ME, name: c.name, creature: c.id })])),
 });
 
 /** Une sauvegarde abîmée ou d'une ancienne version est ignorée plutôt que de bloquer le jeu. */

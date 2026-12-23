@@ -137,6 +137,8 @@ export type Unit = {
   side: Side;
   /** Identifiant du monstre dans le contenu, absent pour un joueur. */
   monsterId?: string;
+  /** Créature du joueur, pour l'afficher. */
+  creature?: string;
   element: string;
   pos: Pos;
   hp: number;

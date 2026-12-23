@@ -76,7 +76,7 @@ export class Board extends Phaser.Scene {
     const ring = this.add.graphics();
     ring.fillStyle(0x0b241f, 0.35).fillEllipse(0, 20, 48, 20);
     ring.lineStyle(3, !mine ? 0xff5a5f : u.id === this.me ? 0xffd35c : 0x7fd8f5, 1).strokeEllipse(0, 20, 50, 21);
-    const key = u.monsterId ?? (u.element === "feu" ? "cendrel" : "ondil");
+    const key = u.monsterId ?? u.creature ?? "";
     const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(SIZES[key] ?? 76, SIZES[key] ?? 76).setFlipX(!mine);
     const bar = this.add.graphics();
     const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);

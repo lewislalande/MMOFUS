@@ -39,6 +39,43 @@ const SVGS: Record<string, string> = {
     ${eye(53, 68, "#23202f")}${eye(76, 68, "#23202f")}
     <path d="M43 58l15 6M86 58l-15 6" stroke="#23202f" stroke-width="5"/>
     <path d="M54 84l5-4 5 4 5-4 5 4" stroke="#23202f" stroke-width="3" fill="none"/>`),
+  // Pangolin dont les écailles sont des feuilles
+  frondin: svg(`
+    <g stroke="#1f3a26" stroke-width="4">
+      <path d="M36 84C14 78 4 92 7 112c8 6 16 2 19-5 8 5 20 2 26-6z" fill="#4f9a45"/>
+      <path d="M10 98l14-2-6-9M24 104l12-5-5-10" fill="#86c95a"/>
+      <path d="M42 98l-4 18h18l4-14zM80 98l2 18h18l-4-20z" fill="#d9b98a"/>
+      <path d="M24 88c0-30 20-50 46-48 20 1 30 16 30 32 0 22-14 34-40 34-22 0-36-6-36-18z" fill="#e6cda2"/>
+      <path d="M24 88c-2-10 4-18 12-22 2 12 0 22-12 22zM30 68c0-12 8-20 18-22 0 14-6 22-18 22zM46 48c4-10 14-15 25-13-3 12-13 17-25 13z" fill="#4f9a45"/>
+      <path d="M38 92c-3-12 3-22 13-26 4 14 0 24-13 26zM48 70c-1-13 7-22 19-24 1 15-6 24-19 24z" fill="#6fba4e"/>
+      <path d="M54 94c-4-12 1-22 11-27 6 13 2 24-11 27z" fill="#86c95a"/>
+      <path d="M66 62c0-16 11-26 26-25 14 1 20 11 21 20l10 9c2 5-2 9-7 8-9 9-22 11-33 8-11-3-17-9-17-20z" fill="#efdcb6"/>
+      <path d="M66 58c-2-16 8-29 24-29 9 0 17 5 21 13-13-5-20 0-24 8-6-3-15 0-21 8z" fill="#6fba4e"/>
+      <path d="M80 34c-8-8-8-18-3-25 9 4 13 14 9 24zM92 30c0-10 6-17 15-18 1 10-4 18-13 21z" fill="#a6db6a"/>
+    </g>
+    <path d="M77 11l5 20M106 14l-12 16M28 85l6-15M35 64l10-14M43 88l7-18M54 66l10-16M59 90l6-19" stroke="#1f3a26" stroke-width="2" fill="none"/>
+    ${eye(94, 58, "#c2622d")}
+    <circle cx="121" cy="68" r="3" fill="#1f3a26"/><path d="M103 74c4 1 8 0 11-3" stroke="#1f3a26" stroke-width="2.5" fill="none"/>
+    <ellipse cx="86" cy="70" rx="5" ry="3" fill="#f0a987"/>`),
+  // Bélier de pierre aux cornes en ammonite
+  ammon: svg(`
+    <g stroke="#33291f" stroke-width="4">
+      <path d="M28 90l-2 26h16l4-20zM50 96l-1 20h16l3-20zM80 96l3 20h16l-1-24z" fill="#7b6a5c"/>
+      <path d="M26 110h17l-1 7H25zM49 111h17v6H48zM82 111h17v6H83z" fill="#4a3d35"/>
+      <path d="M18 78l-9-7 3 14z" fill="#b8a48d"/>
+      <path d="M16 80l6-22 18-14 28-3 24 12 10 22-8 20-26 9-32-1-16-9z" fill="#b8a48d"/>
+      <path d="M22 58l18-14 28-3-10 16-20 4zM16 80l22-19 2 20-20 12z" fill="#d3c1a8"/>
+      <path d="M40 81l18-24 16 22-14 22-20-7z" fill="#a08c77"/>
+      <path d="M74 60l12-20 24-2 12 18-2 20-12 14-18 0-14-12z" fill="#e2d5c0"/>
+      <path d="M96 72l24-2-2 10-10 10-12-2z" fill="#f3eadb"/>
+      <path d="M94 40l6-14 8 13z" fill="#e8963c"/><path d="M84 42l1-11 11 8z" fill="#ffc35c"/>
+      <circle cx="78" cy="57" r="21" fill="#d08a45"/>
+    </g>
+    <path d="M97 62c2 14-7 24-20 24M78 72c-9 0-15-7-15-15s7-14 15-14 12 6 12 13-5 10-11 10-8-4-8-9 3-6 7-6" stroke="#33291f" stroke-width="3.5" fill="none"/>
+    <path d="M58 50l6 3M57 63l7-2M66 75l3-5M80 78l-1-6M92 70l-5-4M97 55l-7 1M88 40l-3 6M72 37l2 6" stroke="#33291f" stroke-width="2.5"/>
+    ${eye(106, 60, "#3d7fa8", 5.5)}
+    <path d="M99 50l12 2" stroke="#33291f" stroke-width="4"/><path d="M113 76l3 1M106 83c4 1 7 0 9-3" stroke="#33291f" stroke-width="2.5" fill="none"/>
+    <path d="M24 88l10-5M46 100l8-3" stroke="#7d8c54" stroke-width="5"/>`),
   // Vieille tortue moussue, un petit temple sur le dos
   ormeau: svg(`
     <g stroke="#2b2a22" stroke-width="4">

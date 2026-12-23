@@ -54,3 +54,15 @@ test("400 combats variés, de 1 à 8 joueurs, se terminent sans état impossible
     if (state.phase !== "ended" && spells.some((x) => ["tison", "ressac", "ronces", "eclat-silex", "lien-seve"].includes(x)) && state.round > 60) throw new Error(`Combat sans fin, graine ${seed}`);
   }
 });
+test("chaque créature gagne seule les combats de quête et moyens avec ses sorts de départ", { timeout: 60_000 }, () => {
+  for (const c of Object.values(content.creatures)) for (const e of Object.values(content.encounters)) {
+    if (!e.quest && e.difficulty !== "moyenne") continue;
+    let wins = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { state } = runCombat(content, { creature: c.id, spells: c.starters, monsters: e.monsters, arena: e.arena, level: e.level, seed, bot: tactician });
+      if (state.winner === "players") wins++;
+      expect(state.units.find((u) => u.side === "players")!.creature).toBe(c.id);
+    }
+    expect(wins, `${c.name} contre ${e.name}`).toBeGreaterThanOrEqual(34);
+  }
+});

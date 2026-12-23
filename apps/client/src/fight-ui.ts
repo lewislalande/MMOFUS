@@ -20,7 +20,7 @@ const MARKUP = `
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Les noms viennent d'autres joueurs : jamais insérés comme du HTML. */
 const safe = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const spriteOf = (u: Unit) => u.monsterId ?? (u.element === "feu" ? "cendrel" : "ondil");
+const spriteOf = (u: Unit) => u.monsterId ?? u.creature ?? "";
 
 /**
  * Écran de combat. Il affiche ce qu'on lui donne et envoie des commandes ;

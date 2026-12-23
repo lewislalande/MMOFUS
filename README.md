@@ -34,7 +34,8 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Comptes avec mot de passe, sauvegarde dans Supabase | Fait |
 | Le sage Ormeau, première quête qui sert de tutoriel, points et sorts à apprendre | Fait |
 | Maîtrises élémentaires, équipement, marchand | À faire |
-| Créatures Plante et Roche, donjons | À faire |
+| Quatre créatures jouables : Feu, Eau, Plante, Roche | Fait |
+| Donjons | À faire |
 
 Le centre de soin fonctionne ; le temple, le marchand et le bâtiment abandonné n'ont pas encore de fonction.
 
