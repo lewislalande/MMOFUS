@@ -31,6 +31,7 @@ export class WorldScene extends Phaser.Scene {
   private marks = new Map<string, Phaser.GameObjects.Container>();
   private keys = new Set<string>();
   /** Touches effleurées entre deux pas : elles comptent quand même pour un pas. */
+  private held: { id: number; x: number; y: number } | null = null;
   private tapped = new Set<string>();
   private pending: MoveInput[] = [];
   private seq = 0;
@@ -72,11 +73,20 @@ export class WorldScene extends Phaser.Scene {
     this.fit();
     this.scale.on("resize", () => this.fit());
     addEventListener("keydown", (e) => {
-      if ((e.target as Element).closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as Element).closest?.("input, textarea, select, dialog") || document.querySelector("dialog[open]") || e.ctrlKey || e.metaKey || e.altKey) return;
       if (MOVES[e.code]) { this.keys.add(e.code); this.tapped.add(e.code); e.preventDefault(); }
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
-    addEventListener("blur", () => this.keys.clear());
+    addEventListener("blur", () => { this.keys.clear(); this.held = null; });
+    // Phaser écoute toute la fenêtre : seul un appui commencé sur le décor fait marcher, jamais un bouton ou un dialogue.
+    const view = this.game.canvas;
+    const point = (e: PointerEvent) => {
+      const r = view.getBoundingClientRect();
+      this.held = { id: e.pointerId, x: ((e.clientX - r.left) * view.width) / r.width, y: ((e.clientY - r.top) * view.height) / r.height };
+    };
+    view.addEventListener("pointerdown", (e) => { if (e.button === 0) point(e); });
+    addEventListener("pointermove", (e) => { if (this.held?.id === e.pointerId) point(e); });
+    for (const end of ["pointerup", "pointercancel"] as const) addEventListener(end, (e) => { if (this.held?.id === e.pointerId) this.held = null; });
     this.ready();
   }
 
@@ -128,8 +138,10 @@ export class WorldScene extends Phaser.Scene {
   /** Après une coupure, repart de la position du serveur. */
   resync() { this.pending = []; }
   /** Le monde s'arrête pendant qu'on regarde son combat. */
-  sleep() { this.keys.clear(); this.game.loop.sleep(); }
-  wake() { this.keys.clear(); this.resync(); this.game.loop.wake(); }
+  /** Arrête la marche, par exemple quand une fenêtre s'ouvre. */
+  halt() { this.keys.clear(); this.tapped.clear(); this.held = null; }
+  sleep() { this.halt(); this.game.loop.sleep(); }
+  wake() { this.halt(); this.resync(); this.game.loop.wake(); }
   get position(): Pos { return this.now; }
 
   private direction(): Pos {
@@ -138,8 +150,8 @@ export class WorldScene extends Phaser.Scene {
     this.tapped.clear();
     if (x || y) { const l = Math.hypot(x, y); return { x: Math.sign(x) * Math.abs(x) / l, y: Math.sign(y) * Math.abs(y) / l }; }
     // Souris ou doigt maintenu : marcher vers le pointeur.
-    const p = this.input.activePointer;
-    if (!p.isDown) return { x: 0, y: 0 };
+    const p = this.held;
+    if (!p) return { x: 0, y: 0 };
     const at = this.cameras.main.getWorldPoint(p.x, p.y);
     const dx = at.x / TILE - this.now.x, dy = at.y / TILE - this.now.y, far = Math.hypot(dx, dy);
     return far < 0.35 ? { x: 0, y: 0 } : { x: dx / far, y: dy / far };

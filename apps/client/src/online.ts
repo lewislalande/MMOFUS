@@ -247,7 +247,7 @@ function say(who: { name: string; sprite: string }, pages: string[], last: { lab
     }));
     $("talkgo").querySelector("button")?.focus();
   };
-  if (!box.open) box.showModal();
+  if (!box.open) { scene.halt(); box.showModal(); }
   show();
 }
 function talk(id: string) {
@@ -327,7 +327,7 @@ function drawBook() {
   }).join("");
 }
 $("berry").addEventListener("click", () => send("berry", null));
-$("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); $<HTMLDialogElement>("book").showModal(); });
+$("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); scene.halt(); $<HTMLDialogElement>("book").showModal(); });
 $("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").close());
 $("book").addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>("button");
@@ -373,7 +373,7 @@ function answer(accept: boolean) {
   invitation = null;
   $("invite").hidden = true;
 }
-$("openpeople").addEventListener("click", () => { drawPeople(); $<HTMLDialogElement>("people").showModal(); });
+$("openpeople").addEventListener("click", () => { drawPeople(); scene.halt(); $<HTMLDialogElement>("people").showModal(); });
 $("closepeople").addEventListener("click", () => $<HTMLDialogElement>("people").close());
 $("autojoin").addEventListener("change", (e) => send("autoJoin", (e.target as HTMLInputElement).checked));
 $("quitparty").addEventListener("click", () => send("leaveParty", null));

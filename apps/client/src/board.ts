@@ -55,7 +55,7 @@ export class Board extends Phaser.Scene {
     };
     this.input.on("pointermove", (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.onHover(cell(p)); });
     this.input.on("gameout", () => this.onHover(null));
-    this.input.on("pointerup", (p: Phaser.Input.Pointer) => { const c = cell(p); if (c) this.onTap(c, p.wasTouch); });
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => { const c = p.downElement === this.game.canvas ? cell(p) : null; if (c) this.onTap(c, p.wasTouch); });
     this.ready(this);
   }
 
