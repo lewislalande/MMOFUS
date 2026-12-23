@@ -1,0 +1,8 @@
+{
+  "ap": 6, "mp": 3, "prepSeconds": 30, "turnSeconds": 30,
+  "maxPlayers": 8, "maxMonsters": 8, "equippedSpells": 4,
+  "nativeBonus": 1.2, "strongMultiplier": 1.25, "weakMultiplier": 0.8, "maxResistance": 50,
+  "burnDamage": 4, "burnTurns": 2, "slowMp": 1, "collisionDamage": 5,
+  "xpBonusPerExtraPlayer": 0.2, "maxLevel": 5, "xpPerLevel": 100, "hpPerLevel": 5, "powerPerLevel": 2,
+  "berryHeal": 20, "berryStart": 3, "berryMax": 10, "berryDropChance": 0.5
+}

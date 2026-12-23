@@ -1,0 +1,6 @@
+[
+  { "id": "feu", "name": "Feu", "beats": ["plante"] },
+  { "id": "plante", "name": "Plante", "beats": ["eau"] },
+  { "id": "eau", "name": "Eau", "beats": ["roche"] },
+  { "id": "roche", "name": "Roche", "beats": ["feu"] }
+]

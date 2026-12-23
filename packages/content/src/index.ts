@@ -1,0 +1,106 @@
+import { reachable, posKey } from "@mmo/game-core";
+import type { Arena, Content, Pos, Tile } from "@mmo/game-core";
+import { z } from "zod";
+import arenas from "../data/arenas.json" with { type: "json" };
+import creatures from "../data/creatures.json" with { type: "json" };
+import elements from "../data/elements.json" with { type: "json" };
+import monsters from "../data/monsters.json" with { type: "json" };
+import rules from "../data/rules.json" with { type: "json" };
+import spells from "../data/spells.json" with { type: "json" };
+
+const id = z.string().regex(/^[a-z0-9-]+$/);
+const count = z.int().min(0);
+const positive = z.int().min(1);
+const ratio = z.number().min(0).max(1);
+
+const rulesSchema = z.strictObject({
+  ap: positive, mp: count, prepSeconds: positive, turnSeconds: positive, maxPlayers: positive, maxMonsters: positive,
+  equippedSpells: positive, nativeBonus: z.number().min(1), strongMultiplier: z.number().min(1), weakMultiplier: ratio,
+  maxResistance: z.number().min(0).max(100), burnDamage: count, burnTurns: positive, slowMp: count,
+  collisionDamage: count, xpBonusPerExtraPlayer: ratio, maxLevel: positive, xpPerLevel: positive, hpPerLevel: count,
+  powerPerLevel: count, berryHeal: positive, berryStart: count, berryMax: count, berryDropChance: ratio,
+});
+
+const range = { min: count, max: count };
+const ordered = (v: { min: number; max: number }) => v.min <= v.max;
+const effectSchema = z.union([
+  z.strictObject({ type: z.literal("damage"), ...range, lifesteal: ratio.optional() }).refine(ordered, "min > max"),
+  z.strictObject({ type: z.literal("heal"), ...range }).refine(ordered, "min > max"),
+  z.strictObject({ type: z.literal("shield"), amount: positive }),
+  z.strictObject({ type: z.literal("push"), cells: positive }),
+  z.strictObject({ type: z.literal("burn") }),
+  z.strictObject({ type: z.literal("slow") }),
+]);
+
+const spellSchema = z.strictObject({
+  id, name: z.string().min(1), element: id, ap: positive, minRange: count, maxRange: count,
+  straightLine: z.boolean().default(false), area: z.enum(["single", "cross"]).default("single"),
+  perTurn: positive.optional(), everyTurns: positive.optional(), effects: z.array(effectSchema).min(1),
+}).refine((s) => s.minRange <= s.maxRange, "minRange > maxRange");
+
+const creatureFields = {
+  id, name: z.string().min(1), element: id, hp: positive, initiative: count, power: count,
+  resistances: z.record(id, z.number().max(100)),
+};
+const creatureSchema = z.strictObject(creatureFields);
+const monsterSchema = z.strictObject({
+  ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count,
+});
+const elementSchema = z.strictObject({ id, name: z.string().min(1), beats: z.array(id) });
+const arenaSchema = z.strictObject({ id, rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
+
+function index<T extends { id: string }>(kind: string, items: T[]): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const item of items) {
+    if (Object.hasOwn(out, item.id)) throw new Error(`${kind} : identifiant en double « ${item.id} »`);
+    out[item.id] = item;
+  }
+  return out;
+}
+
+/** `.` sol, `#` rocher, `o` trou, `P` départ joueur, `M` départ monstre. */
+function parseArena(input: z.infer<typeof arenaSchema>, players: number, foes: number): Arena {
+  const fail = (why: string): never => { throw new Error(`Arène « ${input.id} » : ${why}`); };
+  const width = input.rows[0]!.length;
+  if (input.rows.some((r) => r.length !== width)) fail("lignes de longueurs différentes");
+  const playerStarts: Pos[] = [];
+  const monsterStarts: Pos[] = [];
+  const tiles = input.rows.map((row, y) => [...row].map((char, x): Tile => {
+    if (char === "P") playerStarts.push({ x, y });
+    if (char === "M") monsterStarts.push({ x, y });
+    return char === "#" ? "rock" : char === "o" ? "hole" : "floor";
+  }));
+  const arena = { id: input.id, width, height: input.rows.length, tiles, playerStarts, monsterStarts };
+  if (playerStarts.length < players) fail(`il faut ${players} départs de joueurs`);
+  if (monsterStarts.length < foes) fail(`il faut ${foes} départs de monstres`);
+  const paths = reachable(arena, playerStarts[0]!, []);
+  if (![...playerStarts, ...monsterStarts].every((p) => paths.has(posKey(p)))) fail("un départ est inaccessible");
+  return arena;
+}
+
+export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas", unknown>;
+export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas };
+
+/** Vérifie tout le contenu. Une erreur empêche le démarrage au lieu de casser une partie. */
+export function loadContent(raw: RawContent = rawContent): Content {
+  const r = rulesSchema.parse(raw.rules);
+  const content: Content = {
+    rules: r,
+    elements: index("Éléments", z.array(elementSchema).parse(raw.elements)),
+    spells: index("Sorts", z.array(spellSchema).parse(raw.spells)),
+    creatures: index("Créatures", z.array(creatureSchema).parse(raw.creatures)),
+    monsters: index("Monstres", z.array(monsterSchema).parse(raw.monsters)),
+    arenas: index("Arènes", z.array(arenaSchema).parse(raw.arenas).map((a) => parseArena(a, r.maxPlayers, r.maxMonsters))),
+  };
+  const known = (table: object, ref: string, where: string) => {
+    if (!Object.hasOwn(table, ref)) throw new Error(`${where} : référence inconnue « ${ref} »`);
+  };
+  for (const e of Object.values(content.elements)) e.beats.forEach((b) => known(content.elements, b, e.name));
+  for (const s of Object.values(content.spells)) known(content.elements, s.element, s.name);
+  for (const c of [...Object.values(content.creatures), ...Object.values(content.monsters)]) {
+    known(content.elements, c.element, c.name);
+    Object.keys(c.resistances).forEach((e) => known(content.elements, e, c.name));
+  }
+  for (const m of Object.values(content.monsters)) m.spells.forEach((s) => known(content.spells, s, m.name));
+  return content;
+}

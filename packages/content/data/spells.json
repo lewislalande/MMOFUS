@@ -1,0 +1,12 @@
+[
+  { "id": "tison", "name": "Tison", "element": "feu", "ap": 3, "minRange": 1, "maxRange": 5, "effects": [{ "type": "damage", "min": 8, "max": 10 }] },
+  { "id": "brasier", "name": "Brasier", "element": "feu", "ap": 4, "minRange": 2, "maxRange": 4, "area": "cross", "everyTurns": 2, "effects": [{ "type": "damage", "min": 6, "max": 8 }, { "type": "burn" }] },
+  { "id": "ressac", "name": "Ressac", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 3, "straightLine": true, "effects": [{ "type": "damage", "min": 5, "max": 7 }, { "type": "push", "cells": 2 }] },
+  { "id": "source-vive", "name": "Source vive", "element": "eau", "ap": 3, "minRange": 0, "maxRange": 3, "perTurn": 1, "effects": [{ "type": "heal", "min": 10, "max": 12 }] },
+  { "id": "ronces", "name": "Ronces", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 4, "effects": [{ "type": "damage", "min": 5, "max": 7 }, { "type": "slow" }] },
+  { "id": "lien-seve", "name": "Lien de sève", "element": "plante", "ap": 4, "minRange": 1, "maxRange": 2, "effects": [{ "type": "damage", "min": 8, "max": 10, "lifesteal": 0.5 }] },
+  { "id": "eclat-silex", "name": "Éclat de silex", "element": "roche", "ap": 2, "minRange": 1, "maxRange": 2, "perTurn": 2, "effects": [{ "type": "damage", "min": 5, "max": 6 }] },
+  { "id": "rempart", "name": "Rempart", "element": "roche", "ap": 3, "minRange": 0, "maxRange": 0, "perTurn": 1, "effects": [{ "type": "shield", "amount": 12 }] },
+  { "id": "griffe-ronce", "name": "Griffe de ronce", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{ "type": "damage", "min": 5, "max": 7 }] },
+  { "id": "jet-caillou", "name": "Jet de caillou", "element": "roche", "ap": 3, "minRange": 2, "maxRange": 5, "effects": [{ "type": "damage", "min": 4, "max": 6 }] }
+]

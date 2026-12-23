@@ -1,0 +1,165 @@
+export type Pos = { x: number; y: number };
+export type Side = "players" | "monsters";
+export type Tile = "floor" | "rock" | "hole";
+
+export type Rules = {
+  ap: number;
+  mp: number;
+  prepSeconds: number;
+  turnSeconds: number;
+  maxPlayers: number;
+  maxMonsters: number;
+  equippedSpells: number;
+  nativeBonus: number;
+  strongMultiplier: number;
+  weakMultiplier: number;
+  maxResistance: number;
+  burnDamage: number;
+  burnTurns: number;
+  slowMp: number;
+  collisionDamage: number;
+  xpBonusPerExtraPlayer: number;
+  maxLevel: number;
+  xpPerLevel: number;
+  hpPerLevel: number;
+  powerPerLevel: number;
+  berryHeal: number;
+  berryStart: number;
+  berryMax: number;
+  berryDropChance: number;
+};
+
+export type Effect =
+  | { type: "damage"; min: number; max: number; lifesteal?: number | undefined }
+  | { type: "heal"; min: number; max: number }
+  | { type: "shield"; amount: number }
+  | { type: "push"; cells: number }
+  | { type: "burn" }
+  | { type: "slow" };
+
+export type Spell = {
+  id: string;
+  name: string;
+  element: string;
+  ap: number;
+  minRange: number;
+  maxRange: number;
+  /** Le sort ne part que dans l'axe du lanceur. */
+  straightLine: boolean;
+  area: "single" | "cross";
+  /** Lancers maximum par tour. */
+  perTurn?: number | undefined;
+  /** 2 = une fois tous les 2 tours. */
+  everyTurns?: number | undefined;
+  effects: Effect[];
+};
+
+export type Element = { id: string; name: string; beats: string[] };
+
+export type Creature = {
+  id: string;
+  name: string;
+  element: string;
+  hp: number;
+  initiative: number;
+  power: number;
+  resistances: Record<string, number>;
+};
+
+export type Monster = Creature & { ai: "melee" | "ranged"; spells: string[]; xp: number };
+
+/** `tiles[y][x]` */
+export type Arena = {
+  id: string;
+  width: number;
+  height: number;
+  tiles: Tile[][];
+  playerStarts: Pos[];
+  monsterStarts: Pos[];
+};
+
+export type Content = {
+  rules: Rules;
+  elements: Record<string, Element>;
+  spells: Record<string, Spell>;
+  creatures: Record<string, Creature>;
+  monsters: Record<string, Monster>;
+  arenas: Record<string, Arena>;
+};
+
+export type Unit = {
+  id: string;
+  name: string;
+  side: Side;
+  /** Identifiant du monstre dans le contenu, absent pour un joueur. */
+  monsterId?: string;
+  element: string;
+  pos: Pos;
+  hp: number;
+  maxHp: number;
+  ap: number;
+  mp: number;
+  initiative: number;
+  power: number;
+  resistances: Record<string, number>;
+  spells: string[];
+  ready: boolean;
+  /** Parti ou abandonné : ne revient plus dans ce combat. */
+  left: boolean;
+  /** Nombre de tours commencés. */
+  turns: number;
+  casts: Record<string, { turn: number; count: number }>;
+  burnTurns: number;
+  slowed: boolean;
+  shield: number;
+};
+
+export type CombatState = {
+  arena: Arena;
+  phase: "preparation" | "active" | "ended";
+  units: Unit[];
+  order: string[];
+  turnIndex: number;
+  round: number;
+  rng: number;
+  winner: Side | null;
+};
+
+export type Action =
+  | { type: "move"; to: Pos }
+  | { type: "cast"; spell: string; target: Pos }
+  | { type: "endTurn" };
+
+export type CombatEvent =
+  | { type: "joined"; unit: string }
+  | { type: "started"; order: string[] }
+  | { type: "turnStarted"; unit: string; round: number }
+  | { type: "moved"; unit: string; path: Pos[] }
+  | { type: "cast"; unit: string; spell: string; target: Pos }
+  | { type: "damaged"; unit: string; amount: number; absorbed: number; cause: "spell" | "burn" | "collision" }
+  | { type: "healed"; unit: string; amount: number }
+  | { type: "shielded"; unit: string; amount: number }
+  | { type: "pushed"; unit: string; to: Pos }
+  | { type: "status"; unit: string; status: "burn" | "slow" }
+  | { type: "knockedOut"; unit: string }
+  | { type: "left"; unit: string }
+  | { type: "ended"; winner: Side };
+
+export type Refusal =
+  | "wrong-phase" | "combat-full" | "already-joined" | "knocked-out" | "invalid-spells"
+  | "unknown-unit" | "invalid-start" | "not-your-turn" | "unreachable" | "not-enough-mp"
+  | "unknown-spell" | "not-enough-ap" | "out-of-range" | "not-in-line" | "no-line-of-sight"
+  | "no-target" | "invalid-cell" | "cast-limit" | "cooldown";
+
+export type Result = { ok: true; events: CombatEvent[] } | { ok: false; reason: Refusal };
+
+export type Character = {
+  id: string;
+  name: string;
+  creature: string;
+  level: number;
+  xp: number;
+  hp: number;
+  berries: number;
+  spells: string[];
+};
