@@ -48,6 +48,9 @@ form>p{text-align:center;color:var(--soft)}
 #name,#password{width:100%;background:#fff8ea;color:#241a30;margin-top:4px}
 #modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}#modes button{font-size:16px}#modes [aria-pressed=true]{background:#6b4a86;box-shadow:inset 0 0 0 3px var(--gold)}
 #go{background:var(--gold);color:#2b2205;font-size:21px}#oops{color:#ffb3a6;min-height:1.45em}
+#returning{display:none;justify-items:center;gap:14px;font-size:20px}#returning img{width:150px;height:150px}
+#gate.back form>:not(h1,#returning){display:none}#gate.back #returning{display:grid}
+@media(prefers-reduced-motion:no-preference){#returning img{animation:hop .7s ease-in-out infinite alternate}@keyframes hop{to{transform:translateY(-12px)}}}
 form a{color:var(--soft);text-align:center;padding:8px}
 </style>
 </head>
@@ -71,6 +74,7 @@ form a{color:var(--soft);text-align:center;padding:8px}
 <div id="lost" class="box" role="status" hidden>Connexion perdue. Nouvelle tentative…</div>
 <div id="gate"><form id="join">
   <h1>MMOFUS</h1>
+  <div id="returning" role="status"><img id="backface" alt=""><p>Retour dans le monde…</p></div>
   <p>Les humains ont fui. Les terres sont corrompues. Il reste un village.</p>
   <div id="modes" role="group" aria-label="Personnage"><button type="button" id="mode-login" aria-pressed="false">J'ai déjà un personnage</button><button type="button" id="mode-create" aria-pressed="true">Créer un personnage</button></div>
   <fieldset id="pick" aria-label="Ta créature"></fieldset>
@@ -80,6 +84,10 @@ form a{color:var(--soft);text-align:center;padding:8px}
   <p id="oops" role="alert"></p>
   <a href="./combat.html">S'entraîner au combat, seul</a>
 </form></div>
+<script>
+// Avant le chargement du jeu : un joueur déjà connu voit « Retour dans le monde », pas le formulaire.
+try { if (localStorage.getItem("mmofus-jeton")) document.getElementById("gate").classList.add("back"); } catch (e) { /* navigation privée */ }
+</script>
 <script type="module" src="/src/online.ts"></script>
 </body>
 </html>

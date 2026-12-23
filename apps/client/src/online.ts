@@ -20,12 +20,14 @@ const memory = {
 };
 const version = document.querySelector<HTMLMetaElement>('meta[name="mmofus-version"]')?.content;
 /** Recharge la page pour avoir la dernière version, puis rentre dans le monde. Une seule fois, pour ne pas boucler. */
+let reloading = false;
 const RELOAD = "mmofus-recharge";
 function update(): boolean {
   try {
     if (sessionStorage.getItem(RELOAD)) return false;
     sessionStorage.setItem(RELOAD, "1");
   } catch { return false; }
+  reloading = true;
   location.reload();
   return true;
 }
@@ -34,6 +36,7 @@ $("pick").innerHTML = Object.values(content.creatures).map((c, i) =>
   `<label><input type="radio" name="creature" value="${c.id}" ${(memory.get("creature") ?? "cendrel") === c.id || (!memory.get("creature") && i === 0) ? "checked" : ""}><img src="${spriteUrl(c.id)}" alt="">${c.name}<small>${content.elements[c.element]!.name}</small></label>`).join("");
 $<HTMLInputElement>("name").value = memory.get("nom") ?? "";
 
+$<HTMLImageElement>("backface").src = spriteUrl(memory.get("creature") ?? "cendrel");
 const scene = await startWorld($("world"), world, content);
 const dev = location.port === "5173";
 const client = new Client(dev ? `http://${location.hostname}:${PORT}` : location.origin);
@@ -76,7 +79,7 @@ async function connect(options: JoinOptions): Promise<boolean> {
       $<HTMLInputElement>("autojoin").checked = w.autoJoin;
       if (!w.durable) toast("Attention : la progression n'est pas encore sauvegardée.");
     });
-    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); if (!ui.open) drawHero(); });
+    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) drawHero(); });
     listen(r, "fight", (u) => { if (u.fresh) { for (const id of ["book", "people"]) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
     listen(r, "fightLeft", () => ui.close());
     listen(r, "refused", (why) => { if (ui.open) ui.refused(why); else toast(why === "combat-full" ? "Ce combat est complet." : why === "too-far" ? "Tu es trop loin." : "Trop tard, le combat a commencé."); });
@@ -113,6 +116,7 @@ $<HTMLFormElement>("join").addEventListener("submit", async (event) => {
 
 function enter(r: Room) {
   $("gate").hidden = true;
+  $("gate").classList.remove("back");
   for (const id of ["where", "map", "dock"]) $(id).hidden = false;
   (document.activeElement as HTMLElement | null)?.blur();
   scene.connect({ me: r.sessionId, view, send: (input) => send("move", input) });
@@ -133,7 +137,7 @@ function enter(r: Room) {
     const name = memory.get("nom");
     if (name) $<HTMLInputElement>("name").value = name;
     // Coupure ou mise à jour du serveur : on retente seul avec le jeton.
-    if (code !== 4001 && code !== 1000 && code !== 4000) setTimeout(() => { if (!room) resume(); }, 3000);
+    if (code !== 4001 && code !== 1000 && code !== 4000) { if (memory.get("jeton")) $("gate").classList.add("back"); setTimeout(() => { if (!room) resume(); }, 3000); }
     $("oops").textContent = code === 1000 || code === 4000 ? "" : code === 4001 ? "Ton personnage est connecté ailleurs." : "La connexion au serveur est coupée.";
   });
 }
@@ -225,7 +229,9 @@ for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b
 /** Rentre avec le jeton gardé par ce navigateur, s'il y en a un. */
 function resume() {
   const token = memory.get("jeton");
-  if (token) void connect({ mode: "token", token });
+  if (!token) return;
+  $("gate").classList.add("back");
+  void connect({ mode: "token", token }).then((ok) => { if (!ok && !reloading) $("gate").classList.remove("back"); });
 }
 resume();
 
