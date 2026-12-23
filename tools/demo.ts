@@ -8,7 +8,7 @@ if (!Number.isInteger(seed)) throw new Error("La graine doit être un nombre ent
 const { state, log } = runCombat(content, {
   creature: "cendrel", spells: ["tison", "brasier", "ressac", "rempart"], monsters: ["epineux", "crapierre"], seed, bot: tactician,
 });
-const name = (id: string) => { const u = state.units.find((x) => x.id === id)!; return u.side === "players" ? "Cendrel" : u.name; };
+const name = (id: string) => { const u = state.units.find((x) => x.id === id)!; return u.side === "players" ? "Kelly" : u.name; };
 const text = (e: CombatEvent): string => {
   switch (e.type) {
     case "joined": return `${name(e.unit)} entre dans le combat`;

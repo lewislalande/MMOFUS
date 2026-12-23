@@ -1,4 +1,4 @@
 [
-  { "id": "cendrel", "name": "Cendrel", "element": "feu", "hp": 50, "initiative": 12, "power": 10, "resistances": { "feu": 10 } },
+  { "id": "cendrel", "name": "Kelly", "element": "feu", "hp": 50, "initiative": 12, "power": 10, "resistances": { "feu": 10 } },
   { "id": "ondil", "name": "Ondil", "element": "eau", "hp": 60, "initiative": 8, "power": 5, "resistances": { "eau": 10 } }
 ]
