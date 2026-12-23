@@ -3,7 +3,8 @@ import { act, createCharacter, createCombat, currentUnit, findUnit, joinCombat, 
 import type { Arena, Character, CombatEvent, CombatState, Pos, Result } from "@mmo/game-core";
 
 export const content = loadContent();
-export const ALL = Object.keys(content.spells).filter((s) => !["griffe-ronce", "jet-caillou"].includes(s));
+const monsterSpells = new Set(Object.values(content.monsters).flatMap((m) => m.spells));
+export const ALL = Object.keys(content.spells).filter((s) => !monsterSpells.has(s));
 
 export const hero = (id = "p1", creature = "cendrel", spells = ["tison", "brasier", "ressac", "rempart"]): Character =>
   createCharacter(content, { id, name: id, creature, spells });

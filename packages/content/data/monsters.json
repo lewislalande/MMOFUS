@@ -1,4 +1,5 @@
 [
-  { "id": "epineux", "name": "Épineux", "element": "plante", "hp": 30, "initiative": 10, "power": 0, "resistances": {}, "ai": "melee", "spells": ["griffe-ronce"], "xp": 25 },
-  { "id": "crapierre", "name": "Crapierre", "element": "roche", "hp": 25, "initiative": 6, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou"], "xp": 30 }
+  { "id": "epineux", "name": "Épineux", "element": "plante", "hp": 32, "initiative": 10, "power": 0, "mp": 4, "resistances": {}, "ai": "melee", "spells": ["racines", "griffe-ronce"], "xp": 25 },
+  { "id": "crapierre", "name": "Crapierre", "element": "roche", "hp": 28, "initiative": 6, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou", "eboulis"], "xp": 30 },
+  { "id": "gouttelin", "name": "Gouttelin", "element": "eau", "hp": 24, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["rosee", "crachin"], "xp": 30 }
 ]

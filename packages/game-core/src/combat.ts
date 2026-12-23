@@ -17,24 +17,28 @@ export const currentUnit = (s: CombatState): Unit | undefined =>
 
 // ---------- Préparation ----------
 
-export function createCombat(content: Content, setup: { arena: string; monsters: string[]; seed: number }): CombatState {
+export function createCombat(content: Content, setup: { arena: string; monsters: string[]; seed: number; level?: number }): CombatState {
   const arena = content.arenas[setup.arena];
   if (!arena) throw new Error(`Arène inconnue : ${setup.arena}`);
   if (setup.monsters.length < 1 || setup.monsters.length > content.rules.maxMonsters) {
     throw new Error(`Nombre de monstres invalide : ${setup.monsters.length}`);
   }
+  const { rules } = content;
+  const level = setup.level ?? 1;
   const state: CombatState = {
-    arena, phase: "preparation", units: [], order: [], turnIndex: 0, round: 0, rng: setup.seed >>> 0, winner: null,
+    level, arena, phase: "preparation", units: [], order: [], turnIndex: 0, round: 0, rng: setup.seed >>> 0, winner: null,
   };
   const starts = [...arena.monsterStarts];
   setup.monsters.forEach((id, i) => {
     const m = content.monsters[id];
     if (!m) throw new Error(`Monstre inconnu : ${id}`);
+    const hp = Math.round(m.hp * (1 + rules.monsterHpPerLevel * (level - 1)));
+    const mp = m.mp ?? rules.mp;
     const [pos] = starts.splice(randomInt(state, 0, starts.length - 1), 1);
     state.units.push({
       ...newUnit(`m${i + 1}`, m.name, "monsters", pos!, content),
-      monsterId: id, element: m.element, hp: m.hp, maxHp: m.hp, initiative: m.initiative,
-      power: m.power, resistances: m.resistances, spells: [...m.spells], ready: true,
+      monsterId: id, element: m.element, hp, maxHp: hp, mp, maxMp: mp, initiative: m.initiative,
+      power: m.power + rules.monsterPowerPerLevel * (level - 1), resistances: m.resistances, spells: [...m.spells], ready: true,
     });
   });
   return state;
@@ -42,7 +46,7 @@ export function createCombat(content: Content, setup: { arena: string; monsters:
 
 function newUnit(id: string, name: string, side: Side, pos: Pos, content: Content): Unit {
   return {
-    id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, mp: content.rules.mp,
+    id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
     initiative: 0, power: 0, resistances: {}, spells: [], ready: false, left: false, turns: 0, casts: {},
     burnTurns: 0, slowed: false, shield: 0,
   };
@@ -116,7 +120,7 @@ function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
     if (isActive(unit)) {
       unit.turns++;
       unit.ap = content.rules.ap;
-      unit.mp = Math.max(0, content.rules.mp - (unit.slowed ? content.rules.slowMp : 0));
+      unit.mp = Math.max(0, unit.maxMp - (unit.slowed ? content.rules.slowMp : 0));
       unit.slowed = false;
       unit.shield = 0;
       events.push({ type: "turnStarted", unit: unit.id, round: s.round });

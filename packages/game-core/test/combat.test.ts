@@ -155,9 +155,9 @@ describe("sorts", () => {
     const s = duel({ hero: hero("p1", "ondil", ["ronces"]) });
     ok(cast(s, "ronces", { x: 7, y: 4 })); ok(cast(s, "ronces", { x: 7, y: 4 }));
     end(s);
-    expect(unit(s, "m1").mp).toBe(2);
-    end(s); end(s);
     expect(unit(s, "m1").mp).toBe(3);
+    end(s); end(s);
+    expect(unit(s, "m1").mp).toBe(4);
   });
   test("soin limité aux PV maximum, Lien de sève soigne de moitié", () => {
     const s = duel({ hero: { ...hero("p1", "ondil", ["source-vive", "lien-seve"]), hp: 55 }, heroPos: { x: 7, y: 5 } });

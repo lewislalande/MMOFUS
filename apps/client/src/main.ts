@@ -85,11 +85,11 @@ function drawCamp() {
       <small>${s.ap} PA, ${rangeText(s)}</small><small>${describeSpell(s, content)}</small></button>`;
   }).join("");
   $("foes").innerHTML = Object.values(content.encounters).map((e) => {
-    const xp = e.monsters.reduce((t, m) => t + content.monsters[m]!.xp, 0);
-    const types = [...new Set(e.monsters.map((m) => content.elements[content.monsters[m]!.element]!.name))].join(" et ");
+    const xp = e.monsters.reduce((t, m) => t + content.monsters[m]!.xp, 0) * (1 + rules.monsterXpPerLevel * (e.level - 1));
+    const types = [...new Set(e.monsters.map((m) => content.elements[content.monsters[m]!.element]!.name))].join(", ");
     return `<button class="foe" id="foe-${e.id}" data-foe="${e.id}" ${c.spells.length ? "" : "disabled"}><span class="row"><b>${e.name}</b><span class="lv ${e.difficulty}">${e.difficulty}</span></span>
       <div>${e.monsters.map((m) => `<img src="${spriteUrl(m)}" alt="${content.monsters[m]!.name}">`).join("")}</div>
-      <small>${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""}, ${types}, ${xp} XP</small></button>`;
+      <small>${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""}, niveau ${e.level}, ${Math.floor(xp)} XP<br>${types}</small></button>`;
   }).join("");
 }
 
@@ -116,7 +116,7 @@ $("camp").addEventListener("click", (event) => {
 async function beginCombat(encounterId: string) {
   if (busy || combat) return;
   const e = content.encounters[encounterId]!;
-  const s = createCombat(content, { arena: e.arena, monsters: e.monsters, seed: crypto.getRandomValues(new Uint32Array(1))[0]! });
+  const s = createCombat(content, { arena: e.arena, monsters: e.monsters, level: e.level, seed: crypto.getRandomValues(new Uint32Array(1))[0]! });
   if (!joinCombat(s, content, hero()).ok) return;
   await openCombat(s);
 }
@@ -158,7 +158,7 @@ async function perform(result: Result) {
   busy = false;
   if (result.events.some((e) => e.type === "turnStarted")) { restartClock(); spell = null; }
   if (combat.phase === "ended") return finish();
-  if (spell && content.spells[spell]!.ap > (findUnit(combat, ME)?.ap ?? 0)) spell = null;
+  if (result.events.some((e) => e.type === "cast")) spell = null;
   refresh();
 }
 
@@ -286,7 +286,7 @@ function infoText(): string {
 function describeUnit(u: Unit): string {
   const weak = Object.values(content.elements).find((e) => e.beats.includes(u.element));
   const m = u.monsterId ? content.monsters[u.monsterId]! : null;
-  const reach = m ? ` ${m.ai === "melee" ? "Frappe au contact" : `Tire à ${rangeText(content.spells[m.spells[0]!]!).replace("portée ", "")} cases`}, avance de ${rules.mp}.` : "";
+  const reach = m ? ` ${u.maxMp} PM. ${m.spells.map((id) => { const x = content.spells[id]!; return `${x.name} (${rangeText(x)})`; }).join(", ")}.` : "";
   return `${u.name} (${content.elements[u.element]!.name}) : ${u.hp} / ${u.maxHp} PV. Faible contre ${weak?.name ?? "rien"}.${reach}`;
 }
 
@@ -357,7 +357,7 @@ function start(data?: Partial<Snapshot>) {
   if (!raw) try { raw = JSON.parse(localStorage.getItem(SAVE) ?? "null"); } catch { raw = null; }
   save = cleanSave(raw);
   drawCamp();
-  if (data?.combat && data.combat.phase !== "ended") void openCombat(data.combat);
+  if (data?.combat && typeof data.combat.level === "number" && data.combat.phase !== "ended") void openCombat(data.combat);
 }
 type Hot = { snapshot?: (f: () => Snapshot) => void; ready?: (f: (d?: Partial<Snapshot>) => void) => void; data?: Partial<Snapshot> };
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;

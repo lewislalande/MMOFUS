@@ -1,5 +1,5 @@
 import {
-  act, activeUnits, castRefusal, computeDamage, createCharacter, createCombat, currentUnit, distance, joinCombat, playMonsters, reachable, startCombat,
+  act, activeUnits, castRefusal, computeDamage, createCharacter, createCombat, currentUnit, distance, healAtCenter, joinCombat, playMonsters, reachable, startCombat,
 } from "@mmo/game-core";
 import type { Action, CombatEvent, CombatState, Content, Pos, Unit } from "@mmo/game-core";
 
@@ -53,14 +53,17 @@ export const tactician: Bot = (s, content) => {
   return score(go.pos) > score(me.pos) ? { type: "move", to: go.pos } : END;
 };
 
-export type Setup = { creature: string; spells: string[]; monsters: string[]; players?: number; seed: number; bot: Bot };
+export type Setup = { creature: string; spells: string[]; monsters: string[]; players?: number; level?: number; heroLevel?: number; arena?: string; seed: number; bot: Bot };
 
 export function runCombat(content: Content, setup: Setup) {
-  const s = createCombat(content, { arena: "clairiere", monsters: setup.monsters, seed: setup.seed });
+  const s = createCombat(content, { arena: setup.arena ?? "clairiere", monsters: setup.monsters, seed: setup.seed, level: setup.level ?? 1 });
   const log: CombatEvent[] = [];
   const take = (r: ReturnType<typeof act>) => { if (!r.ok) throw new Error(`Action refusée : ${r.reason}`); log.push(...r.events); };
   for (let i = 1; i <= (setup.players ?? 1); i++) {
-    take(joinCombat(s, content, createCharacter(content, { id: `p${i}`, name: `Joueur ${i}`, creature: setup.creature, spells: setup.spells })));
+    const c = createCharacter(content, { id: `p${i}`, name: `Joueur ${i}`, creature: setup.creature, spells: setup.spells });
+    c.level = setup.heroLevel ?? 1;
+    healAtCenter(c, content);
+    take(joinCombat(s, content, c));
   }
   const initial = structuredClone(s);
   take(startCombat(s, content));

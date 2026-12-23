@@ -17,6 +17,8 @@ export function characterStats(c: Character, content: Content) {
     maxHp: base.hp + (c.level - 1) * content.rules.hpPerLevel,
     power: base.power + (c.level - 1) * content.rules.powerPerLevel,
     initiative: base.initiative,
+    mp: base.mp ?? content.rules.mp,
+    maxMp: base.mp ?? content.rules.mp,
     resistances: base.resistances,
   };
 }
@@ -53,7 +55,7 @@ export function combatOutcomes(s: CombatState, content: Content): Outcome[] {
   if (s.phase !== "ended") throw new Error("Le combat n'est pas terminé");
   const players = s.units.filter((u) => u.side === "players");
   const sharing = players.filter((u) => !u.left).length;
-  const total = s.units.reduce((sum, u) => sum + (u.monsterId ? content.monsters[u.monsterId]!.xp : 0), 0);
+  const total = (1 + content.rules.monsterXpPerLevel * (s.level - 1)) * s.units.reduce((sum, u) => sum + (u.monsterId ? content.monsters[u.monsterId]!.xp : 0), 0);
   const bonus = 1 + content.rules.xpBonusPerExtraPlayer * (sharing - 1);
   const dice = { rng: s.rng };
   return players.map((u) => {

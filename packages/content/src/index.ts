@@ -20,6 +20,7 @@ const rulesSchema = z.strictObject({
   maxResistance: z.number().min(0).max(100), burnDamage: count, burnTurns: positive, slowMp: count,
   collisionDamage: count, xpBonusPerExtraPlayer: ratio, maxLevel: positive, xpPerLevel: positive, hpPerLevel: count,
   powerPerLevel: count, berryHeal: positive, berryStart: count, berryMax: count, berryDropChance: ratio,
+  monsterHpPerLevel: ratio, monsterPowerPerLevel: count, monsterXpPerLevel: ratio,
 });
 
 const range = { min: count, max: count };
@@ -40,7 +41,7 @@ const spellSchema = z.strictObject({
 }).refine((s) => s.minRange <= s.maxRange, "minRange > maxRange");
 
 const creatureFields = {
-  id, name: z.string().min(1), element: id, hp: positive, initiative: count, power: count,
+  id, name: z.string().min(1), element: id, hp: positive, initiative: count, power: count, mp: positive.optional(),
   resistances: z.record(id, z.number().max(100)),
 };
 const creatureSchema = z.strictObject(creatureFields);
@@ -48,7 +49,7 @@ const monsterSchema = z.strictObject({
   ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count,
 });
 const encounterSchema = z.strictObject({
-  id, name: z.string().min(1), arena: id, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile"]),
+  id, name: z.string().min(1), arena: id, level: positive, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile", "extrême"]),
 });
 const elementSchema = z.strictObject({ id, name: z.string().min(1), beats: z.array(id) });
 const arenaSchema = z.strictObject({ id, rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });

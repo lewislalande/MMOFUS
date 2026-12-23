@@ -73,6 +73,17 @@ export const SPRITES: Record<string, string> = {
     ${eye(53, 68, "#23202f")}${eye(76, 68, "#23202f")}
     <path d="M43 58l15 6M86 58l-15 6" stroke="#23202f" stroke-width="5"/>
     <path d="M54 84l5-4 5 4 5-4 5 4" stroke="#23202f" stroke-width="3" fill="none"/>`),
+  // Escargot à la coquille en goutte
+  gouttelin: svg(`
+    <g stroke="#1f2b4d" stroke-width="4">
+      <path d="M14 104c4-14 20-16 34-14l36-4c4-14 6-30 16-34 14-2 18 14 14 28-4 18-14 30-34 32H22c-6 0-9-3-8-8z" fill="#f0c9a4"/>
+      <path d="M94 54l-6-20M108 54l8-18" fill="none"/><circle cx="87" cy="30" r="7" fill="#fff"/><circle cx="117" cy="33" r="7" fill="#fff"/>
+      <path d="M50 12c4 20 34 34 34 58 0 20-15 32-34 32S16 90 16 70c0-24 30-38 34-58z" fill="#3f8fe0"/>
+    </g>
+    <path d="M50 88c-12 0-20-8-20-18 0-9 7-15 15-15s13 6 13 12-5 10-10 9" stroke="#bfe6ff" stroke-width="6" fill="none"/>
+    <path d="M58 38c7 7 13 13 15 21" stroke="#fff" stroke-width="4" fill="none"/>
+    <circle cx="86" cy="31" r="3" fill="#1f2b4d"/><circle cx="116" cy="34" r="3" fill="#1f2b4d"/>
+    <path d="M97 74c4 4 9 4 12 0" stroke="#1f2b4d" stroke-width="3" fill="none"/><circle cx="96" cy="68" r="4" fill="#f58f8a"/>`),
   // Crapaud de pierre
   crapierre: svg(`
     <g stroke="#2a2530" stroke-width="4">

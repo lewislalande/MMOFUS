@@ -9,7 +9,7 @@ test("l'aperçu ne change pas le combat et encadre le vrai résultat, collision 
     const [p] = previewCast(s, content, "p1", "ressac", { x: 7, y: 1 })!;
     expect(s).toEqual(before);
     ok(cast(s, "ressac", { x: 7, y: 1 }));
-    const lost = 30 - unit(s, "m1").hp;
+    const lost = unit(s, "m1").maxHp - unit(s, "m1").hp;
     expect(lost).toBeGreaterThanOrEqual(p!.damageMin);
     expect(lost).toBeLessThanOrEqual(p!.damageMax);
   }

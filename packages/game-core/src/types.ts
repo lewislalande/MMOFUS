@@ -27,6 +27,9 @@ export type Rules = {
   berryStart: number;
   berryMax: number;
   berryDropChance: number;
+  monsterHpPerLevel: number;
+  monsterPowerPerLevel: number;
+  monsterXpPerLevel: number;
 };
 
 export type Effect =
@@ -63,6 +66,8 @@ export type Creature = {
   hp: number;
   initiative: number;
   power: number;
+  /** PM propres à la créature, sinon ceux des règles. */
+  mp?: number | undefined;
   resistances: Record<string, number>;
 };
 
@@ -80,7 +85,8 @@ export type Arena = {
 
 /** Groupe de monstres visible dans le monde, avec sa difficulté annoncée. */
 export type Encounter = {
-  id: string; name: string; arena: string; monsters: string[]; difficulty: "facile" | "moyenne" | "difficile";
+  id: string; name: string; arena: string; level: number; monsters: string[];
+  difficulty: "facile" | "moyenne" | "difficile" | "extrême";
 };
 
 export type Content = {
@@ -105,6 +111,7 @@ export type Unit = {
   maxHp: number;
   ap: number;
   mp: number;
+  maxMp: number;
   initiative: number;
   power: number;
   resistances: Record<string, number>;
@@ -127,6 +134,8 @@ export type CombatState = {
   order: string[];
   turnIndex: number;
   round: number;
+  /** Niveau des monstres. */
+  level: number;
   rng: number;
   winner: Side | null;
 };

@@ -8,5 +8,9 @@
   { "id": "eclat-silex", "name": "Éclat de silex", "element": "roche", "ap": 2, "minRange": 1, "maxRange": 2, "perTurn": 2, "effects": [{ "type": "damage", "min": 5, "max": 6 }] },
   { "id": "rempart", "name": "Rempart", "element": "roche", "ap": 3, "minRange": 0, "maxRange": 0, "perTurn": 1, "effects": [{ "type": "shield", "amount": 12 }] },
   { "id": "griffe-ronce", "name": "Griffe de ronce", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{ "type": "damage", "min": 5, "max": 7 }] },
+  { "id": "racines", "name": "Racines", "element": "plante", "ap": 2, "minRange": 2, "maxRange": 4, "perTurn": 1, "effects": [{ "type": "damage", "min": 2, "max": 3 }, { "type": "slow" }] },
+  { "id": "eboulis", "name": "Éboulis", "element": "roche", "ap": 4, "minRange": 2, "maxRange": 5, "area": "cross", "everyTurns": 2, "effects": [{ "type": "damage", "min": 6, "max": 8 }] },
+  { "id": "rosee", "name": "Rosée", "element": "eau", "ap": 3, "minRange": 0, "maxRange": 5, "perTurn": 1, "effects": [{ "type": "heal", "min": 7, "max": 9 }] },
+  { "id": "crachin", "name": "Crachin", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 5, "effects": [{ "type": "damage", "min": 4, "max": 5 }] },
   { "id": "jet-caillou", "name": "Jet de caillou", "element": "roche", "ap": 3, "minRange": 2, "maxRange": 5, "effects": [{ "type": "damage", "min": 4, "max": 6 }] }
 ]
