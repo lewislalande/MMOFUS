@@ -10,6 +10,9 @@ export type Overlay = { cells: Tint[]; path: Pos[]; area: Pos[]; cursor: Pos | n
 const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
 export const ELEMENT_COLORS: Record<string, number> = { feu: 0xff7a3c, eau: 0x4fb8f0, plante: 0x7ccf4f, roche: 0xd0ab7c };
 
+/** Taille à l'écran, si elle diffère de 76. */
+const SIZES: Record<string, number> = { cendrel: 92 };
+
 type View = {
   box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
   hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; mine: boolean; idle: Phaser.Tweens.Tween | undefined;
@@ -68,7 +71,7 @@ export class Board extends Phaser.Scene {
     ring.fillStyle(0x0b241f, 0.35).fillEllipse(0, 20, 48, 20);
     ring.lineStyle(3, mine ? 0xffd35c : 0xff5a5f, 1).strokeEllipse(0, 20, 50, 21);
     const key = u.monsterId ?? (u.element === "feu" ? "cendrel" : "ondil");
-    const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(76, 76).setFlipX(!mine);
+    const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(SIZES[key] ?? 76, SIZES[key] ?? 76).setFlipX(!mine);
     const bar = this.add.graphics();
     const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);
     const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed, mine, idle: undefined };
