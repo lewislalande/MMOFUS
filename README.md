@@ -1,5 +1,7 @@
 # MMOFUS
 
+**Jouer : <https://mmofus.onrender.com>** (rien à installer)
+
 MMORPG tactique en 2D : on incarne une créature dans un monde corrompu que les humains ont fui.
 
 ## Mettre le jeu en ligne
