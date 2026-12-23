@@ -1,8 +1,12 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
+import { characterStats, validSpells } from "@mmo/game-core";
+import type { Character } from "@mmo/game-core";
 import { cleanName, NAME, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
-import type { WorldView } from "@mmo/protocol";
+import type { ToClient, ToServer, WorldView } from "@mmo/protocol";
+import { spellCards, toggleSpell } from "./cards.ts";
+import { FightUi } from "./fight-ui.ts";
 import { spriteUrl } from "./sprites.ts";
 import { startWorld } from "./world-scene.ts";
 
@@ -27,6 +31,13 @@ const dev = location.port === "5173";
 const client = new Client(dev ? `http://${location.hostname}:${PORT}` : location.origin);
 let room: Room | null = null;
 const view = () => room!.state as unknown as WorldView;
+const send = <T extends keyof ToServer>(type: T, message: ToServer[T]) => { if (room?.connection.isOpen) room.send(type, message); };
+const listen = <T extends keyof ToClient>(r: Room, type: T, f: (m: ToClient[T]) => void) => r.onMessage(type as string, f);
+let hero: Character | null = null;
+let aura: string | null = null;
+
+const ui = new FightUi(content, (command) => send("fight", command));
+ui.onClose = () => { scene.wake(); drawHero(); };
 
 $<HTMLFormElement>("join").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -38,6 +49,11 @@ $<HTMLFormElement>("join").addEventListener("submit", async (event) => {
   $("oops").textContent = "";
   try {
     room = await client.joinOrCreate(WORLD_ROOM, { name, creature, key });
+    // À écouter tout de suite : le serveur envoie le personnage dès l'entrée.
+    listen(room, "hero", (h) => { hero = h; if (!ui.open) drawHero(); });
+    listen(room, "fight", (u) => { if (u.fresh) { $<HTMLDialogElement>("book").close(); scene.sleep(); } ui.receive(u); });
+    listen(room, "fightLeft", () => ui.close());
+    listen(room, "refused", (why) => { if (ui.open) ui.refused(why); else toast(why === "combat-full" ? "Ce combat est complet." : why === "too-far" ? "Tu es trop loin." : "Trop tard, le combat a commencé."); });
     memory.set("nom", name);
     memory.set("creature", creature);
     await new Promise<void>((done) => {
@@ -57,17 +73,21 @@ $<HTMLFormElement>("join").addEventListener("submit", async (event) => {
 
 function enter(r: Room) {
   $("gate").hidden = true;
-  for (const id of ["where", "map"]) $(id).hidden = false;
+  for (const id of ["where", "map", "dock"]) $(id).hidden = false;
   (document.activeElement as HTMLElement | null)?.blur();
-  scene.connect({ me: r.sessionId, view, send: (input) => { if (r.connection.isOpen) r.send("move", input); } });
+  scene.connect({ me: r.sessionId, view, send: (input) => send("move", input) });
+  drawHero();
+  // Entré directement dans un combat : le monde attend.
+  if (ui.open) scene.sleep();
   r.onDrop(() => { $("lost").hidden = false; });
   r.onReconnect(() => { $("lost").hidden = true; scene.resync(); });
   r.onError((code, message) => console.warn("Erreur du serveur", code, message));
   r.onLeave((code) => {
     if (room !== r) return;
     room = null;
+    if (ui.open) ui.close();
     scene.connect(null);
-    for (const id of ["where", "map", "foe", "lost"]) $(id).hidden = true;
+    for (const id of ["where", "map", "dock", "foe", "aura", "lost"]) $(id).hidden = true;
     $("gate").hidden = false;
     $("oops").textContent = code === 4001 ? "Ton personnage est connecté ailleurs." : "La connexion au serveur est coupée.";
   });
@@ -84,8 +104,67 @@ scene.onNear = (id) => {
   $("foeart").innerHTML = e.monsters.map((m) => `<img src="${spriteUrl(m)}" alt="">`).join("");
   $("foename").textContent = e.name;
   const types = [...new Set(e.monsters.map((m) => content.elements[content.monsters[m]!.element]!.name))].join(", ");
-  $("foetext").textContent = `Difficulté ${e.difficulty}, niveau ${e.level}. ${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""} : ${types}.`;
+  $("foetext").textContent = `Difficulté ${e.difficulty}, niveau ${e.level}. ${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""} : ${types}. Touche-les pour lancer le combat.`;
 };
+scene.onAura = (id) => { aura = id; drawAura(); };
+scene.onCare = (near) => { $("heal").hidden = !near; };
+
+function drawAura() {
+  const f = aura && room ? view().fights.get(aura) : undefined;
+  $("aura").hidden = !f;
+  if (!f) return;
+  const e = content.encounters[f.encounter]!;
+  $("auraname").textContent = `Combat : ${e.name}`;
+  $("auratext").textContent = `Difficulté ${e.difficulty}. ${f.players} / ${content.rules.maxPlayers} joueurs. Début dans ${f.seconds} s.`;
+}
+const join = () => { if (aura && !ui.open) send("joinFight", aura); };
+$("joinfight").addEventListener("click", join);
+addEventListener("keydown", (e) => { if (e.code === "KeyE" && !(e.target as Element).closest?.("input, dialog")) join(); });
+
+let toastTimer = 0;
+function toast(message: string) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { $("toast").hidden = true; }, 3000);
+}
+
+// ---------- Personnage ----------
+
+let draft: string[] = [];
+function drawHero() {
+  if (!hero) return;
+  const { rules } = content;
+  const { maxHp } = characterStats(hero, content);
+  $<HTMLImageElement>("face").src = spriteUrl(hero.creature);
+  $("heroname").textContent = hero.name;
+  $("herohp").textContent = `${hero.hp} / ${maxHp} PV`;
+  $("herobar").style.width = `${(100 * hero.hp) / maxHp}%`;
+  $("herolevel").textContent = `Niveau ${hero.level}`;
+  $("heroxp").textContent = hero.level >= rules.maxLevel ? "Niveau maximum" : `${hero.xp} / ${rules.xpPerLevel * hero.level} XP`;
+  const berry = $<HTMLButtonElement>("berry");
+  berry.textContent = `Baie +${rules.berryHeal} PV (${hero.berries})`;
+  berry.disabled = hero.hp >= maxHp || hero.berries === 0;
+  $<HTMLButtonElement>("heal").disabled = hero.hp >= maxHp;
+}
+function drawBook() {
+  if (!hero) return;
+  $("booktitle").textContent = `Tes sorts : ${draft.length} sur ${content.rules.equippedSpells}`;
+  $("cards").innerHTML = spellCards({ ...hero, spells: draft }, content);
+}
+$("berry").addEventListener("click", () => send("berry", null));
+$("heal").addEventListener("click", () => send("heal", null));
+$("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); $<HTMLDialogElement>("book").showModal(); });
+$("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").close());
+$("cards").addEventListener("click", (e) => {
+  const id = (e.target as Element).closest<HTMLElement>("[data-spell]")?.dataset.spell;
+  if (!id) return;
+  draft = toggleSpell(draft, id, content);
+  drawBook();
+  $(`spell-${id}`)?.focus();
+  // Chaque choix valide est enregistré ; une liste vide attend un sort.
+  if (validSpells(draft, content)) send("spells", draft);
+});
 
 // ---------- Carte et liste des joueurs ----------
 
@@ -100,6 +179,7 @@ for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b
 
 setInterval(() => {
   if (!room || !view().players) return;
+  drawAura();
   const c = mini.getContext("2d")!;
   const k = mini.width / world.width;
   c.imageSmoothingEnabled = false;

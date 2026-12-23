@@ -11,9 +11,7 @@ import { WorldRoom } from "./world-room.ts";
 const CLIENT = fileURLToPath(new URL("../../client/dist", import.meta.url));
 
 /** Un seul programme sert la page du jeu et le monde : une seule adresse à partager. */
-export function createGameServer() {
-  const content = loadContent();
-  const world = loadWorld(content);
+export function createGameServer(content = loadContent(), world = loadWorld(content)) {
   return defineServer({
     rooms: { [WORLD_ROOM]: defineRoom(WorldRoom, { content, world }) },
     transport: new WebSocketTransport({ maxPayload: 4096 }),

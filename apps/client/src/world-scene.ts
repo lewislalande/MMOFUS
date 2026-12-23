@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import type { Content, Pos, World } from "@mmo/game-core";
 import { inSafeZone, WALK_SPEED, WORLD_TICK_MS, walk } from "@mmo/game-core";
-import type { MoveInput, WorldView } from "@mmo/protocol";
+import { AURA, CARE_REACH } from "@mmo/protocol";
+import type { FightView, MoveInput, WorldView } from "@mmo/protocol";
 import { boardSpriteUrl, SPRITE_IDS } from "./sprites.ts";
 import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
 
@@ -13,13 +14,21 @@ export type Link = { me: string; view: () => WorldView; send: (input: MoveInput)
 export class WorldScene extends Phaser.Scene {
   /** Groupe de monstres le plus proche, s'il y en a un à côté. */
   onNear: (encounter: string | null) => void = () => {};
+  /** Combat ouvert dans lequel on se trouve, s'il y en a un. */
+  onAura: (id: string | null) => void = () => {};
+  onCare: (near: boolean) => void = () => {};
   onZone: (safe: boolean) => void = () => {};
   private world: World;
   private content: Content;
   private ready: () => void;
   private link: Link | null = null;
   private bodies = new Map<string, Body>();
+  private auras = new Map<string, { ring: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; open: boolean }>();
+  private aura: string | null | undefined;
+  private care: boolean | undefined;
   private keys = new Set<string>();
+  /** Touches effleurées entre deux pas : elles comptent quand même pour un pas. */
+  private tapped = new Set<string>();
   private pending: MoveInput[] = [];
   private seq = 0;
   private clock = 0;
@@ -60,7 +69,7 @@ export class WorldScene extends Phaser.Scene {
     this.scale.on("resize", () => this.fit());
     addEventListener("keydown", (e) => {
       if ((e.target as Element).closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (MOVES[e.code]) { this.keys.add(e.code); e.preventDefault(); }
+      if (MOVES[e.code]) { this.keys.add(e.code); this.tapped.add(e.code); e.preventDefault(); }
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
     addEventListener("blur", () => this.keys.clear());
@@ -103,6 +112,9 @@ export class WorldScene extends Phaser.Scene {
     this.seq = 0;
     for (const b of this.bodies.values()) this.drop(b);
     this.bodies.clear();
+    for (const a of this.auras.values()) { a.ring.destroy(); a.label.destroy(); }
+    this.auras.clear();
+    this.near = this.aura = this.care = this.safe = undefined;
     const mine = link?.view().players.get(link.me);
     if (mine) {
       this.now = this.before = { x: mine.x, y: mine.y };
@@ -111,11 +123,15 @@ export class WorldScene extends Phaser.Scene {
   }
   /** Après une coupure, repart de la position du serveur. */
   resync() { this.pending = []; }
+  /** Le monde s'arrête pendant qu'on regarde son combat. */
+  sleep() { this.keys.clear(); this.game.loop.sleep(); }
+  wake() { this.keys.clear(); this.resync(); this.game.loop.wake(); }
   get position(): Pos { return this.now; }
 
   private direction(): Pos {
     let x = 0, y = 0;
-    for (const k of this.keys) { x += MOVES[k]![0]; y += MOVES[k]![1]; }
+    for (const k of new Set([...this.keys, ...this.tapped])) { x += MOVES[k]![0]; y += MOVES[k]![1]; }
+    this.tapped.clear();
     if (x || y) { const l = Math.hypot(x, y); return { x: Math.sign(x) * Math.abs(x) / l, y: Math.sign(y) * Math.abs(y) / l }; }
     // Souris ou doigt maintenu : marcher vers le pointeur.
     const p = this.input.activePointer;
@@ -133,7 +149,7 @@ export class WorldScene extends Phaser.Scene {
     this.clock = Math.min(this.clock + delta, WORLD_TICK_MS * 5);
     while (this.clock >= WORLD_TICK_MS) {
       this.clock -= WORLD_TICK_MS;
-      const dir = mine.online ? this.direction() : { x: 0, y: 0 };
+      const dir = mine.online && !mine.fight ? this.direction() : { x: 0, y: 0 };
       this.walking = dir.x !== 0 || dir.y !== 0;
       if (this.walking) {
         const input = { seq: ++this.seq, ...dir };
@@ -154,6 +170,8 @@ export class WorldScene extends Phaser.Scene {
       const at = self ? { x: this.before.x + (this.now.x - this.before.x) * k, y: this.before.y + (this.now.y - this.before.y) * k } : this.ease(body, p, delta);
       this.place(body, at, self ? this.walking : p.moving, delta);
       body.box.setAlpha(p.online ? 1 : 0.45);
+      const busy = p.fight !== "";
+      if (body.label.getData("busy") !== busy) body.label.setData("busy", busy).setText(busy ? `${p.name}\n(en combat)` : p.name);
     }
     let near: string | null = null, best = 2.6;
     for (const [id, g] of view.groups) {
@@ -165,12 +183,55 @@ export class WorldScene extends Phaser.Scene {
       const far = Math.hypot(g.x - this.now.x, g.y - this.now.y);
       if (far < best) { best = far; near = g.encounter; }
     }
+    this.drawAuras(view.fights);
+    let aura: string | null = null, close = AURA;
+    if (!mine.fight) for (const [id, f] of view.fights) {
+      const far = Math.hypot(f.x - this.now.x, f.y - this.now.y);
+      if (f.open && far <= close) { close = far; aura = id; }
+    }
+    if (aura !== this.aura) { this.aura = aura; this.onAura(aura); }
+    const door = this.world.buildings.find((b) => b.kind === "care")!;
+    const care = Math.hypot(door.x + door.w / 2 - this.now.x, door.y + door.h + 0.5 - this.now.y) <= CARE_REACH;
+    if (care !== this.care) { this.care = care; this.onCare(care); }
     for (const [id, b] of this.bodies) if (!seen.has(id)) { this.drop(b); this.bodies.delete(id); }
     const me = this.bodies.get(`p-${link.me}`)!;
     this.cameras.main.centerOn(me.box.x, me.box.y - 20);
     if (near !== this.near) { this.near = near; this.onNear(near); }
     const safe = inSafeZone(this.world, this.now);
     if (safe !== this.safe) { this.safe = safe; this.onZone(safe); }
+  }
+
+  /** Aura dorée tant qu'on peut rejoindre, marque rouge ensuite. */
+  private drawAuras(fights: Map<string, FightView>) {
+    for (const [id, a] of this.auras) if (!fights.has(id)) { a.ring.destroy(); a.label.destroy(); this.auras.delete(id); }
+    for (const [id, f] of fights) {
+      const x = f.x * TILE, y = f.y * TILE;
+      let a = this.auras.get(id);
+      if (!a || a.open !== f.open) {
+        a?.ring.destroy();
+        a?.label.destroy();
+        const ring = this.add.graphics({ x, y }).setDepth(1);
+        const size = (f.open ? AURA : 1.1) * TILE;
+        const color = f.open ? 0xffd35c : 0xff5a5f;
+        ring.fillStyle(color, f.open ? 0.16 : 0.25).fillCircle(0, 0, size).lineStyle(6, color, 0.95).strokeCircle(0, 0, size);
+        if (f.open) {
+          // Carreaux de l'arène, découpés dans le cercle
+          ring.lineStyle(2, 0xfff2c4, 0.4);
+          for (let i = -4; i <= 4; i++) { const h = Math.sqrt(AURA * AURA - i * i) * TILE; ring.lineBetween(i * TILE, -h, i * TILE, h).lineBetween(-h, i * TILE, h, i * TILE); }
+        }
+        this.drawSwords(ring);
+        this.auras.set(id, a = { ring, open: f.open, label: this.text(x, y - (f.open ? 2.9 * TILE : 34), "", f.open ? "#ffe39a" : "#ff9a9a", 17).setDepth(9400) });
+      }
+      const e = this.content.encounters[f.encounter]!;
+      const text = f.open ? `${e.name} (${e.difficulty})\n${f.seconds} s, ${f.players} / ${this.content.rules.maxPlayers} joueurs` : `${e.name}\ncombat en cours`;
+      if (a.label.text !== text) a.label.setText(text);
+    }
+  }
+  private drawSwords(g: Phaser.GameObjects.Graphics) {
+    for (const s of [1, -1]) {
+      g.lineStyle(11, 0x1c1426, 1).lineBetween(-20 * s, -20, 20 * s, 20).lineStyle(6, 0xf4f0ff, 1).lineBetween(-20 * s, -20, 10 * s, 10);
+      g.lineStyle(6, 0xc98a3c, 1).lineBetween(10 * s, 10, 20 * s, 20).lineBetween(4 * s, 17, 17 * s, 4);
+    }
   }
 
   /** Rapproche en douceur un autre personnage de sa position reçue. */

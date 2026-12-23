@@ -29,12 +29,12 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Moteur de combat | Fait |
 | Combat solo dans le navigateur | Fait, page « S'entraîner » |
 | Monde partagé : village, terres corrompues, monstres visibles | Fait |
-| Lancer et rejoindre un combat depuis le monde | À faire |
-| Groupes | À faire |
+| Lancer et rejoindre un combat depuis le monde, jusqu'à 8 joueurs | Fait |
+| Groupes de joueurs, avec entrée automatique en combat | À faire |
 | Comptes et sauvegarde sur disque | À faire |
 | Quêtes du sage, points à répartir | À faire |
 
-Pour l'instant, la position d'un joueur est gardée tant que le serveur tourne. Les bâtiments n'ont pas encore de fonction.
+Pour l'instant, les personnages sont gardés tant que le serveur tourne : ils sont perdus à chaque redémarrage. Le centre de soin fonctionne ; le temple, le marchand et le bâtiment abandonné n'ont pas encore de fonction.
 
 ## Modifier le jeu sans toucher au code
 

@@ -24,6 +24,8 @@ export class Board extends Phaser.Scene {
   private views = new Map<string, View>();
   private marks!: Phaser.GameObjects.Graphics;
   private front!: Phaser.GameObjects.Graphics;
+  private tags = new Map<string, Phaser.GameObjects.Text>();
+  private me = "";
   private labels: Phaser.GameObjects.Text[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
   private still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,11 +59,15 @@ export class Board extends Phaser.Scene {
     this.ready(this);
   }
 
-  show(s: CombatState) {
+  show(s: CombatState, me: string) {
+    this.me = me;
     this.paintGround(s.arena);
     for (const v of this.views.values()) { v.idle?.stop(); v.box.destroy(); }
     this.views.clear();
+    for (const t of this.tags.values()) t.destroy();
+    this.tags.clear();
     for (const u of s.units) if (isActive(u)) this.addView(u);
+    this.placeTags();
   }
 
   private addView(u: Unit) {
@@ -69,7 +75,7 @@ export class Board extends Phaser.Scene {
     const mine = u.side === "players";
     const ring = this.add.graphics();
     ring.fillStyle(0x0b241f, 0.35).fillEllipse(0, 20, 48, 20);
-    ring.lineStyle(3, mine ? 0xffd35c : 0xff5a5f, 1).strokeEllipse(0, 20, 50, 21);
+    ring.lineStyle(3, !mine ? 0xff5a5f : u.id === this.me ? 0xffd35c : 0x7fd8f5, 1).strokeEllipse(0, 20, 50, 21);
     const key = u.monsterId ?? (u.element === "feu" ? "cendrel" : "ondil");
     const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(SIZES[key] ?? 76, SIZES[key] ?? 76).setFlipX(!mine);
     const bar = this.add.graphics();
@@ -77,6 +83,7 @@ export class Board extends Phaser.Scene {
     const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed, mine, idle: undefined };
     if (!this.still) v.idle = this.tweens.add({ targets: art, scaleY: art.scaleY * 1.045, duration: 700 + 90 * this.views.size, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.views.set(u.id, v);
+    if (mine && u.id !== this.me) this.tags.set(u.id, this.text(x, y, u.name, "#d6f3ff", 19));
     this.paintBar(v);
   }
 
@@ -92,7 +99,12 @@ export class Board extends Phaser.Scene {
 
   /** Remet l'affichage exactement en accord avec l'état du combat. */
   sync(s: CombatState) {
+    for (const [id, v] of this.views) {
+      const u = s.units.find((x) => x.id === id);
+      if (!u || !isActive(u)) this.remove(id, v);
+    }
     for (const u of s.units) {
+      if (isActive(u) && !this.views.has(u.id)) this.addView(u);
       const v = this.views.get(u.id);
       if (!v) continue;
       Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed });
@@ -100,7 +112,18 @@ export class Board extends Phaser.Scene {
       v.box.setPosition(x, y).setDepth(10 + y);
       this.paintBar(v);
     }
+    this.placeTags();
   }
+
+  private remove(id: string, v: View) {
+    v.idle?.stop();
+    v.box.destroy();
+    this.views.delete(id);
+    this.tags.get(id)?.destroy();
+    this.tags.delete(id);
+  }
+  private placeTags() { for (const [id, t] of this.tags) { const b = this.views.get(id)!.box; t.setPosition(b.x, b.y - 58); } }
+  override update() { if (this.tags.size) this.placeTags(); }
 
   draw(o: Overlay) {
     const g = this.marks.clear();
@@ -174,10 +197,8 @@ export class Board extends Phaser.Scene {
       case "shielded": v.shield = e.amount; this.paintBar(v); this.float(v, `Bouclier ${e.amount}`, "#f3e6cd"); await this.wait(280); break;
       case "status": if (e.status === "burn") v.burn = true; else v.slow = true; this.paintBar(v); break;
       case "knockedOut": case "left":
-        v.idle?.stop();
         await this.tween({ targets: v.box, alpha: 0, scale: 0.4, duration: 320, ease: "Back.in" });
-        v.box.destroy();
-        this.views.delete(e.unit);
+        this.remove(e.unit, v);
         break;
     }
   }
@@ -218,17 +239,17 @@ export class Board extends Phaser.Scene {
       const noise = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return n - Math.floor(n); };
       arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
         const px = x * CELL, py = y * CELL;
-        c.fillStyle = (x + y) % 2 ? "#86c25c" : "#92cc66";
+        c.fillStyle = (x + y) % 2 ? "#6a546e" : "#745d77";
         c.fillRect(px, py, CELL, CELL);
         const n = noise(x, y);
         if (tile === "floor" && n > 0.62) {
-          c.strokeStyle = "#69a848"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
+          c.strokeStyle = "#513f58"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
           for (const d of [-7, 0, 7]) { c.moveTo(px + 20 + n * 20 + d / 2, py + 46); c.lineTo(px + 20 + n * 20 + d, py + 34); }
           c.stroke();
         }
         if (tile === "floor" && n < 0.09) {
-          for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) { c.fillStyle = "#fff6e0"; c.beginPath(); c.arc(px + 34 + dx!, py + 30 + dy!, 5, 0, 7); c.fill(); }
-          c.fillStyle = "#ffc940"; c.beginPath(); c.arc(px + 34, py + 30, 4, 0, 7); c.fill();
+          for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) { c.fillStyle = "#e98adf"; c.beginPath(); c.arc(px + 34 + dx!, py + 30 + dy!, 5, 0, 7); c.fill(); }
+          c.fillStyle = "#fff0fb"; c.beginPath(); c.arc(px + 34, py + 30, 4, 0, 7); c.fill();
         }
       }));
       const water = new Set(arena.tiles.flatMap((r, y) => r.flatMap((t, x) => (t === "hole" ? [posKey({ x, y })] : []))));
@@ -240,20 +261,20 @@ export class Board extends Phaser.Scene {
           if (water.has(posKey({ x: x + 1, y }))) c.fillRect(x * CELL + 32, y * CELL + 7 - grow, CELL, CELL - 14 + 2 * grow);
         }
       };
-      blob(4, "#5d8f45"); blob(0, "#2c7fa6");
+      blob(4, "#4a3851"); blob(0, "#b0309f");
       for (const k of water) {
         const [x, y] = k.split(",").map(Number) as [number, number];
-        c.strokeStyle = "#7cc9e0"; c.lineWidth = 4; c.lineCap = "round";
+        c.strokeStyle = "#f0a5ea"; c.lineWidth = 4; c.lineCap = "round";
         c.beginPath(); c.moveTo(x * CELL + 18, y * CELL + 26); c.quadraticCurveTo(x * CELL + 28, y * CELL + 19, x * CELL + 40, y * CELL + 26); c.stroke();
       }
       arena.tiles.forEach((row, y) => row.forEach((tile, x) => {
         if (tile !== "rock") return;
         const px = x * CELL, py = y * CELL;
         const shape = (points: number[][], fill: string) => { c.fillStyle = fill; c.beginPath(); points.forEach(([a, b], i) => (i ? c.lineTo(px + a!, py + b!) : c.moveTo(px + a!, py + b!))); c.closePath(); c.fill(); };
-        c.fillStyle = "#5d8f45"; c.beginPath(); c.ellipse(px + 36, py + 52, 29, 10, 0, 0, 7); c.fill();
-        shape([[4, 50], [8, 24], [24, 5], [45, 7], [59, 27], [60, 51], [46, 58], [16, 58]], "#7a7285");
-        shape([[8, 24], [24, 5], [45, 7], [40, 26], [20, 32]], "#b3abbb");
-        shape([[40, 26], [45, 7], [59, 27], [60, 51], [46, 58]], "#5f586b");
+        c.fillStyle = "#4a3851"; c.beginPath(); c.ellipse(px + 36, py + 52, 29, 10, 0, 0, 7); c.fill();
+        shape([[4, 50], [8, 24], [24, 5], [45, 7], [59, 27], [60, 51], [46, 58], [16, 58]], "#8d889a");
+        shape([[8, 24], [24, 5], [45, 7], [40, 26], [20, 32]], "#cfcad8");
+        shape([[40, 26], [45, 7], [59, 27], [60, 51], [46, 58]], "#6a6479");
       }));
       texture.refresh();
     }

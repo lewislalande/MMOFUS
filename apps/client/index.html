@@ -20,8 +20,16 @@ button{cursor:pointer;color:var(--ink);background:var(--panel)}button:disabled{o
 #where{top:12px;left:12px;max-width:calc(100vw - 190px)}#where h2{font-size:20px;line-height:1.15}#where.wild h2{color:var(--pink)}
 #where p{color:var(--soft);font-size:14.5px}
 #map{top:12px;right:12px;padding:6px}#map canvas{display:block;border-radius:10px;width:150px;height:100px}
-#foe{bottom:16px;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));display:flex;gap:12px;align-items:center}
-#foe img{width:50px;margin-right:-14px}#foe img:last-child{margin-right:0}#foe div{flex:none}#foe b{font-size:19px}#foe p{color:var(--soft);font-size:15px}
+#dock{position:fixed;inset:auto 12px 12px;display:flex;flex-wrap:wrap-reverse;gap:10px;align-items:flex-end;justify-content:space-between;pointer-events:none}
+#dock .box{position:static;pointer-events:auto}#dock button{min-height:44px;font-size:16px;background:#5b4470}#dock button.go{background:var(--gold);color:#2b2205}
+#hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;width:min(390px,100%)}#hero img{width:62px;grid-row:span 2}
+#hero .row{display:flex;justify-content:space-between;gap:8px;font-size:15px}#hero b{font-size:18px}#tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}#tools button{flex:1 1 auto;padding:6px 12px}
+#foe,#aura{width:min(430px,100%);display:flex;gap:12px;align-items:center;margin-left:auto}
+#foe img{width:50px;margin-right:-14px}#foe img:last-child{margin-right:0}#foe div{flex:none}#dock .box b{font-size:19px}#foe p,#aura p{color:var(--soft);font-size:15px}
+#aura{justify-content:space-between;box-shadow:0 0 0 3px var(--gold)}#aura button{flex:none}
+#toast{left:50%;top:84px;transform:translateX(-50%);z-index:5;font-weight:700;text-align:center;max-width:calc(100vw - 24px)}
+#book{border:0;border-radius:24px;background:#241a30;color:var(--ink);width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:20px}#book::backdrop{background:#0d0814cc}
+#book header{display:flex;justify-content:space-between;align-items:center;gap:12px}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:10px;margin-top:14px}#cards button{font-size:16px;width:100%}
 #lost{inset:auto 0 0;border-radius:0;text-align:center;background:#c9264f;font-weight:700}
 #gate{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#6b3f7ad9,#1a1224f2)}
 form{display:grid;gap:18px;width:min(520px,100%)}
@@ -41,7 +49,15 @@ form a{color:var(--soft);text-align:center;padding:8px}
 <main id="world" aria-label="Le monde. Déplacement : ZQSD, flèches, ou clic maintenu."></main>
 <section id="where" class="box" hidden><h2 id="zone"></h2><p id="who"></p></section>
 <section id="map" class="box" hidden><canvas id="mini" width="300" height="200" aria-label="Carte du monde"></canvas></section>
-<section id="foe" class="box" aria-live="polite" hidden><div id="foeart"></div><span><b id="foename"></b><p id="foetext"></p></span></section>
+<div id="toast" class="box" role="status" hidden></div>
+<div id="dock" hidden>
+  <section id="hero" class="box" aria-label="Ton personnage"><img id="face" alt=""><div class="row"><b id="heroname"></b><span id="herohp"></span></div>
+    <div><div class="bar"><i id="herobar"></i></div><div class="row"><span id="herolevel"></span><span id="heroxp"></span></div></div>
+    <div id="tools"><button id="openbook">Sorts</button><button id="berry"></button><button id="heal" class="go" hidden>Se soigner</button></div></section>
+  <section id="foe" class="box" aria-live="polite" hidden><div id="foeart"></div><span><b id="foename"></b><p id="foetext"></p></span></section>
+  <section id="aura" class="box" aria-live="polite" hidden><span><b id="auraname"></b><p id="auratext"></p></span><button id="joinfight" class="go">Rejoindre (E)</button></section>
+</div>
+<dialog id="book"><header><h2 id="booktitle"></h2><button id="closebook" class="go">Fermer</button></header><p>Touche un sort équipé pour le retirer, puis choisis-en un autre.</p><div id="cards"></div></dialog>
 <div id="lost" class="box" role="status" hidden>Connexion perdue. Nouvelle tentative…</div>
 <div id="gate"><form id="join">
   <h1>MMOFUS</h1>

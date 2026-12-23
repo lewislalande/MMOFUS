@@ -1,0 +1,39 @@
+/* Partagé par le jeu en ligne et l'entraînement. */
+#fight,#end,.card{--bg:#14403a;--panel:#1d544b;--deep:#0e2f2a;--ink:#f5fbe8;--soft:#bfdccb;--gold:#ffd35c;--sky:#7fd8f5;--coral:#ff7a5c}
+.feu{--e:#ff7a3c}.eau{--e:#4fb8f0}.plante{--e:#7ccf4f}.roche{--e:#d0ab7c}
+.tag{display:inline-block;background:var(--e);color:#1b1a14;border-radius:99px;padding:0 10px;font-size:14px;font-weight:700}
+.bar{height:12px;border-radius:9px;background:#0e2f2a;overflow:hidden}.bar i{display:block;height:100%;background:#7be06a;border-radius:9px}
+#fight button,#end button{font:600 16px Fredoka,"Trebuchet MS",sans-serif;color:var(--ink);background:var(--panel);border:0;border-radius:14px;min-height:44px;padding:8px 16px;cursor:pointer}
+#fight button:hover:not(:disabled){filter:brightness(1.12)}#fight button:disabled{opacity:.45;cursor:not-allowed}
+#fight .go{background:var(--gold);color:#2b2205}#fight .num{font-family:Fredoka,"Trebuchet MS",sans-serif;font-weight:600}
+.spell{display:block;color:var(--ink);border:0;cursor:pointer;text-align:left;border-radius:18px;padding:12px 14px;background:var(--deep)}
+.spell small,.foe small{display:block;font:500 14.5px/1.4 Nunito,sans-serif;color:var(--soft)}
+.spell[aria-pressed=true]{background:var(--panel);box-shadow:inset 0 0 0 3px var(--e)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.foe{text-align:left;border-radius:18px;padding:12px 14px;background:var(--panel)}
+.foe div img{width:62px;margin-right:-8px}
+.lv{border-radius:99px;padding:1px 11px;font-size:14px;color:#1b1a14;background:#a6e88c}.lv.moyenne{background:var(--gold)}.lv.difficile{background:var(--coral)}.lv.extrême{background:#c9264f;color:#fff}
+#fight{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);color:var(--ink);display:grid;gap:10px;padding:10px 12px;align-content:start;grid-auto-rows:max-content;justify-items:center;--s:min(100%,max(300px,calc(100svh - 292px)))}
+#order{display:flex;gap:6px;overflow-x:auto;padding:4px;width:var(--s)}
+.chip{flex:0 1 66px;background:var(--deep);border-radius:13px;padding:3px 5px 6px;text-align:center}
+.chip img{width:40px;height:40px;display:block;margin:auto}.chip .bar{height:6px}
+.chip.on{box-shadow:0 0 0 3px var(--gold)}.chip.foe-side{background:#5b2530}
+#clock{margin-left:auto;flex:none;align-self:center;font-size:26px;width:46px;text-align:right}#clock.low{color:var(--coral)}
+#board{width:var(--s);aspect-ratio:1;border-radius:18px;overflow:hidden;background:#6b5570;touch-action:manipulation}
+#board canvas{display:block}
+#hud{width:max(var(--s),min(100%,600px));display:grid;gap:8px}
+#info{min-height:48px;display:flex;align-items:center;font-size:15.5px;line-height:1.35}
+#stats{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:19px;align-items:center}#stats .pa{color:var(--gold)}#stats .pm{color:var(--sky)}
+#bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px}
+#fight .cast{padding:6px 4px;line-height:1.15;background:var(--deep);border-bottom:5px solid var(--e);font-size:15px}
+.cast small{display:block;font:700 13px/1.3 Nunito,sans-serif;color:var(--soft)}
+#fight .cast[aria-pressed=true]{background:var(--e);color:#17150f}.cast[aria-pressed=true] small{color:#17150f}
+#side summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}#side summary::before{content:"▸"}#side[open] summary::before{content:"▾"}
+#log{margin:0;padding:0;list-style:none;max-height:220px;overflow:auto;font-size:15px;color:var(--soft)}#log .t{color:var(--ink);font-weight:700;margin-top:6px}
+#fight #quit{background:none;text-decoration:underline;font-size:15px;padding:0 8px}
+@media(max-width:520px){#bar{grid-template-columns:repeat(4,minmax(0,1fr))}#next{grid-column:1/-1}.cast{font-size:13.5px}}
+@media(min-width:1000px){#fight{grid-template-columns:auto minmax(320px,380px);justify-content:center;column-gap:24px;--s:min(62vw,calc(100svh - 24px))}
+#board{grid-column:1;grid-row:1/4}#order,#hud,#side{grid-column:2;width:100%}#order{flex-wrap:wrap}#bar{grid-template-columns:1fr 1fr}#next{grid-column:1/-1}.cast{min-height:62px;font-size:17px}#fight{grid-template-rows:auto auto 1fr}#log{max-height:32svh}}
+#end{border:0;border-radius:26px;background:var(--gold);color:#2b2205;padding:26px;width:min(420px,calc(100% - 32px));text-align:center}
+#end::backdrop{background:#0b241fcc}#end h2{font-size:36px;line-height:1.1}#end img{width:130px}#end button{background:#14403a;color:#f5fbe8;margin-top:14px}
+#order .me{color:var(--gold)}.chip b{display:block;font:600 12px/1.2 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
