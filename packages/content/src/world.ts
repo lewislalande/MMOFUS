@@ -14,7 +14,7 @@ const schema = z.strictObject({
   buildings: z.array(z.strictObject({
     id: z.string(), kind: z.enum(["temple", "care", "shop", "abandoned", "house"]), name: z.string(), x: int, y: int, w: int, h: int,
   })),
-  npcs: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), sprite: z.string(), x: z.number(), y: z.number(), idle: z.array(z.string()).min(1) })),
+  npcs: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), sprite: z.string(), x: z.number(), y: z.number(), sells: z.array(z.string()).optional(), idle: z.array(z.string()).min(1) })),
   groups: z.array(z.strictObject({ id: z.string(), encounter: z.string(), x: z.number(), y: z.number(), radius: z.number().min(0) })),
   rows: z.array(z.string().regex(/^[.:,;Txro~]+$/)).min(1),
 });
@@ -46,6 +46,7 @@ export function loadWorld(content: Content, input: unknown = raw): World {
   }
   for (const b of world.buildings) if (!near(b.x + b.w / 2, b.y + b.h)) fail(`l'entrée de « ${b.id} » est bloquée`);
   for (const n of world.npcs) if (!isFree(world, n) || !near(n.x, n.y)) fail(`« ${n.name} » est inaccessible`);
+  for (const n of world.npcs) for (const i of n.sells ?? []) if (!Object.hasOwn(content.items, i)) fail(`« ${n.name} » vend un objet inconnu « ${i} »`);
   for (const q of content.quests) {
     if (!world.npcs.some((n) => n.id === q.giver)) fail(`la quête « ${q.name} » n'a personne pour la donner`);
     const { goal } = q;

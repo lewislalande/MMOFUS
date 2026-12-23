@@ -12,7 +12,7 @@ export function createCharacter(
   if (!creature) throw new Error(`Créature inconnue : ${input.creature}`);
   const spells = [...(input.spells ?? creature.starters)];
   return {
-    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart,
+    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart, coins: 0, items: {},
     spells, known: [...spells], ranks: {}, stats: noStats(), quests: {},
   };
 }
@@ -27,6 +27,8 @@ export function repairCharacter(c: Character, content: Content) {
   c.ranks ??= {};
   c.stats = { ...noStats(), ...c.stats };
   c.quests ??= {};
+  c.coins ??= 0;
+  c.items = Object.fromEntries(Object.entries(c.items ?? {}).filter(([id, n]) => Object.hasOwn(content.items, id) && n > 0));
   // Trop dépensé (règles modifiées) : on rend tout plutôt que de garder un personnage impossible.
   if (statPoints(c, content) < 0) c.stats = noStats();
   if (skillPoints(c, content) < 0) { c.ranks = {}; c.known = [...content.creatures[c.creature]!.starters]; }
@@ -117,6 +119,24 @@ export function eatBerry(c: Character, content: Content): boolean {
   return true;
 }
 
+/** Achète un objet. Refusé sans assez de pièces ou si le sac en est plein. */
+export function buyItem(c: Character, id: string, content: Content): boolean {
+  if (!Object.hasOwn(content.items, id)) return false;
+  const item = content.items[id]!, owned = c.items[id] ?? 0;
+  if (c.coins < item.price || owned >= item.max) return false;
+  c.coins -= item.price;
+  c.items[id] = owned + 1;
+  return true;
+}
+/** Boit une potion, hors combat uniquement. Refusé si les PV sont déjà au maximum. */
+export function useItem(c: Character, id: string, content: Content): boolean {
+  const { maxHp } = characterStats(c, content);
+  if (!Object.hasOwn(content.items, id) || !((c.items[id] ?? 0) > 0) || c.hp >= maxHp) return false;
+  c.hp = Math.min(maxHp, c.hp + content.items[id]!.heal);
+  if (--c.items[id]! === 0) delete c.items[id];
+  return true;
+}
+
 export function gainXp(c: Character, amount: number, content: Content) {
   const { rules } = content;
   if (c.level >= rules.maxLevel) return;
@@ -129,15 +149,17 @@ export function gainXp(c: Character, amount: number, content: Content) {
   if (c.level >= rules.maxLevel) c.xp = 0;
 }
 
-export type Outcome = { id: string; won: boolean; hp: number; xp: number; berry: boolean };
+export type Outcome = { id: string; won: boolean; hp: number; xp: number; coins: number; berry: boolean };
 
 /** Bilan d'un combat terminé, un par joueur. Un joueur parti a perdu. Le même état donne toujours le même bilan. */
 export function combatOutcomes(s: CombatState, content: Content): Outcome[] {
   if (s.phase !== "ended") throw new Error("Le combat n'est pas terminé");
   const players = s.units.filter((u) => u.side === "players");
   const sharing = players.filter((u) => !u.left).length;
-  const total = (1 + content.rules.monsterXpPerLevel * (s.level - 1)) * s.units.reduce((sum, u) => sum + (u.monsterId ? content.monsters[u.monsterId]!.xp : 0), 0);
+  const sum = (key: "xp" | "coins") => (1 + content.rules.monsterXpPerLevel * (s.level - 1)) * s.units.reduce((n, u) => n + (u.monsterId ? content.monsters[u.monsterId]![key] : 0), 0);
   const bonus = 1 + content.rules.xpBonusPerExtraPlayer * (sharing - 1);
+  // XP et pièces se partagent de la même façon : le total monte avec la taille du groupe.
+  const share = (key: "xp" | "coins") => Math.floor((sum(key) * bonus) / sharing + 1e-9);
   const dice = { rng: s.rng };
   return players.map((u) => {
     const won = s.winner === "players" && !u.left;
@@ -145,7 +167,8 @@ export function combatOutcomes(s: CombatState, content: Content): Outcome[] {
       id: u.id,
       won,
       hp: won ? Math.max(1, u.hp) : u.maxHp,
-      xp: won ? Math.floor((total * bonus) / sharing + 1e-9) : 0,
+      xp: won ? share("xp") : 0,
+      coins: won ? share("coins") : 0,
       berry: won && nextRandom(dice) < content.rules.berryDropChance,
     };
   });
@@ -154,6 +177,7 @@ export function combatOutcomes(s: CombatState, content: Content): Outcome[] {
 /** En cas de défaite, le serveur replace aussi le personnage au centre de soin. */
 export function applyOutcome(c: Character, outcome: Outcome, content: Content) {
   c.hp = outcome.hp;
+  c.coins += outcome.coins;
   if (outcome.berry) c.berries = Math.min(content.rules.berryMax, c.berries + 1);
   gainXp(c, outcome.xp, content);
 }

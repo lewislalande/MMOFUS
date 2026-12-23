@@ -7,7 +7,7 @@ import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_R
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
 import { playerSpells, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
-import { spriteUrl } from "./sprites.ts";
+import { berryArt, coinArt, itemArt, spriteUrl } from "./sprites.ts";
 import { describeSpell, rangeText } from "./text.ts";
 import { startWorld } from "./world-scene.ts";
 import type { Spot } from "./world-scene.ts";
@@ -82,8 +82,8 @@ async function connect(options: JoinOptions): Promise<boolean> {
       $<HTMLInputElement>("autojoin").checked = w.autoJoin;
       if (!w.durable) toast("Attention : la progression n'est pas encore sauvegardée.");
     });
-    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); } });
-    listen(r, "fight", (u) => { if (u.fresh) { for (const id of ["book", "people", "talk"]) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
+    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); drawBag(); drawShop(); } });
+    listen(r, "fight", (u) => { if (u.fresh) { for (const id of ["book", "people", "talk", "bag", "shop"]) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
     listen(r, "fightLeft", () => ui.close());
     listen(r, "refused", (why) => { if (ui.open) ui.refused(why); else toast(why === "combat-full" ? "Ce combat est complet." : why === "too-far" ? "Tu es trop loin." : "Trop tard, le combat a commencé."); });
     listen(r, "invited", (i) => { invitation = i.from; $("invitetext").textContent = `${i.name} t'invite dans son groupe.`; $("invite").hidden = false; });
@@ -202,6 +202,7 @@ function actionAt(spot: Spot): Action | null {
   if (!hero || !room || ui.open) return null;
   if (spot.kind === "npc") {
     const n = npc(spot.id);
+    if (n.sells) return { name: n.name, text: "Marchande", label: "Acheter", run: () => openShop(n.id) };
     return { name: n.name, text: "Gardien du temple", label: "Parler", run: () => talk(n.id) };
   }
   const b = world.buildings.find((x) => x.id === spot.id)!;
@@ -257,9 +258,9 @@ function talk(id: string) {
   const { quest, status } = now;
   if (status === "available") return say(n, quest.offer, [{ label: "J'y vais", run: () => send("quest", { id: quest.id, action: "accept" }) }, { label: "Plus tard" }]);
   if (status === "active") return say(n, quest.reminder, [{ label: "D'accord" }]);
-  const { xp, berries } = quest.reward;
+  const { xp, berries, coins } = quest.reward;
   say(n, quest.thanks, [{
-    label: `Recevoir ${xp} XP et ${berries} baie${berries > 1 ? "s" : ""}`,
+    label: `Recevoir ${xp} XP, ${amount(coins)} et ${berries} baie${berries > 1 ? "s" : ""}`,
     run: () => {
       const level = hero!.level;
       send("quest", { id: quest.id, action: "finish" });
@@ -273,6 +274,62 @@ function confirmRespec() {
     [{ label: "Reprendre mes points", run: () => send("respec", null) }, { label: "Non, garder" }]);
 }
 
+// ---------- Sac et marchand ----------
+
+const picture = (url: string) => (url.startsWith("<svg") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(url)}` : url);
+const amount = (n: number) => `${n} pièce${n > 1 ? "s" : ""}`;
+const purse = (n: number) => `<img src="${picture(coinArt)}" alt="">${amount(n)}`;
+/** Redessine une liste sans perdre le bouton choisi au clavier. */
+function redraw(id: string, html: string) {
+  const focused = document.activeElement?.id;
+  $(id).innerHTML = html;
+  if (focused) document.getElementById(focused)?.focus();
+}
+const good = (art: string, name: string, text: string, button: string) =>
+  `<div class="good"><img src="${picture(art)}" alt=""><span><b>${name}</b><small>${text}</small></span>${button}</div>`;
+const items = Object.values(content.items);
+const potionArt = (id: string) => itemArt(content.items[id]!.heal === Math.max(...items.map((i) => i.heal)));
+
+function drawBag() {
+  if (!hero || !$<HTMLDialogElement>("bag").open) return;
+  const h = hero, { maxHp } = characterStats(h, content), full = h.hp >= maxHp;
+  $("bagcoins").innerHTML = purse(h.coins);
+  $("bagtext").textContent = full ? `${h.hp} / ${maxHp} PV. Tu es en pleine forme.` : `${h.hp} / ${maxHp} PV`;
+  const use = (id: string, name: string, n: number) => `<button id="use-${id}" data-use="${id}" class="go" aria-label="Utiliser : ${name}" ${full || n === 0 ? "disabled" : ""}>Utiliser</button>`;
+  redraw("bagitems", good(berryArt, `Baie de soin × ${h.berries}`, `Rend ${content.rules.berryHeal} PV`, use("baie", "Baie de soin", h.berries))
+    + items.filter((i) => h.items[i.id]).map((i) => good(potionArt(i.id), `${i.name} × ${h.items[i.id]}`, `Rend ${i.heal} PV`, use(i.id, i.name, h.items[i.id]!))).join(""));
+}
+$("openbag").addEventListener("click", () => { if (!hero) return; scene.halt(); $<HTMLDialogElement>("bag").showModal(); drawBag(); });
+$("closebag").addEventListener("click", () => $<HTMLDialogElement>("bag").close());
+$("bagitems").addEventListener("click", (e) => {
+  const id = (e.target as Element).closest<HTMLButtonElement>("button")?.dataset.use;
+  if (id === "baie") send("berry", null); else if (id) send("use", id);
+});
+
+let seller = "";
+function openShop(id: string) {
+  const n = npc(id);
+  seller = id;
+  $<HTMLImageElement>("shopface").src = spriteUrl(n.sprite);
+  $("shopname").textContent = n.name;
+  $("shoptext").textContent = n.idle[Math.floor(Math.random() * n.idle.length)]!;
+  scene.halt();
+  $<HTMLDialogElement>("shop").showModal();
+  drawShop();
+}
+function drawShop() {
+  if (!hero || !$<HTMLDialogElement>("shop").open) return;
+  const h = hero;
+  $("shopcoins").innerHTML = purse(h.coins);
+  redraw("shopitems", npc(seller).sells!.map((id) => {
+    const i = content.items[id]!, owned = h.items[id] ?? 0, full = owned >= i.max;
+    const why = full ? "Sac plein" : h.coins < i.price ? `Il te manque ${amount(i.price - h.coins)}` : `Tu en as ${owned}`;
+    return good(potionArt(id), i.name, `Rend ${i.heal} PV. ${why}`, `<button id="buy-${id}" data-buy="${id}" class="go" aria-label="Acheter : ${i.name}, ${amount(i.price)}" ${full || h.coins < i.price ? "disabled" : ""}>${amount(i.price)}</button>`);
+  }).join(""));
+}
+$("closeshop").addEventListener("click", () => $<HTMLDialogElement>("shop").close());
+$("shopitems").addEventListener("click", (e) => { const id = (e.target as Element).closest<HTMLButtonElement>("button")?.dataset.buy; if (id) send("buy", id); });
+
 // ---------- Personnage : points et sorts ----------
 
 function drawHero() {
@@ -285,9 +342,8 @@ function drawHero() {
   $("herobar").style.width = `${(100 * hero.hp) / maxHp}%`;
   $("herolevel").textContent = `Niveau ${hero.level}`;
   $("heroxp").textContent = hero.level >= rules.maxLevel ? "Niveau maximum" : `${hero.xp} / ${rules.xpPerLevel * hero.level} XP`;
-  const berry = $<HTMLButtonElement>("berry");
-  berry.textContent = `Baie +${rules.berryHeal} PV (${hero.berries})`;
-  berry.disabled = hero.hp >= maxHp || hero.berries === 0;
+  const heals = hero.berries + Object.values(hero.items).reduce((a, b) => a + b, 0);
+  $("openbag").textContent = `Sac (${heals})`;
   const free = statPoints(hero, content) + skillPoints(hero, content);
   $("openbook").textContent = free > 0 ? `Personnage (${free})` : "Personnage";
   $("openbook").classList.toggle("go", free > 0);
@@ -326,7 +382,6 @@ function drawBook() {
       <small>${d.ap} PA, ${rangeText(d)}</small><small>${describeSpell(d, content, rank)}</small><div class="do">${known ? equip + up : learn}</div></div>`;
   }).join("");
 }
-$("berry").addEventListener("click", () => send("berry", null));
 $("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); scene.halt(); $<HTMLDialogElement>("book").showModal(); });
 $("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").close());
 $("book").addEventListener("click", (e) => {

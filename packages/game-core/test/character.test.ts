@@ -1,4 +1,4 @@
-import { applyOutcome, characterStats, combatOutcomes, createCombat, eatBerry, gainXp, healAtCenter, joinCombat, leaveCombat, startCombat } from "@mmo/game-core";
+import { applyOutcome, buyItem, repairCharacter, useItem, characterStats, combatOutcomes, createCombat, eatBerry, gainXp, healAtCenter, joinCombat, leaveCombat, startCombat } from "@mmo/game-core";
 import { expect, test } from "vitest";
 import { cast, content, duel, hero, ok, unit } from "./helpers.ts";
 
@@ -56,4 +56,30 @@ test("montée de niveau, y compris plusieurs à la fois, plafonnée à 5", () =>
   expect(characterStats(c, content)).toMatchObject({ maxHp: 60, power: 10 });
   gainXp(c, 99999, content);
   expect(c).toMatchObject({ level: 5, xp: 0 });
+});
+
+test("potions : achetées avec des pièces, bues hors combat, jamais gaspillées", () => {
+  const c = hero();
+  const { potion } = content.items;
+  c.coins = potion!.price * 2 - 1;
+  expect(buyItem(c, "potion", content)).toBe(true);
+  expect(buyItem(c, "potion", content)).toBe(false);
+  expect(buyItem(c, "toString", content)).toBe(false);
+  expect(c).toMatchObject({ coins: potion!.price - 1, items: { potion: 1 } });
+  expect(useItem(c, "potion", content)).toBe(false);
+  c.hp = 1;
+  expect(useItem(c, "potion", content)).toBe(true);
+  expect(c.hp).toBe(1 + potion!.heal);
+  expect(c.items).toEqual({});
+  c.hp = 1;
+  expect(useItem(c, "potion", content)).toBe(false);
+  c.coins = 10_000;
+  c.items.potion = potion!.max;
+  expect(buyItem(c, "potion", content)).toBe(false);
+});
+test("un personnage d'avant les pièces reçoit un sac vide", () => {
+  const { coins: _, items: __, ...old } = hero();
+  const c = old as ReturnType<typeof hero>;
+  repairCharacter(c, content);
+  expect(c).toMatchObject({ coins: 0, items: {} });
 });

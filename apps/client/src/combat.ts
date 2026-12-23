@@ -60,7 +60,7 @@ function show(events: CombatEvent[], first: boolean) {
   applyOutcome(c, o, content);
   store();
   fight = null;
-  const outcome: FightOutcome = { won: o.won, xp: o.xp, hp: c.hp, berry: o.berry, level: c.level, levelUp: c.level > level };
+  const outcome: FightOutcome = { won: o.won, xp: o.xp, coins: 0, hp: c.hp, berry: o.berry, level: c.level, levelUp: c.level > level };
   ui.receive({ ...update, outcome });
 }
 setInterval(() => { const events = fight?.update(performance.now()); if (events) show(events, false); }, 200);

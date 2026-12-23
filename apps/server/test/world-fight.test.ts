@@ -97,8 +97,8 @@ test("toucher un groupe ouvre un combat, un allié rejoint par l'aura, et la vic
   await playToEnd([a, b]);
   for (const p of [a, b]) {
     const o = p.fights.find((f) => f.outcome)!.outcome!;
-    expect(o).toMatchObject({ won: true, xp: 15, berry: true });
-    expect(p.hero).toMatchObject({ xp: 15, hp: o.hp, berries: 4 });
+    expect(o).toMatchObject({ won: true, xp: 15, coins: 2, berry: true });
+    expect(p.hero).toMatchObject({ xp: 15, coins: 2, hp: o.hp, berries: 4 });
     expect(p.hero.spells).toHaveLength(4);
   }
   await until(() => view(a).fights.size === 0 && me(a).fight === "", "retour au monde");

@@ -1,0 +1,4 @@
+[
+  { "id": "potion", "name": "Potion", "heal": 40, "price": 10, "max": 10 },
+  { "id": "grande-potion", "name": "Grande potion", "heal": 80, "price": 18, "max": 10 }
+]

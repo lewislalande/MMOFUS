@@ -1,7 +1,7 @@
 [
-  { "id": "epineux", "name": "Épineux", "element": "plante", "hp": 32, "initiative": 10, "power": 0, "mp": 4, "resistances": {}, "ai": "melee", "spells": ["racines", "griffe-ronce"], "xp": 25 },
-  { "id": "crapierre", "name": "Crapierre", "element": "roche", "hp": 28, "initiative": 6, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou", "eboulis"], "xp": 30 },
-  { "id": "gouttelin", "name": "Gouttelin", "element": "eau", "hp": 24, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["rosee", "crachin"], "xp": 30 },
-  { "id": "jeune-epineux", "name": "Jeune Épineux", "element": "plante", "hp": 18, "initiative": 5, "power": 0, "resistances": {}, "ai": "melee", "spells": ["griffe-ronce"], "xp": 10 },
-  { "id": "jeune-crapierre", "name": "Jeune Crapierre", "element": "roche", "hp": 16, "initiative": 4, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou"], "xp": 10 }
+  { "id": "epineux", "name": "Épineux", "element": "plante", "hp": 32, "initiative": 10, "power": 0, "mp": 4, "resistances": {}, "ai": "melee", "spells": ["racines", "griffe-ronce"], "xp": 25, "coins": 4 },
+  { "id": "crapierre", "name": "Crapierre", "element": "roche", "hp": 28, "initiative": 6, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou", "eboulis"], "xp": 30, "coins": 5 },
+  { "id": "gouttelin", "name": "Gouttelin", "element": "eau", "hp": 24, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["rosee", "crachin"], "xp": 30, "coins": 5 },
+  { "id": "jeune-epineux", "name": "Jeune Épineux", "element": "plante", "hp": 18, "initiative": 5, "power": 0, "resistances": {}, "ai": "melee", "spells": ["griffe-ronce"], "xp": 10, "coins": 2 },
+  { "id": "jeune-crapierre", "name": "Jeune Crapierre", "element": "roche", "hp": 16, "initiative": 4, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou"], "xp": 10, "coins": 2 }
 ]

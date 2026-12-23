@@ -16,6 +16,7 @@ const world = loadWorld(content);
 const house = world.buildings.find((b) => b.kind === "abandoned")!;
 world.spawn = doorOf(house);
 Object.assign(world.npcs[0]!, { x: world.spawn.x + 0.5, y: world.spawn.y + 0.5 });
+const shop = world.npcs.find((n) => n.sells)!;
 const store = new MemoryStore();
 const server = createGameServer(content, world, null, store);
 beforeAll(async () => { await server.listen(25690); });
@@ -85,6 +86,20 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   expect(hero.ranks).toEqual({});
   room.send("quest", { id: "points", action: "finish" });
   await until(() => hero.quests.points?.done === true, "deuxième récompense");
+  // Pièces : 2 + 4 dans les salles, 10 par quête. La marchande est trop loin, puis à côté.
+  expect(hero.coins).toBe(26);
+  room.send("buy", "potion");
+  await wait(150);
+  expect(hero.coins).toBe(26);
+  Object.assign(shop, { x: world.spawn.x, y: world.spawn.y });
+  for (let i = 0; i < 4; i++) room.send("buy", "potion");
+  await until(() => hero.items.potion === 2, "potions achetées");
+  await wait(100);
+  expect(hero).toMatchObject({ coins: 6, items: { potion: 2 } });
+  const hurt = hero.hp;
+  room.send("use", "potion");
+  await until(() => hero.items.potion === 1, "potion bue");
+  expect(hero.hp).toBeGreaterThan(hurt);
   // Le temple est trop loin d'ici : les points ne sont pas rendus.
   room.send("respec", null);
   await wait(150);

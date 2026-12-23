@@ -27,6 +27,7 @@ export function finishQuest(c: Character, id: string, content: Content): boolean
   const current = currentQuest(c, content);
   if (current?.quest.id !== id || current.status !== "ready") return false;
   c.quests[id]!.done = true;
+  c.coins += current.quest.reward.coins;
   c.berries = Math.min(content.rules.berryMax, c.berries + current.quest.reward.berries);
   gainXp(c, current.quest.reward.xp, content);
   return true;

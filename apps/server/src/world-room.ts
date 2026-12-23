@@ -8,8 +8,8 @@ import { schema, t } from "@colyseus/schema";
 import type { Character, CombatEvent, Content, Pos, Roamer, World } from "@mmo/game-core";
 import {
   acceptQuest, animationMs, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
-  eatBerry, equipSpells, Fight, finishQuest, healAtCenter, improveSpell, isFree, learnSpell, nextRoom, repairCharacter, resetPoints, roam,
-  spendStat, walk, WALK_SPEED, WORLD_TICK_MS,
+  buyItem, eatBerry, equipSpells, Fight, finishQuest, healAtCenter, improveSpell, isFree, learnSpell, nextRoom, repairCharacter, resetPoints, roam,
+  spendStat, useItem, walk, WALK_SPEED, WORLD_TICK_MS,
 } from "@mmo/game-core";
 import { AURA, CARE_REACH, cleanName, CONTACT, EXPIRED, NAME, OUTDATED, PARTY_MAX, PASSWORD, TALK_REACH, validName } from "@mmo/protocol";
 import type { FightOutcome, FightUpdate, JoinOptions, MoveInput, SharedState, ToClient } from "@mmo/protocol";
@@ -123,6 +123,13 @@ export class WorldRoom extends Room {
       if (!s || s.profile.fight) return;
       eatBerry(s.profile.hero, this.content);
       this.tell(client, "hero", s.profile.hero);
+    },
+    use: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && useItem(h, id, this.content)),
+    buy: (client: Client, id: unknown) => {
+      const sellers = this.world.npcs.filter((n) => typeof id === "string" && n.sells?.includes(id));
+      if (sellers.length === 0) return;
+      if (!sellers.some((n) => this.close(client, n, TALK_REACH + 0.5))) return this.tell(client, "refused", "too-far");
+      this.change(client, (h) => buyItem(h, id as string, this.content));
     },
     heal: (client: Client) => {
       const s = this.sessions.get(client.sessionId);
@@ -488,13 +495,13 @@ export class WorldRoom extends Room {
     }
     return out;
   }
-  private reward(p: Profile, o: { won: boolean; hp: number; xp: number; berry: boolean; id: string }, animation: number): FightOutcome {
+  private reward(p: Profile, o: { won: boolean; hp: number; xp: number; coins: number; berry: boolean; id: string }, animation: number): FightOutcome {
     const h = p.hero;
     const before = h.level;
     applyOutcome(h, o, this.content);
     if (!o.won) p.pos = this.near(this.careDoor());
     p.safeUntil = Date.now() + animation + SAFE_MS;
-    return { won: o.won, xp: o.xp, hp: h.hp, berry: o.berry, level: h.level, levelUp: h.level > before };
+    return { won: o.won, xp: o.xp, coins: o.coins, hp: h.hp, berry: o.berry, level: h.level, levelUp: h.level > before };
   }
 
   private release(p: Profile) {
@@ -518,7 +525,7 @@ export class WorldRoom extends Room {
       this.release(p);
       if (client) this.tell(client, "fightLeft", null);
     } else {
-      const outcome = this.reward(p, { id: p.id, won: false, hp: characterStats(p.hero, this.content).maxHp, xp: 0, berry: false }, 0);
+      const outcome = this.reward(p, { id: p.id, won: false, hp: characterStats(p.hero, this.content).maxHp, xp: 0, coins: 0, berry: false }, 0);
       if (client) {
         this.tell(client, "fight", this.update(running, p, [], false, outcome));
         this.tell(client, "hero", p.hero);

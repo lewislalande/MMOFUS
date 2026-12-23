@@ -40,6 +40,10 @@ export type ToServer = {
   fight: FightCommand;
   spells: string[];
   berry: null;
+  /** Acheter un objet à un marchand proche. */
+  buy: string;
+  /** Utiliser un objet du sac, hors combat. */
+  use: string;
   heal: null;
   /** « Je suis marqué en combat mais je ne le vois pas » : le serveur renvoie tout. */
   sync: null;
@@ -60,7 +64,7 @@ export type ToServer = {
 
 /** Le terrain est déjà connu du navigateur, et le tirage au sort reste secret. */
 export type SharedState = Omit<CombatState, "arena" | "rng"> & { arena: string };
-export type FightOutcome = { won: boolean; xp: number; hp: number; berry: boolean; level: number; levelUp: boolean };
+export type FightOutcome = { won: boolean; xp: number; coins: number; hp: number; berry: boolean; level: number; levelUp: boolean };
 export type FightUpdate = {
   /** Vrai à l'ouverture ou au retour dans un combat : repartir de zéro. */
   fresh: boolean;

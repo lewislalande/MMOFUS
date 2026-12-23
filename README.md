@@ -33,7 +33,8 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Groupes de joueurs, avec entrée automatique en combat | Fait |
 | Comptes avec mot de passe, sauvegarde dans Supabase | Fait |
 | Le sage Ormeau, première quête qui sert de tutoriel, points et sorts à apprendre | Fait |
-| Maîtrises élémentaires, équipement, marchand | À faire |
+| Pièces, marchande de potions, sac | Fait |
+| Maîtrises élémentaires, équipement | À faire |
 | Quatre créatures jouables : Feu, Eau, Plante, Roche | Fait |
 | Donjons | À faire |
 

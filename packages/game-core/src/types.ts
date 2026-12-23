@@ -82,7 +82,7 @@ export type Creature = {
 
 /** Créature jouable, avec ses sorts de départ. */
 export type Playable = Creature & { starters: string[] };
-export type Monster = Creature & { ai: "melee" | "ranged"; spells: string[]; xp: number };
+export type Monster = Creature & { ai: "melee" | "ranged"; spells: string[]; xp: number; coins: number };
 
 /** `tiles[y][x]` */
 export type Arena = {
@@ -95,6 +95,8 @@ export type Arena = {
   monsterStarts: Pos[];
 };
 
+/** Potion : rend des PV hors combat. `max` : quantité portée au plus. */
+export type Item = { id: string; name: string; heal: number; price: number; max: number };
 export type Quest = {
   id: string;
   name: string;
@@ -102,7 +104,7 @@ export type Quest = {
   giver: string;
   /** Vider les salles d'un bâtiment, ou dépenser au moins un point de chaque sorte. */
   goal: { type: "rooms"; building: string; encounters: string[] } | { type: "points" };
-  reward: { xp: number; berries: number };
+  reward: { xp: number; berries: number; coins: number };
   /** Ce qu'il faut faire, puis où revenir. */
   objective: string;
   back: string;
@@ -129,6 +131,7 @@ export type Content = {
   encounters: Record<string, Encounter>;
   /** Dans l'ordre où elles se débloquent. */
   quests: Quest[];
+  items: Record<string, Item>;
 };
 
 export type Unit = {
@@ -212,6 +215,10 @@ export type Character = {
   xp: number;
   hp: number;
   berries: number;
+  /** Pièces laissées par les humains. */
+  coins: number;
+  /** Objets du sac : identifiant et quantité. */
+  items: Record<string, number>;
   /** Sorts équipés, parmi ceux connus. */
   spells: string[];
   known: string[];

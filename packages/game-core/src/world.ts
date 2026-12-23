@@ -2,7 +2,7 @@ import type { Pos } from "./types.ts";
 import { randomInt, nextRandom } from "./rng.ts";
 
 export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house"; name: string; x: number; y: number; w: number; h: number };
-export type Npc = { id: string; name: string; sprite: string; x: number; y: number; idle: string[] };
+export type Npc = { id: string; name: string; sprite: string; x: number; y: number; /** Objets vendus. */ sells?: string[]; idle: string[] };
 export type GroupSpawn = { id: string; encounter: string; x: number; y: number; radius: number };
 export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid";
 

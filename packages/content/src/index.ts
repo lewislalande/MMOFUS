@@ -5,6 +5,7 @@ import arenas from "../data/arenas.json" with { type: "json" };
 import creatures from "../data/creatures.json" with { type: "json" };
 import elements from "../data/elements.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
+import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import quests from "../data/quests.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
@@ -48,18 +49,19 @@ const creatureFields = {
 };
 const creatureSchema = z.strictObject({ ...creatureFields, starters: z.array(id).min(1) });
 const monsterSchema = z.strictObject({
-  ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count,
+  ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count, coins: count,
 });
 const encounterSchema = z.strictObject({
   id, name: z.string().min(1), arena: id, level: positive, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile", "extrême"]),
   quest: z.boolean().optional(),
 });
+const itemSchema = z.strictObject({ id, name: z.string().min(1), heal: positive, price: positive, max: positive });
 const elementSchema = z.strictObject({ id, name: z.string().min(1), beats: z.array(id) });
 const lines = z.array(z.string().min(1)).min(1);
 const questSchema = z.strictObject({
   id, name: z.string().min(1), giver: id,
   goal: z.union([z.strictObject({ type: z.literal("rooms"), building: id, encounters: z.array(id).min(1) }), z.strictObject({ type: z.literal("points") })]),
-  reward: z.strictObject({ xp: count, berries: count }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
+  reward: z.strictObject({ xp: count, berries: count, coins: count }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
 });
 const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
 
@@ -92,8 +94,8 @@ function parseArena(input: z.infer<typeof arenaSchema>, players: number, foes: n
   return arena;
 }
 
-export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas" | "encounters" | "quests", unknown>;
-export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas, encounters, quests };
+export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas" | "encounters" | "quests" | "items", unknown>;
+export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas, encounters, quests, items };
 
 /** Vérifie tout le contenu. Une erreur empêche le démarrage au lieu de casser une partie. */
 export function loadContent(raw: RawContent = rawContent): Content {
@@ -105,6 +107,7 @@ export function loadContent(raw: RawContent = rawContent): Content {
     creatures: index("Créatures", z.array(creatureSchema).parse(raw.creatures)),
     monsters: index("Monstres", z.array(monsterSchema).parse(raw.monsters)),
     encounters: index("Rencontres", z.array(encounterSchema).parse(raw.encounters)),
+    items: index("Objets", z.array(itemSchema).parse(raw.items)),
     quests: z.array(questSchema).parse(raw.quests),
     arenas: index("Arènes", z.array(arenaSchema).parse(raw.arenas).map((a) => parseArena(a, r.maxPlayers, r.maxMonsters))),
   };

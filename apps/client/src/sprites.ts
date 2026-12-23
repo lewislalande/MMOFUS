@@ -76,6 +76,24 @@ const SVGS: Record<string, string> = {
     ${eye(106, 60, "#3d7fa8", 5.5)}
     <path d="M99 50l12 2" stroke="#33291f" stroke-width="4"/><path d="M113 76l3 1M106 83c4 1 7 0 9-3" stroke="#33291f" stroke-width="2.5" fill="none"/>
     <path d="M24 88l10-5M46 100l8-3" stroke="#7d8c54" stroke-width="5"/>`),
+  // Pie marchande, sacoche en bandoulière et pièce au bec
+  jacasse: svg(`
+    <g stroke="#1b2030" stroke-width="4">
+      <path d="M34 84L6 104l4 10 34-14z" fill="#2f5f86"/><path d="M34 90L12 116l12 4 28-20z" fill="#27324a"/>
+      <path d="M52 108v12M70 108v12M46 121h12M64 121h12" fill="none" stroke="#b9772f"/>
+      <path d="M30 82c2-24 16-36 34-36 20 0 32 16 30 36-2 18-14 28-32 28S28 100 30 82z" fill="#27324a"/>
+      <path d="M58 106c-6-14-2-32 12-40 14 4 24 12 22 24-3 12-14 20-34 16z" fill="#f4f1e8"/>
+      <path d="M30 82c0-16 10-26 24-26 6 14 2 34-18 42-4-4-6-9-6-16z" fill="#3f86b0"/>
+      <path d="M52 40c0-16 11-26 25-26s23 11 23 24-10 23-24 23-24-9-24-21z" fill="#27324a"/>
+      <path d="M58 20c-2-7 1-12 7-14 0 5 3 8 8 9" fill="#27324a"/>
+      <path d="M97 32l19 7-18 8z" fill="#e8a03c"/>
+      <circle cx="117" cy="46" r="8" fill="#ffd35c"/>
+      <path d="M44 62l44 34" stroke="#1b2030" stroke-width="9"/><path d="M44 62l44 34" stroke="#b9772f" stroke-width="4"/>
+      <path d="M72 90h30v22H72z" fill="#c98a45"/><path d="M72 90h30l-5 11H77z" fill="#a86c30"/>
+    </g>
+    <circle cx="87" cy="101" r="3" fill="#ffd35c" stroke="#1b2030" stroke-width="2"/>
+    ${eye(83, 35, "#c98a1f", 6.5)}<path d="M35 78c6 1 11-1 16-6M35 88c6 0 11-2 15-7" stroke="#1b2030" stroke-width="2.5" fill="none"/>
+    <path d="M114 46h6" stroke="#a8741c" stroke-width="2.5"/>`),
   // Vieille tortue moussue, un petit temple sur le dos
   ormeau: svg(`
     <g stroke="#2b2a22" stroke-width="4">
@@ -127,6 +145,11 @@ SVGS["jeune-crapierre"] = SVGS.crapierre!;
 
 /** Vrais dessins : l'image de portrait, et une version aux traits épaissis pour le plateau. */
 const DRAWINGS: Record<string, { portrait: string; board: string }> = { cendrel: { portrait: kelly, board: kellyBoard } };
+
+/** Fiole de soin, plus haute pour la grande potion. */
+export const itemArt = (big: boolean) => svg(`<g stroke="#3a1c33" stroke-width="5"><path d="M52 ${big ? 12 : 30}h24v${big ? 26 : 20}l${big ? "22 30a34 34 0 0 1-68 0" : "16 22a28 28 0 1 1-56 0"}z" fill="#dff3f0"/><path d="M${big ? "33 66h62c6 22-6 46-31 46S27 88 33 66z" : "37 74h54c4 18-8 30-27 30S33 92 37 74z"}" fill="#f0567a"/><path d="M48 ${big ? 4 : 20}h32v13H48z" fill="#b9834f"/></g><path d="M64 ${big ? 76 : 78}v18M55 ${big ? 85 : 87}h18" stroke="#fff" stroke-width="6"/>`);
+export const berryArt = svg(`<path d="M64 40c-2-12 6-22 18-26" stroke="#2c5a2c" stroke-width="7" fill="none"/><path d="M66 36c-16-14-32-10-38 0 12 10 28 10 38 0z" fill="#6fba4e" stroke="#2c5a2c" stroke-width="4"/><circle cx="64" cy="74" r="36" fill="#7a5bd6" stroke="#2f1f5c" stroke-width="5"/><path d="M44 66c2-9 9-14 17-15" stroke="#cdbcff" stroke-width="7" fill="none"/>`);
+export const coinArt = svg(`<circle cx="64" cy="64" r="50" fill="#ffd35c" stroke="#7a5212" stroke-width="7"/><circle cx="64" cy="64" r="34" fill="none" stroke="#c98f1f" stroke-width="6"/><path d="M64 46v36" stroke="#7a5212" stroke-width="9"/>`);
 
 export const SPRITE_IDS = [...Object.keys(DRAWINGS), ...Object.keys(SVGS)];
 const svgUrl = (id: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVGS[id] ?? SVGS.epineux!)}`;
