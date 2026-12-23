@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.18 <25"
   },
   "workspaces": [
     "packages/*",
@@ -21,6 +21,7 @@
     "equilibrage": "node tools/balance.ts"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",

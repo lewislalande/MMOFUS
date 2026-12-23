@@ -2,7 +2,13 @@
 
 MMORPG tactique en 2D : on incarne une créature dans un monde corrompu que les humains ont fui.
 
-## Jouer
+## Mettre le jeu en ligne
+
+[![Mettre en ligne sur Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lewislalande/MMOFUS)
+
+Le fichier `render.yaml` contient tous les réglages, avec l'offre gratuite. Une fois en ligne, il suffit d'ouvrir l'adresse dans un navigateur : personne n'a rien à installer. Chaque envoi sur `main` met le jeu à jour.
+
+## Lancer le jeu sur son ordinateur
 
 Il faut [Node.js](https://nodejs.org) 22.18 ou plus récent.
 

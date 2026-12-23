@@ -13,7 +13,7 @@ const Group = schema({ encounter: t.string(), x: t.float32(), y: t.float32() }, 
 const WorldState = schema({ players: t.map(Player), groups: t.map(Group) }, "WorldState");
 
 /** Ce que le serveur garde pour lui, jamais envoyé aux autres joueurs. */
-type Session = { key: string; pos: Pos; inputs: MoveInput[]; credit: number };
+type Session = { key: string; pos: Pos; inputs: MoveInput[]; credit: number; still: number };
 
 /** Secondes pendant lesquelles un joueur déconnecté garde sa place. */
 const GRACE = 20;
@@ -22,7 +22,8 @@ const BURST = 6;
 export class WorldRoom extends Room {
   override maxClients = 50;
   override autoDispose = false;
-  override patchRate = WORLD_TICK_MS;
+  /** Dix envois par seconde suffisent : le navigateur lisse les mouvements. */
+  override patchRate = 100;
   override maxMessagesPerSecond = 60;
   override state = new WorldState();
   private world!: World;
@@ -65,7 +66,7 @@ export class WorldRoom extends Room {
     const taken = [...this.state.players.values()].some((p) => p.name.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"));
     if (taken) throw new ServerError(409, "Ce nom est déjà pris par un joueur connecté.");
     const pos = this.lastPositions.get(key) ?? { ...this.world.spawn };
-    this.sessions.set(client.sessionId, { key, pos: { ...pos }, inputs: [], credit: BURST });
+    this.sessions.set(client.sessionId, { key, pos: { ...pos }, inputs: [], credit: BURST, still: 9 });
     const p = new Player();
     p.name = name;
     p.creature = options.creature;
@@ -114,13 +115,15 @@ export class WorldRoom extends Room {
       }
       p.x = s.pos.x;
       p.y = s.pos.y;
-      p.moving = moved;
+      s.still = moved ? 0 : s.still + 1;
+      p.moving = s.still < 3;
     }
     for (const r of this.roamers) {
       roam(this.world, r, this.dice);
       const g = this.state.groups.get(r.id)!;
-      g.x = r.x;
-      g.y = r.y;
+      // Au vingtième de tuile près, pour n'envoyer que les vrais déplacements.
+      g.x = Math.round(r.x * 20) / 20;
+      g.y = Math.round(r.y * 20) / 20;
     }
   }
 }

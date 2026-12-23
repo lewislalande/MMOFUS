@@ -4,6 +4,7 @@ import { defineRoom, defineServer } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { loadContent, loadWorld } from "@mmo/content";
 import { WORLD_ROOM } from "@mmo/protocol";
+import compression from "compression";
 import express from "express";
 import { WorldRoom } from "./world-room.ts";
 
@@ -20,6 +21,10 @@ export function createGameServer() {
     greet: false,
     express: (app) => {
       app.disable("x-powered-by");
+      app.get("/sante", (_, res) => { res.type("text").send("ok"); });
+      // Fichiers compressés, et gardés par le navigateur : l'hébergement gratuit limite le volume envoyé.
+      app.use(compression());
+      app.use("/assets", express.static(`${CLIENT}/assets`, { immutable: true, maxAge: "1y" }));
       if (existsSync(CLIENT)) app.use(express.static(CLIENT));
     },
   });

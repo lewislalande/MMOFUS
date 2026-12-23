@@ -1,0 +1,11 @@
+# Hébergement sur Render : https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: mmofus
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node apps/server/src/main.ts
+    healthCheckPath: /sante

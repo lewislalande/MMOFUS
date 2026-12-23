@@ -176,7 +176,7 @@ export class WorldScene extends Phaser.Scene {
   /** Rapproche en douceur un autre personnage de sa position reçue. */
   private ease(b: Body, to: Pos, delta: number): Pos {
     if (Math.hypot(to.x - b.x, to.y - b.y) > 4) return { x: to.x, y: to.y };
-    const f = 1 - Math.exp(-delta / 70);
+    const f = 1 - Math.exp(-delta / 110);
     return { x: b.x + (to.x - b.x) * f, y: b.y + (to.y - b.y) * f };
   }
 
