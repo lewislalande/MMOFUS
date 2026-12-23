@@ -9,3 +9,9 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node apps/server/src/main.ts
     healthCheckPath: /sante
+    envVars:
+      # Sans ces deux valeurs le jeu marche, mais les personnages sont perdus à chaque arrêt.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

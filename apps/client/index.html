@@ -28,8 +28,13 @@ button{cursor:pointer;color:var(--ink);background:var(--panel)}button:disabled{o
 #foe img{width:50px;margin-right:-14px}#foe img:last-child{margin-right:0}#foe div{flex:none}#dock .box b{font-size:19px}#foe p,#aura p{color:var(--soft);font-size:15px}
 #aura{justify-content:space-between;box-shadow:0 0 0 3px var(--gold)}#aura button{flex:none}
 #toast{left:50%;top:84px;transform:translateX(-50%);z-index:5;font-weight:700;text-align:center;max-width:calc(100vw - 24px)}
-#book{border:0;border-radius:24px;background:#241a30;color:var(--ink);width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:20px}#book::backdrop{background:#0d0814cc}
-#book header{display:flex;justify-content:space-between;align-items:center;gap:12px}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:10px;margin-top:14px}#cards button{font-size:16px;width:100%}
+#where button{min-height:36px;font-size:14px;padding:4px 12px;margin-top:6px}#team{color:var(--gold)!important}
+#invite{left:50%;top:84px;transform:translateX(-50%);z-index:6;width:min(380px,calc(100vw - 24px));box-shadow:0 0 0 3px var(--gold);text-align:center}#invite div{display:flex;gap:10px;justify-content:center;margin-top:8px}
+.go{background:var(--gold);color:#2b2205}
+#people ul{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}#people li{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:14px;padding:8px 12px}#people li img{width:44px}#people li button{background:var(--gold);color:#2b2205;min-height:44px;font-size:16px}#people>button{display:block;margin-top:8px}#people li span{flex:1}#people li small{display:block;color:var(--soft);font:500 14px Nunito,sans-serif}
+#auto{display:flex;gap:10px;align-items:center;margin-top:12px;font:500 16px/1.35 Nunito,sans-serif;cursor:pointer}#auto input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--gold)}
+#book,#people{border:0;border-radius:24px;background:#241a30;color:var(--ink);width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:20px}#book::backdrop,#people::backdrop{background:#0d0814cc}
+#book header,#people header{display:flex;justify-content:space-between;align-items:center;gap:12px}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:10px;margin-top:14px}#cards button{font-size:16px;width:100%}
 #lost{inset:auto 0 0;border-radius:0;text-align:center;background:#c9264f;font-weight:700}
 #gate{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#6b3f7ad9,#1a1224f2)}
 form{display:grid;gap:18px;width:min(520px,100%)}
@@ -40,14 +45,15 @@ form>p{text-align:center;color:var(--soft)}
 #pick small{font:500 15px Nunito,sans-serif;color:var(--soft)}#pick img{width:min(150px,30vw)}
 #pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
 #pick label:has(:checked){background:var(--gold);color:#2b2205}#pick label:has(:checked) small{color:#5c4a10}#pick label:has(:focus-visible){outline:3px solid #fff;outline-offset:3px}
-#name{width:100%;background:#fff8ea;color:#241a30;margin-top:4px}
+#name,#password{width:100%;background:#fff8ea;color:#241a30;margin-top:4px}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}#modes button{font-size:16px}#modes [aria-pressed=true]{background:#6b4a86;box-shadow:inset 0 0 0 3px var(--gold)}
 #go{background:var(--gold);color:#2b2205;font-size:21px}#oops{color:#ffb3a6;min-height:1.45em}
 form a{color:var(--soft);text-align:center;padding:8px}
 </style>
 </head>
 <body>
 <main id="world" aria-label="Le monde. Déplacement : ZQSD, flèches, ou clic maintenu."></main>
-<section id="where" class="box" hidden><h2 id="zone"></h2><p id="who"></p></section>
+<section id="where" class="box" hidden><h2 id="zone"></h2><p id="who"></p><p id="team"></p><button id="openpeople">Joueurs</button></section>
 <section id="map" class="box" hidden><canvas id="mini" width="300" height="200" aria-label="Carte du monde"></canvas></section>
 <div id="toast" class="box" role="status" hidden></div>
 <div id="dock" hidden>
@@ -57,13 +63,19 @@ form a{color:var(--soft);text-align:center;padding:8px}
   <section id="foe" class="box" aria-live="polite" hidden><div id="foeart"></div><span><b id="foename"></b><p id="foetext"></p></span></section>
   <section id="aura" class="box" aria-live="polite" hidden><span><b id="auraname"></b><p id="auratext"></p></span><button id="joinfight" class="go">Rejoindre (E)</button></section>
 </div>
+<div id="invite" class="box" role="alertdialog" aria-labelledby="invitetext" hidden><p id="invitetext"></p><div><button id="accept" class="go">Rejoindre</button><button id="refuse">Refuser</button></div></div>
+<dialog id="people"><header><h2>Joueurs</h2><button id="closepeople" class="go">Fermer</button></header>
+  <label id="auto"><input type="checkbox" id="autojoin"> Rejoindre automatiquement les combats du groupe quand je suis dans l'aura</label>
+  <ul id="list"></ul><button id="quitparty" hidden>Quitter le groupe</button><button id="logout">Se déconnecter</button></dialog>
 <dialog id="book"><header><h2 id="booktitle"></h2><button id="closebook" class="go">Fermer</button></header><p>Touche un sort équipé pour le retirer, puis choisis-en un autre.</p><div id="cards"></div></dialog>
 <div id="lost" class="box" role="status" hidden>Connexion perdue. Nouvelle tentative…</div>
 <div id="gate"><form id="join">
   <h1>MMOFUS</h1>
   <p>Les humains ont fui. Les terres sont corrompues. Il reste un village.</p>
+  <div id="modes" role="group" aria-label="Personnage"><button type="button" id="mode-login" aria-pressed="false">J'ai déjà un personnage</button><button type="button" id="mode-create" aria-pressed="true">Créer un personnage</button></div>
   <fieldset id="pick" aria-label="Ta créature"></fieldset>
-  <label for="name">Ton nom<input id="name" name="name" autocomplete="nickname" maxlength="16" required></label>
+  <label for="name">Nom du personnage<input id="name" name="name" autocomplete="username" maxlength="16" required></label>
+  <label for="password">Mot de passe<input id="password" name="password" type="password" minlength="6" maxlength="100" required></label>
   <button id="go">Entrer dans le monde</button>
   <p id="oops" role="alert"></p>
   <a href="./combat.html">S'entraîner au combat, seul</a>

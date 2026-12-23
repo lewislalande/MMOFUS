@@ -6,6 +6,8 @@ import { loadContent, loadWorld } from "@mmo/content";
 import { WORLD_ROOM } from "@mmo/protocol";
 import compression from "compression";
 import express from "express";
+import { MemoryStore } from "./store.ts";
+import type { Store } from "./store.ts";
 import { WorldRoom } from "./world-room.ts";
 
 const CLIENT = fileURLToPath(new URL("../../client/dist", import.meta.url));
@@ -17,9 +19,9 @@ export function servedVersion(): string | null {
 }
 
 /** Un seul programme sert la page du jeu et le monde : une seule adresse à partager. */
-export function createGameServer(content = loadContent(), world = loadWorld(content), version: string | null = null) {
+export function createGameServer(content = loadContent(), world = loadWorld(content), version: string | null = null, store: Store = new MemoryStore()) {
   return defineServer({
-    rooms: { [WORLD_ROOM]: defineRoom(WorldRoom, { content, world, version }) },
+    rooms: { [WORLD_ROOM]: defineRoom(WorldRoom, { content, world, version, store }) },
     transport: new WebSocketTransport({ maxPayload: 4096 }),
     auth: false,
     greet: false,

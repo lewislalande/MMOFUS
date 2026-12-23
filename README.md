@@ -30,11 +30,20 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Combat solo dans le navigateur | Fait, page « S'entraîner » |
 | Monde partagé : village, terres corrompues, monstres visibles | Fait |
 | Lancer et rejoindre un combat depuis le monde, jusqu'à 8 joueurs | Fait |
-| Groupes de joueurs, avec entrée automatique en combat | À faire |
-| Comptes et sauvegarde sur disque | À faire |
+| Groupes de joueurs, avec entrée automatique en combat | Fait |
+| Comptes avec mot de passe, sauvegarde dans Supabase | Fait |
 | Quêtes du sage, points à répartir | À faire |
 
-Pour l'instant, les personnages sont gardés tant que le serveur tourne : ils sont perdus à chaque redémarrage. Le centre de soin fonctionne ; le temple, le marchand et le bâtiment abandonné n'ont pas encore de fonction.
+Le centre de soin fonctionne ; le temple, le marchand et le bâtiment abandonné n'ont pas encore de fonction.
+
+## Sauvegarde
+
+Les personnages sont enregistrés dans Supabase si le serveur a ces deux variables d'environnement :
+
+- `SUPABASE_URL` : adresse du projet
+- `SUPABASE_SECRET_KEY` : clé secrète (`sb_secret_…`). Elle donne tous les droits : ne la mets jamais dans le code, sur GitHub ou dans une discussion
+
+La table se crée avec `supabase/mmofus_accounts.sql`. Sans ces variables, les personnages sont perdus à l'arrêt du serveur, et le jeu prévient les joueurs. Les mots de passe sont hachés avec scrypt.
 
 ## Modifier le jeu sans toucher au code
 

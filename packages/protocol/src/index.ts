@@ -10,22 +10,28 @@ export const AURA = 5;
 export const CONTACT = 0.9;
 export const CARE_REACH = 2.5;
 
-export type JoinOptions = {
-  name: string;
-  creature: string;
-  /** Clé secrète gardée par le navigateur : elle permet de reprendre son personnage après un rechargement. */
-  key: string;
+export const PASSWORD = { min: 6, max: 100 };
+export const PARTY_MAX = 8;
+
+/** Trois façons d'entrer : créer son personnage, donner son mot de passe, ou le jeton gardé par le navigateur. */
+export type JoinOptions = (
+  | { mode: "create"; name: string; password: string; creature: string }
+  | { mode: "login"; name: string; password: string }
+  | { mode: "token"; token: string }
+) & {
   /** Numéro de construction de la page. */
   version?: string | undefined;
 };
+/** Le jeton gardé par le navigateur ne vaut plus rien : il faut redonner son mot de passe. */
+export const EXPIRED = "Reconnecte-toi avec ton mot de passe.";
 
 /** Un pas demandé par le joueur. Le serveur calcule la position lui-même. */
 export type MoveInput = { seq: number; x: number; y: number };
 
-/** Messages du navigateur vers le serveur. */
 /** Refus d'entrée : la page date d'avant la dernière mise à jour. */
 export const OUTDATED = "Recharge la page : le jeu a été mis à jour.";
 
+/** Messages du navigateur vers le serveur. */
 export type ToServer = {
   move: MoveInput;
   joinFight: string;
@@ -35,6 +41,11 @@ export type ToServer = {
   heal: null;
   /** « Je suis marqué en combat mais je ne le vois pas » : le serveur renvoie tout. */
   sync: null;
+  /** Groupe : identifiants publics des joueurs. */
+  invite: string;
+  answer: { from: string; accept: boolean };
+  leaveParty: null;
+  autoJoin: boolean;
 };
 
 /** Le terrain est déjà connu du navigateur, et le tirage au sort reste secret. */
@@ -52,6 +63,9 @@ export type FightUpdate = {
 /** Messages du serveur vers un seul navigateur. */
 export type ToClient = {
   hero: Character;
+  welcome: { token: string | null; durable: boolean; autoJoin: boolean };
+  invited: { from: string; name: string };
+  notice: string;
   fight: FightUpdate;
   refused: Refusal | "too-far" | "busy";
   /** Sorti du combat pendant la préparation. */
@@ -59,6 +73,10 @@ export type ToClient = {
 };
 
 export type PlayerView = {
+  /** Identifiant public, stable d'une connexion à l'autre. */
+  id: string;
+  /** Groupe, ou chaîne vide. */
+  party: string;
   name: string; creature: string; level: number; x: number; y: number; seq: number; moving: boolean; online: boolean;
   /** Combat en cours, ou chaîne vide. */
   fight: string;

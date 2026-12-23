@@ -21,7 +21,7 @@ const server = createGameServer(content, world);
 beforeAll(async () => { await server.listen(port); });
 afterAll(async () => { await server.gracefullyShutdown(false); });
 
-type Player = { room: Room; fights: FightUpdate[]; hero: Character; refused: string[]; left: number; seq: number };
+type Player = { room: Room; fights: FightUpdate[]; hero: Character; refused: string[]; left: number; seq: number; token: string };
 const players: Player[] = [];
 afterEach(async () => { await Promise.all(players.splice(0).map((p) => p.room.leave().catch(() => 0))); await wait(100); });
 const wait = (ms: number) => new Promise((d) => setTimeout(d, ms));
@@ -29,10 +29,12 @@ async function until(ok: () => boolean, what: string) {
   for (let i = 0; i < 200; i++) { if (ok()) return; await wait(20); }
   throw new Error(`Délai dépassé : ${what}`);
 }
-async function join(name: string, creature = "cendrel"): Promise<Player> {
-  const room: Room = await new Client(`http://localhost:${port}`).joinOrCreate(WORLD_ROOM, { name, creature, key: name.padEnd(24, "_") });
-  const p = { room, fights: [], hero: null as unknown as Character, refused: [], left: 0, seq: 0 } as Player;
+async function join(name: string, creature = "cendrel", token?: string): Promise<Player> {
+  const options = token ? { mode: "token", token } : { mode: "create", name, password: "secret-de-test", creature };
+  const room: Room = await new Client(`http://localhost:${port}`).joinOrCreate(WORLD_ROOM, options);
+  const p = { room, fights: [], hero: null as unknown as Character, refused: [], left: 0, seq: 0, token: token ?? "" } as Player;
   room.onMessage("hero", (h: Character) => { p.hero = h; });
+  room.onMessage("welcome", (w: { token: string | null }) => { if (w.token) p.token = w.token; });
   room.onMessage("fight", (f: FightUpdate) => { p.fights.push(f); });
   room.onMessage("refused", (r: string) => { p.refused.push(r); });
   room.onMessage("fightLeft", () => { p.left++; });
@@ -126,7 +128,7 @@ test("quitter la préparation est gratuit ; abandonner ensuite ramène au centre
 test("recharger la page en plein combat y ramène", async () => {
   const p = await join("Denis");
   await touch(p);
-  const again = await join("Denis");
+  const again = await join("Denis", undefined, p.token);
   await until(() => again.fights.length > 0, "reprise");
   expect(last(again)).toMatchObject({ fresh: true, you: last(p).you, state: { phase: "preparation" } });
   again.fights.length = 0;
@@ -156,5 +158,31 @@ test("rejoindre de trop loin, se soigner de trop loin ou tricher sur les sorts e
   command(a, { type: "leave" });
   await until(() => a.left === 1, "sortie");
 }, 30_000);
+
+test("option automatique : entre seul dans le combat du groupe, une fois dans l'aura seulement", async () => {
+  const a = await join("Gil"), b = await join("Hugo");
+  let from = "";
+  b.room.onMessage("invited", (i: { from: string }) => { from = i.from; });
+  a.room.send("invite", me(b).id);
+  await until(() => from !== "", "invitation");
+  b.room.send("answer", { from, accept: true });
+  b.room.send("autoJoin", true);
+  await until(() => me(b).party !== "" && me(a).party === me(b).party, "groupe formé");
+  // Hugo s'éloigne : il n'est pas téléporté.
+  for (let i = 0; i < 40; i++) { step(b, 0.2, 1); await wait(50); }
+  await touch(a);
+  await wait(300);
+  expect(b.fights).toHaveLength(0);
+  for (let i = 0; i < 60 && b.fights.length === 0; i++) { step(b, -0.2, -1); await wait(50); }
+  await until(() => b.fights.length > 0 && last(a).state.units.length === 3, "entrée automatique");
+  // S'il quitte la préparation, il n'y est pas ramené de force.
+  command(b, { type: "leave" });
+  await until(() => b.left === 1, "sortie");
+  const count = b.fights.length;
+  await wait(400);
+  expect(b.fights).toHaveLength(count);
+  command(a, { type: "leave" });
+  await until(() => a.left === 1, "sortie");
+}, 40_000);
 
 async function until2(ok: () => boolean) { for (let i = 0; i < 400; i++) { if (ok()) return; await wait(100); } throw new Error("Le groupe n'est pas revenu"); }

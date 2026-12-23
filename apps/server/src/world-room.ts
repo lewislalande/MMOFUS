@@ -1,4 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { checkPassword, hashPassword, hashToken, newToken, Throttle } from "./auth.ts";
+import { nameKey } from "./store.ts";
+import type { Account, Store } from "./store.ts";
 import { Room, ServerError } from "@colyseus/core";
 import type { Client } from "@colyseus/core";
 import { schema, t } from "@colyseus/schema";
@@ -7,12 +10,12 @@ import {
   animationMs, applyOutcome, characterStats, cleanCommand, combatOutcomes, createCharacter, createRoamer, eatBerry, Fight, healAtCenter,
   isFree, roam, validSpells, walk, WALK_SPEED, WORLD_TICK_MS,
 } from "@mmo/game-core";
-import { AURA, CARE_REACH, cleanName, CONTACT, NAME, OUTDATED, validName } from "@mmo/protocol";
+import { AURA, CARE_REACH, cleanName, CONTACT, EXPIRED, NAME, OUTDATED, PARTY_MAX, PASSWORD, validName } from "@mmo/protocol";
 import type { FightOutcome, FightUpdate, JoinOptions, MoveInput, SharedState, ToClient } from "@mmo/protocol";
 
 const Player = schema({
   name: t.string(), creature: t.string(), level: t.uint8(), x: t.float32(), y: t.float32(), seq: t.uint32(), moving: t.boolean(),
-  online: t.boolean(), fight: t.string(),
+  online: t.boolean(), fight: t.string(), id: t.string(), party: t.string(),
 }, "Player");
 const Group = schema({ encounter: t.string(), x: t.float32(), y: t.float32() }, "Group");
 const FightInfo = schema({
@@ -20,14 +23,22 @@ const FightInfo = schema({
 }, "FightInfo");
 const WorldState = schema({ players: t.map(Player), groups: t.map(Group), fights: t.map(FightInfo) }, "WorldState");
 
-/** Un joueur, connecté ou non. Gardé en mémoire tant que le serveur tourne. */
+/** Un joueur déjà venu depuis le démarrage du serveur, connecté ou non. */
 type Profile = {
-  /** Identifiant public, le même après un rechargement de page. */
+  /** Identifiant public, le même d'une connexion à l'autre. */
   id: string;
   name: string;
-  creature: string;
-  heroes: Map<string, Character>;
+  passwordHash: string;
+  tokenHash: string | null;
+  hero: Character;
   pos: Pos;
+  autoJoin: boolean;
+  party: string | null;
+  /** Combat quitté pendant sa préparation : l'entrée automatique n'y ramène pas. */
+  declined: string | null;
+  /** Dernier état enregistré, pour n'écrire que les changements. */
+  saved: string;
+  saving: Promise<void> | null;
   fight: string | null;
   /** Avant cette heure, toucher un monstre ne lance rien. */
   safeUntil: number;
@@ -41,6 +52,8 @@ const GRACE_IN_FIGHT = 120;
 const BURST = 6;
 const RESPAWN_MS = 30_000;
 const SAFE_MS = 3000;
+const SAVE_EVERY_MS = 30_000;
+const INVITE_MS = 60_000;
 
 export class WorldRoom extends Room {
   override maxClients = 50;
@@ -52,7 +65,14 @@ export class WorldRoom extends Room {
   private world!: World;
   private content!: Content;
   private version: string | null = null;
+  private store!: Store;
+  private throttle = new Throttle();
   private profiles = new Map<string, Profile>();
+  private parties = new Map<string, Set<Profile>>();
+  /** Invitations en attente : « qui invite > invité », avec leur fin. */
+  private invites = new Map<string, number>();
+  private nextSave = 0;
+  private closing = false;
   private sessions = new Map<string, Session>();
   private fights = new Map<string, Running>();
   private roamers: Roamer[] = [];
@@ -93,27 +113,63 @@ export class WorldRoom extends Room {
       const s = this.sessions.get(client.sessionId);
       if (!s || s.profile.fight || !Array.isArray(raw) || !raw.every((x) => typeof x === "string")) return;
       if (!validSpells(raw, this.content) || !raw.every((id) => this.isPlayerSpell(id))) return;
-      const h = this.hero(s.profile);
-      h.spells = [...raw];
-      this.tell(client, "hero", h);
+      s.profile.hero.spells = [...raw];
+      this.tell(client, "hero", s.profile.hero);
     },
     berry: (client: Client) => {
       const s = this.sessions.get(client.sessionId);
       if (!s || s.profile.fight) return;
-      eatBerry(this.hero(s.profile), this.content);
-      this.tell(client, "hero", this.hero(s.profile));
+      eatBerry(s.profile.hero, this.content);
+      this.tell(client, "hero", s.profile.hero);
     },
     heal: (client: Client) => {
       const s = this.sessions.get(client.sessionId);
       if (!s || s.profile.fight) return;
       const door = this.careDoor();
       if (Math.hypot(door.x - s.profile.pos.x, door.y - s.profile.pos.y) > CARE_REACH) return this.tell(client, "refused", "too-far");
-      healAtCenter(this.hero(s.profile), this.content);
-      this.tell(client, "hero", this.hero(s.profile));
+      healAtCenter(s.profile.hero, this.content);
+      this.tell(client, "hero", s.profile.hero);
     },
+    invite: (client: Client, id: unknown) => {
+      const me = this.sessions.get(client.sessionId)?.profile;
+      const other = typeof id === "string" ? this.profiles.get(id) : undefined;
+      const target = other && this.sessionOf(other);
+      if (!me || !other || !target || other === me) return;
+      if (other.party) return this.tell(client, "notice", `${other.name} est déjà dans un groupe.`);
+      if ((me.party ? this.parties.get(me.party)!.size : 1) >= PARTY_MAX) return this.tell(client, "notice", "Ton groupe est complet.");
+      const key = `${me.id}>${other.id}`;
+      // Une seule invitation à la fois vers la même personne.
+      if ((this.invites.get(key) ?? 0) > Date.now()) return this.tell(client, "notice", `${other.name} a déjà ton invitation.`);
+      this.invites.set(key, Date.now() + INVITE_MS);
+      this.tell(target.client, "invited", { from: me.id, name: me.name });
+      this.tell(client, "notice", `Invitation envoyée à ${other.name}.`);
+    },
+    answer: (client: Client, raw: unknown) => {
+      const me = this.sessions.get(client.sessionId)?.profile;
+      const { from, accept } = (raw ?? {}) as { from?: unknown; accept?: unknown };
+      const host = typeof from === "string" ? this.profiles.get(from) : undefined;
+      if (!me || !host) return;
+      const key = `${host.id}>${me.id}`;
+      const valid = (this.invites.get(key) ?? 0) > Date.now();
+      this.invites.delete(key);
+      const hostClient = this.sessionOf(host)?.client;
+      if (!accept) { if (valid && hostClient) this.tell(hostClient, "notice", `${me.name} a refusé ton invitation.`); return; }
+      if (!valid || !hostClient || me.party) return this.tell(client, "notice", "Cette invitation n'est plus valable.");
+      if (!host.party) { host.party = randomUUID().slice(0, 8); this.parties.set(host.party, new Set([host])); }
+      const party = this.parties.get(host.party)!;
+      if (party.size >= PARTY_MAX) return this.tell(client, "notice", "Ce groupe est complet.");
+      party.add(me);
+      me.party = host.party;
+      this.showParty(party);
+      for (const p of party) if (p !== me) this.notify(p, `${me.name} rejoint le groupe.`);
+      this.tell(client, "notice", `Tu rejoins le groupe de ${host.name}.`);
+    },
+    leaveParty: (client: Client) => { const p = this.sessions.get(client.sessionId)?.profile; if (p) this.leaveParty(p); },
+    autoJoin: (client: Client, on: unknown) => { const p = this.sessions.get(client.sessionId)?.profile; if (p) p.autoJoin = on === true; },
   };
 
-  override onCreate(options: { world: World; content: Content; version: string | null }) {
+  override onCreate(options: { world: World; content: Content; version: string | null; store: Store }) {
+    this.store = options.store;
     this.version = options.version;
     this.world = options.world;
     this.content = options.content;
@@ -125,31 +181,152 @@ export class WorldRoom extends Room {
     this.setSimulationInterval(() => this.tick(Date.now()), WORLD_TICK_MS);
   }
 
-  override onJoin(client: Client, options: JoinOptions) {
+  override async onJoin(client: Client, options: JoinOptions) {
     if (this.version && options?.version !== this.version) throw new ServerError(426, OUTDATED);
-    const name = cleanName(options?.name);
-    if (!validName(name)) throw new ServerError(400, `Choisis un nom de ${NAME.min} à ${NAME.max} lettres ou chiffres.`);
-    if (typeof options.creature !== "string" || !Object.hasOwn(this.content.creatures, options.creature)) throw new ServerError(400, "Cette créature n'existe pas.");
-    const key = typeof options.key === "string" && options.key.length >= 16 && options.key.length <= 64 ? options.key : null;
-    if (!key) throw new ServerError(400, "Recharge la page puis réessaie.");
-    const known = this.profiles.get(key);
-    // Même clé : c'est le même joueur, sa nouvelle connexion remplace l'ancienne.
-    for (const [id, s] of this.sessions) if (s.profile === known) this.drop(id, true);
-    const taken = [...this.sessions.values()].some((s) => s.profile.name.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"));
-    if (taken) throw new ServerError(409, "Ce nom est déjà pris par un joueur connecté.");
-    const profile = known ?? { id: randomUUID(), name, creature: options.creature, heroes: new Map(), pos: this.near(this.world.spawn), fight: null, safeUntil: 0 };
-    this.profiles.set(key, profile);
-    // En plein combat, on garde la créature qui se bat.
-    if (!profile.fight) Object.assign(profile, { name, creature: options.creature });
+    const { profile, token } = await this.identify(options);
+    // Le navigateur est peut-être parti pendant la vérification.
+    if (!this.clients.getById(client.sessionId)) return;
+    // Un seul personnage à la fois : la nouvelle connexion remplace l'ancienne.
+    for (const [id, s] of this.sessions) if (s.profile === profile) this.drop(id, true);
     this.sessions.set(client.sessionId, { profile, client, inputs: [], credit: BURST, still: 9 });
     const p = new Player();
     Object.assign(p, {
-      name: profile.name, creature: profile.creature, level: this.hero(profile).level, x: profile.pos.x, y: profile.pos.y, seq: 0,
-      moving: false, online: true, fight: profile.fight ?? "",
+      id: profile.id, party: profile.party ?? "", name: profile.name, creature: profile.hero.creature, level: profile.hero.level,
+      x: profile.pos.x, y: profile.pos.y, seq: 0, moving: false, online: true, fight: profile.fight ?? "",
     });
     this.state.players.set(client.sessionId, p);
-    this.tell(client, "hero", this.hero(profile));
+    this.tell(client, "welcome", { token, durable: this.store.durable, autoJoin: profile.autoJoin });
+    this.tell(client, "hero", profile.hero);
     this.resume(profile, client);
+  }
+
+  /** Une erreur isolée ne doit pas arrêter le monde pour tous. */
+  override onUncaughtException(error: Error, method: string) {
+    // Un refus d'entrée (mauvais mot de passe, nom pris) est normal : rien à signaler.
+    if (error instanceof ServerError || error.cause instanceof ServerError) return;
+    console.error(`Erreur dans ${method}`, error);
+  }
+
+  /** Arrêt du serveur : les combats sont annulés sans défaite, puis tout est enregistré. */
+  override onBeforeShutdown() { this.closing = true; super.onBeforeShutdown(); }
+  override async onDispose() { await this.saveAll(); }
+
+  // ---------- Comptes ----------
+
+  private async identify(o: JoinOptions): Promise<{ profile: Profile; token: string | null }> {
+    if (o?.mode === "token") {
+      if (typeof o.token !== "string" || o.token.length > 100) throw new ServerError(401, EXPIRED);
+      const hash = hashToken(o.token);
+      const known = [...this.profiles.values()].find((p) => p.tokenHash === hash);
+      const account = known ? null : await this.ask(() => this.store.byToken(hash));
+      if (!known && !account) throw new ServerError(401, EXPIRED);
+      return { profile: known ?? this.remember(account!), token: null };
+    }
+    if (o?.mode !== "login" && o?.mode !== "create") throw new ServerError(400, "Recharge la page puis réessaie.");
+    const name = cleanName(o.name);
+    if (!validName(name)) throw new ServerError(400, `Choisis un nom de ${NAME.min} à ${NAME.max} lettres ou chiffres.`);
+    const password = o.password;
+    if (typeof password !== "string" || password.length < PASSWORD.min || password.length > PASSWORD.max) {
+      throw new ServerError(400, `Choisis un mot de passe d'au moins ${PASSWORD.min} caractères.`);
+    }
+    const token = newToken();
+    if (o.mode === "create") {
+      if (typeof o.creature !== "string" || !Object.hasOwn(this.content.creatures, o.creature)) throw new ServerError(400, "Cette créature n'existe pas.");
+      const id = randomUUID();
+      const spells = Object.keys(this.content.spells).filter((s) => this.isPlayerSpell(s)).slice(0, this.content.rules.equippedSpells);
+      const pos = this.near(this.world.spawn);
+      const account: Account = {
+        id, name, passwordHash: await hashPassword(password), tokenHash: hashToken(token), x: pos.x, y: pos.y, autoJoin: false,
+        hero: createCharacter(this.content, { id, name, creature: o.creature, spells }),
+      };
+      if (!(await this.ask(() => this.store.create(account)))) throw new ServerError(409, "Ce nom est déjà pris. Si c'est le tien, choisis « J'ai déjà un personnage ».");
+      return { profile: this.remember(account), token };
+    }
+    const key = nameKey(name);
+    if (this.throttle.blocked(key)) throw new ServerError(429, "Trop d'essais. Réessaie dans une minute.");
+    const known = [...this.profiles.values()].find((p) => nameKey(p.name) === key);
+    const account = known ? null : await this.ask(() => this.store.byName(name));
+    const stored = known?.passwordHash ?? account?.passwordHash;
+    if (!stored || !(await checkPassword(password, stored))) {
+      this.throttle.fail(key);
+      throw new ServerError(401, "Ce nom ou ce mot de passe n'est pas le bon.");
+    }
+    this.throttle.clear(key);
+    const profile = known ?? this.remember(account!);
+    profile.tokenHash = hashToken(token);
+    void this.save(profile);
+    return { profile, token };
+  }
+
+  private async ask<T>(question: () => Promise<T>): Promise<T> {
+    try { return await question(); } catch (error) {
+      console.error("Sauvegarde injoignable", error);
+      throw new ServerError(503, "La sauvegarde ne répond pas. Réessaie dans un instant.");
+    }
+  }
+
+  /** Met un compte en mémoire. Deux connexions simultanées partagent toujours le même profil. */
+  private remember(a: Account): Profile {
+    const existing = this.profiles.get(a.id);
+    if (existing) return existing;
+    const { rules } = this.content;
+    const hero = a.hero;
+    // Le contenu du jeu a pu changer depuis la dernière visite.
+    hero.spells = hero.spells.filter((s) => Object.hasOwn(this.content.spells, s) && this.isPlayerSpell(s));
+    if (hero.spells.length === 0) hero.spells = Object.keys(this.content.spells).filter((s) => this.isPlayerSpell(s)).slice(0, rules.equippedSpells);
+    hero.hp = Math.min(Math.max(1, hero.hp), characterStats(hero, this.content).maxHp);
+    const pos = isFree(this.world, a) ? { x: a.x, y: a.y } : this.near(this.world.spawn);
+    const p: Profile = {
+      id: a.id, name: a.name, passwordHash: a.passwordHash, tokenHash: a.tokenHash, hero, pos, autoJoin: a.autoJoin, party: null, declined: null,
+      saved: "", saving: null, fight: null, safeUntil: 0,
+    };
+    p.saved = JSON.stringify(this.account(p));
+    this.profiles.set(p.id, p);
+    return p;
+  }
+  private account(p: Profile): Account {
+    return { id: p.id, name: p.name, passwordHash: p.passwordHash, tokenHash: p.tokenHash, hero: p.hero, x: p.pos.x, y: p.pos.y, autoJoin: p.autoJoin };
+  }
+
+  /** Enregistre si quelque chose a changé. Les écritures d'un même joueur se suivent, jamais en parallèle. */
+  private async save(p: Profile): Promise<void> {
+    for (let busy = p.saving; busy; busy = p.saving) await busy;
+    const account = structuredClone(this.account(p));
+    const text = JSON.stringify(account);
+    if (text === p.saved) return;
+    p.saving = this.store.save(account)
+      .then(() => { p.saved = text; }, (error) => { console.error(`Sauvegarde de ${p.id} à réessayer`, error); })
+      .finally(() => { p.saving = null; });
+    await p.saving;
+  }
+  private async saveAll() { await Promise.all([...this.profiles.values()].map((p) => this.save(p))); }
+
+  // ---------- Groupes ----------
+
+  private notify(p: Profile, message: string) { const c = this.sessionOf(p)?.client; if (c) this.tell(c, "notice", message); }
+  private showParty(party: Set<Profile>) { for (const p of party) { const v = this.viewOf(p); if (v) v.party = p.party ?? ""; } }
+  private leaveParty(p: Profile) {
+    const party = p.party ? this.parties.get(p.party) : undefined;
+    if (!party) return;
+    party.delete(p);
+    const id = p.party!;
+    p.party = null;
+    for (const other of party) this.notify(other, `${p.name} quitte le groupe.`);
+    if (party.size < 2) { for (const other of party) other.party = null; this.parties.delete(id); }
+    this.showParty(new Set([...party, p]));
+  }
+  /** Entrée automatique : seulement dans l'aura, pour un combat lancé ou rejoint par un membre du groupe. */
+  private autoJoin(s: Session) {
+    const p = s.profile;
+    if (!p.autoJoin || !p.party || p.fight) return;
+    const party = this.parties.get(p.party)!;
+    for (const [id, info] of this.state.fights) {
+      if (!info.open || id === p.declined || Math.hypot(info.x - p.pos.x, info.y - p.pos.y) > AURA) continue;
+      if (![...party].some((m) => m !== p && m.fight === id)) continue;
+      this.enter(id, this.fights.get(id)!, p, s.client);
+      if (p.fight) return;
+      p.declined = id;
+    }
   }
 
   override async onDrop(client: Client) {
@@ -167,14 +344,17 @@ export class WorldRoom extends Room {
     p.online = true;
     s.client = client;
     s.inputs = [];
-    this.tell(client, "hero", this.hero(s.profile));
+    this.tell(client, "hero", s.profile.hero);
     this.resume(s.profile, client);
   }
   override onLeave(client: Client) {
     const s = this.sessions.get(client.sessionId);
     if (!s) return;
     this.drop(client.sessionId, false);
+    if (this.closing) return;
     if (s.profile.fight) this.quit(s.profile);
+    this.leaveParty(s.profile);
+    void this.save(s.profile);
   }
 
   // ---------- Joueurs ----------
@@ -183,15 +363,6 @@ export class WorldRoom extends Room {
   private sessionOf(p: Profile) { return [...this.sessions.values()].find((s) => s.profile === p); }
   private viewOf(p: Profile) { for (const [id, s] of this.sessions) if (s.profile === p) return this.state.players.get(id); return undefined; }
 
-  private hero(p: Profile): Character {
-    let h = p.heroes.get(p.creature);
-    if (!h) {
-      const spells = Object.keys(this.content.spells).filter((id) => this.isPlayerSpell(id)).slice(0, this.content.rules.equippedSpells);
-      p.heroes.set(p.creature, h = createCharacter(this.content, { id: p.id, name: p.name, creature: p.creature, spells }));
-    }
-    h.name = p.name;
-    return h;
-  }
   private isPlayerSpell(id: string) { return !Object.values(this.content.monsters).some((m) => m.spells.includes(id)); }
 
   private careDoor(): Pos {
@@ -234,7 +405,7 @@ export class WorldRoom extends Room {
   }
 
   private enter(id: string, running: Running, p: Profile, client: Client) {
-    const result = running.fight.join(this.hero(p));
+    const result = running.fight.join(p.hero);
     if (!result.ok) return this.tell(client, "refused", result.reason);
     p.fight = id;
     const view = this.viewOf(p);
@@ -252,10 +423,10 @@ export class WorldRoom extends Room {
     for (const s of this.sessions.values()) {
       if (s.profile.fight !== id) continue;
       this.tell(s.client, "fight", this.update(running, s.profile, events, s.profile === newcomer, results?.get(s.profile.id)));
-      if (ended) this.tell(s.client, "hero", this.hero(s.profile));
+      if (ended) this.tell(s.client, "hero", s.profile.hero);
     }
     if (!ended) return;
-    for (const p of this.profiles.values()) if (p.fight === id) this.release(p);
+    for (const p of this.profiles.values()) if (p.fight === id) { this.release(p); void this.save(p); }
     this.close(id, running, fight.state.winner === "players" ? RESPAWN_MS : 0);
   }
 
@@ -276,7 +447,7 @@ export class WorldRoom extends Room {
     return out;
   }
   private reward(p: Profile, o: { won: boolean; hp: number; xp: number; berry: boolean; id: string }, animation: number): FightOutcome {
-    const h = this.hero(p);
+    const h = p.hero;
     const before = h.level;
     applyOutcome(h, o, this.content);
     if (!o.won) p.pos = this.near(this.careDoor());
@@ -287,7 +458,7 @@ export class WorldRoom extends Room {
   private release(p: Profile) {
     p.fight = null;
     const view = this.viewOf(p);
-    if (view) Object.assign(view, { fight: "", level: this.hero(p).level, x: p.pos.x, y: p.pos.y });
+    if (view) Object.assign(view, { fight: "", level: p.hero.level, x: p.pos.x, y: p.pos.y });
   }
 
   /** Départ volontaire, ou absence trop longue. Avant le début c'est sans conséquence, ensuite c'est une défaite. */
@@ -300,14 +471,15 @@ export class WorldRoom extends Room {
     const result = running.fight.command(p.id, { type: "leave" }, Date.now());
     if (!result.ok) return;
     if (early) {
+      p.declined = id;
       p.safeUntil = Date.now() + SAFE_MS;
       this.release(p);
       if (client) this.tell(client, "fightLeft", null);
     } else {
-      const outcome = this.reward(p, { id: p.id, won: false, hp: characterStats(this.hero(p), this.content).maxHp, xp: 0, berry: false }, 0);
+      const outcome = this.reward(p, { id: p.id, won: false, hp: characterStats(p.hero, this.content).maxHp, xp: 0, berry: false }, 0);
       if (client) {
         this.tell(client, "fight", this.update(running, p, [], false, outcome));
-        this.tell(client, "hero", this.hero(p));
+        this.tell(client, "hero", p.hero);
       }
       this.release(p);
     }
@@ -329,7 +501,8 @@ export class WorldRoom extends Room {
   // ---------- Boucle ----------
 
   private tick(now: number) {
-    for (const [id, s] of this.sessions) this.movePlayer(id, s, now);
+    for (const [id, s] of this.sessions) { this.movePlayer(id, s, now); this.autoJoin(s); }
+    if (now >= this.nextSave) { this.nextSave = now + SAVE_EVERY_MS; void this.saveAll(); }
     for (const [id, running] of this.fights) {
       const online = (unit: string) => [...this.sessions].some(([sid, s]) => s.profile.id === unit && this.state.players.get(sid)?.online);
       const events = running.fight.update(now, online);
