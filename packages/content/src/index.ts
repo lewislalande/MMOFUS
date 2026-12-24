@@ -22,8 +22,8 @@ const ratio = z.number().min(0).max(1);
 const rulesSchema = z.strictObject({
   ap: positive, mp: count, prepSeconds: positive, turnSeconds: positive, maxPlayers: positive, maxMonsters: positive,
   equippedSpells: positive, nativeBonus: z.number().min(1), strongMultiplier: z.number().min(1), weakMultiplier: ratio,
-  maxResistance: z.number().min(0).max(100), burnDamage: count, burnTurns: positive, slowMp: count,
-  collisionDamage: count, xpBonusPerExtraPlayer: ratio, maxLevel: positive, xpPerLevel: positive, hpPerLevel: count,
+  maxResistance: z.number().min(0).max(100), burnDamage: count, burnTurns: positive, slowMp: count, stateTurns: positive,
+  collisionDamage: count, collisionMax: count, xpBonusPerExtraPlayer: ratio, maxLevel: positive, xpPerLevel: positive, hpPerLevel: count,
   statPointsPerLevel: count, skillPointsPerLevel: count,
   statValue: z.strictObject({ vitality: count, power: count, initiative: count, resistance: count }), maxSpellRank: positive, spellRankBonus: ratio, braceletSlots: positive, berryHeal: positive, berryStart: count, berryMax: count, berryDropChance: ratio,
   monsterHpPerLevel: ratio, monsterPowerPerLevel: count, monsterXpPerLevel: ratio,
@@ -38,6 +38,7 @@ const effectSchema = z.union([
   z.strictObject({ type: z.literal("shield"), amount: positive, who }),
   z.strictObject({ type: z.literal("push"), cells: positive, who }),
   z.strictObject({ type: z.literal("burn"), who }),
+  z.strictObject({ type: z.literal("soak"), who }),
   z.strictObject({ type: z.literal("slow"), mp: positive.optional(), who }),
   z.strictObject({ type: z.literal("haste"), mp: positive, who }),
   z.strictObject({ type: z.literal("stone"), rounds: positive }),
@@ -46,10 +47,12 @@ const effectSchema = z.union([
 const spellSchema = z.strictObject({
   id, name: z.string().min(1), element: id, ap: positive, minRange: count, maxRange: count,
   straightLine: z.boolean().default(false), area: z.enum(["single", "cross", "around"]).default("single"), radius: positive.default(1),
-  perTurn: positive.optional(), everyTurns: positive.optional(), windup: z.boolean().optional(), effects: z.array(effectSchema).min(1),
+  perTurn: positive.optional(), everyTurns: positive.optional(), windup: z.boolean().optional(), sight: z.boolean().optional(),
+  combo: z.strictObject({ on: z.enum(["burning", "soaked", "slowed", "cornered"]), damage: positive.optional(), push: positive.optional(), lifesteal: ratio.optional() }).optional(), effects: z.array(effectSchema).min(1),
 }).refine((s) => s.minRange <= s.maxRange, "minRange > maxRange")
   .refine((s) => s.area !== "around" || s.maxRange === 0, "une zone autour de soi se lance sur soi")
   .refine((s) => !s.windup || s.area === "around", "une frappe annoncée est une zone autour de soi")
+  .refine((s) => !s.combo || s.combo.on !== "cornered" || s.effects.some((e) => e.type === "push"), "seule une poussée bute sur un obstacle")
   .refine((s) => s.area === "single" || !s.effects.some((e) => e.type === "stone"), "un rocher vise une seule case");
 
 const creatureFields = {

@@ -16,7 +16,7 @@ test("l'aperçu ne change pas le combat et encadre le vrai résultat, collision 
 });
 test("l'aperçu annonce un K.-O. certain ou possible, et rien pour un sort impossible", () => {
   const s = duel();
-  unit(s, "m1").hp = 15;
+  unit(s, "m1").hp = 14;
   expect(previewCast(s, content, "p1", "tison", { x: 7, y: 4 })![0]!.knockout).toBe("maybe");
   unit(s, "m1").hp = 5;
   expect(previewCast(s, content, "p1", "tison", { x: 7, y: 4 })![0]!.knockout).toBe("yes");

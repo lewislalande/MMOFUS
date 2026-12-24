@@ -123,7 +123,7 @@ describe("sorts", () => {
   test("Brasier touche en croix et revient 2 tours plus tard", () => {
     const s = duel({ monsters: [{ id: "crapierre", pos: { x: 7, y: 4 } }, { id: "crapierre", pos: { x: 8, y: 4 } }], heroPos: { x: 7, y: 6 } });
     ok(cast(s, "brasier", { x: 7, y: 4 }));
-    expect(unit(s, "m1").hp).toBeLessThan(25);
+    expect(unit(s, "m1").hp).toBeLessThan(unit(s, "m1").maxHp);
     expect(unit(s, "m2").burnTurns).toBe(2);
     const wait = () => { end(s); end(s); end(s); };
     wait();
@@ -171,6 +171,11 @@ describe("sorts", () => {
     const before = unit(s, "m1").hp;
     ok(cast(s, "lien-seve", { x: 7, y: 4 }));
     expect(unit(s, "p1").hp).toBe(20 + Math.floor((before - unit(s, "m1").hp) / 2));
+  });
+  test("un choc fait 15 dégâts au plus", () => {
+    const s = duel({ hero: hero("p1", "ondil", ["jet-vif", "ressac"]), heroPos: { x: 7, y: 2 }, monsters: [{ id: "epineux", pos: { x: 7, y: 0 } }] });
+    ok(cast(s, "jet-vif", { x: 7, y: 0 }));
+    expect(ok(cast(s, "ressac", { x: 7, y: 0 }))).toContainEqual({ type: "damaged", unit: "m1", amount: 15, absorbed: 0, cause: "collision" });
   });
   test("un combattant K.-O. libère sa case et la ligne de vue", () => {
     const s = duel({ monsters: [{ id: "epineux", pos: { x: 7, y: 5 } }, { id: "epineux", pos: { x: 7, y: 3 } }] });

@@ -1,5 +1,5 @@
 import {
-  activeUnits, affectedCells, castRefusal, currentUnit, findUnit, isActive, posKey, previewCast, reachable, samePos, terrain, unitAt,
+  activeUnits, affectedCells, castRefusal, comboTargets, currentUnit, distance, findUnit, isActive, posKey, previewCast, reachable, samePos, terrain, unitAt,
 } from "@mmo/game-core";
 import type { CombatEvent, CombatState, Content, FightCommand, Pos, Refusal, Unit } from "@mmo/game-core";
 import type { FightOutcome, FightUpdate } from "@mmo/protocol";
@@ -7,7 +7,7 @@ import { startBoard } from "./board.ts";
 import type { Board, Overlay, Tint } from "./board.ts";
 import "./fight.css";
 import { spriteUrl } from "./sprites.ts";
-import { describeEvent, describeSpell, lineOf, rangeText, REFUSALS } from "./text.ts";
+import { describeEvent, describeSpell, lineOf, rangeText, REFUSALS, STATES } from "./text.ts";
 
 const MARKUP = `
 <main id="fight" hidden>
@@ -144,6 +144,7 @@ export class FightUi {
   // ---------- Leçon ----------
 
   private learn(e: CombatEvent) {
+    if (this.lesson && e.type === "combo") this.lesson.add("combo");
     if (!this.lesson || !("unit" in e) || e.unit !== this.me) return;
     if (e.type === "moved") this.lesson.add("move");
     if (e.type === "cast") this.lesson.add("cast");
@@ -161,7 +162,9 @@ export class FightUi {
       if (reach) return "Un monstre est à portée ! Choisis un sort en bas. Chaque sort coûte des PA, en jaune.";
       return me.mp > 0 ? "Trop loin pour attaquer. Avance sur une case bleue : chaque case coûte 1 PM." : "Tu n'as plus de PM. Termine ton tour : PA et PM reviennent au prochain.";
     }
-    if (me.ap >= 3) return "Bien joué ! Une attaque ne part qu'une fois par tour : avec tes PA restants, lance un autre sort.";
+    const ready = this.combos()[0];
+    if (ready?.near && !done.has("combo")) return `Le bouton doré annonce un bonus : ${this.content.spells[ready.spell]!.name} est plus fort sur une cible ${STATES[this.content.spells[ready.spell]!.combo!.on]}. Essaie !`;
+    if (me.ap >= 2) return "Bien joué ! Une attaque ne part qu'une fois par tour : avec tes PA restants, lance un autre sort. Certains se renforcent entre eux.";
     if (me.mp > 0 && !done.has("end")) return "Plus assez de PA. Garde tes PM pour reculer : un monstre qui n'arrive pas jusqu'à toi ne frappe pas.";
     return done.has("end") ? "Chaque élément en bat un autre : Feu, Plante, Eau, Roche, puis Feu. Survole un monstre pour voir sa faiblesse." : "Touche « Fin du tour » quand tu as fini.";
   }
@@ -176,6 +179,22 @@ export class FightUi {
     li.className = kind;
     $("log").append(li);
     $("log").scrollTop = $("log").scrollHeight;
+  }
+
+  /** Enchaînements possibles ce tour, et sur qui. `near` : le sort peut partir d'ici. */
+  private combos(): { spell: string; on: Unit[]; near: boolean }[] {
+    const s = this.state, me = this.mine;
+    if (!s || !me || !this.myTurn) return [];
+    return me.spells.filter((id) => !this.spent(id)).flatMap((spell) => {
+      const def = this.content.spells[spell]!, all = comboTargets(s, this.content, me, spell);
+      const close = all.filter((u) => (def.area === "around" ? distance(me.pos, u.pos) <= def.radius : castRefusal(s, this.content, me, spell, u.pos) === null));
+      return all.length ? [{ spell, on: close.length ? close : all, near: close.length > 0 }] : [];
+    }).sort((a, b) => Number(b.near) - Number(a.near));
+  }
+  /** Ce sort ne peut plus partir ce tour, quelle que soit la cible. */
+  private spent(id: string): boolean {
+    const why = castRefusal(this.state!, this.content, this.mine!, id, this.mine!.pos);
+    return why === "not-enough-ap" || why === "cast-limit" || why === "cooldown";
   }
 
   // ---------- Commandes ----------
@@ -244,10 +263,10 @@ export class FightUi {
     if (s.phase === "preparation") {
       if (!me.ready) o.cells = s.arena.playerStarts.map((pos) => ({ pos, color: 0xffd35c, alpha: 0.75 }));
     } else if (this.myTurn && spell) {
-      const def = this.content.spells[spell]!;
+      const def = this.content.spells[spell]!, golden = new Set(comboTargets(s, this.content, me, spell).map((u) => posKey(u.pos)));
       s.arena.tiles.forEach((row, y) => row.forEach((_, x) => {
         const why = castRefusal(s, this.content, me, spell, { x, y });
-        if (why === null || why === "no-target") o.cells.push({ pos: { x, y }, color: 0xff6a3d, alpha: why ? 0.6 : 0.95 } satisfies Tint);
+        if (why === null || why === "no-target") o.cells.push({ pos: { x, y }, color: golden.has(posKey({ x, y })) ? 0xffd35c : 0xff6a3d, alpha: why ? 0.6 : 0.95 } satisfies Tint);
         else if (why === "no-line-of-sight") o.cells.push({ pos: { x, y }, color: 0x1a1226, alpha: 0.5 });
       }));
       const preview = hover && previewCast(s, this.content, this.me, spell, hover);
@@ -255,7 +274,7 @@ export class FightUi {
         o.area = affectedCells(def, hover).filter((p) => ground.tiles[p.y]?.[p.x] === "floor");
         o.labels = preview.map((p) => {
           const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
-          if (p.damageMax) return { unit: p.unit, text: p.knockout === "yes" ? "K.-O." : `${span(p.damageMin, p.damageMax)}${p.knockout === "maybe" ? " K.-O. ?" : ""}`, color: "#ffb3a6" };
+          if (p.damageMax) return { unit: p.unit, text: `${p.combo ? "Bonus ! " : ""}${p.knockout === "yes" ? "K.-O." : `${span(p.damageMin, p.damageMax)}${p.knockout === "maybe" ? " K.-O. ?" : ""}`}`, color: p.combo ? "#ffd35c" : "#ffb3a6" };
           if (p.healMax) return { unit: p.unit, text: `+${span(p.healMin, p.healMax)}`, color: "#a6f08c" };
           return { unit: p.unit, text: p.shield ? `Bouclier ${p.shield}` : "Bloqué", color: "#f3e6cd" };
         });
@@ -282,13 +301,16 @@ export class FightUi {
     const current = currentUnit(s);
     if (this.playing || current?.id !== this.me) return current ? `${current.name} joue…` : "";
     if (this.spell) { const d = this.content.spells[this.spell]!; return `${d.name} : ${d.ap} PA, ${rangeText(d)}, ${describeSpell(d, this.content, me!.ranks[this.spell])}.`; }
+    const ready = this.combos()[0];
+    if (ready) { const d = this.content.spells[ready.spell]!; return `${ready.near ? "Bonus prêt" : "Bonus possible si tu t'approches"} : ${d.name} sur ${[...new Set(ready.on.map((u) => u.name))].join(", ")} (cible ${STATES[d.combo!.on]}).`; }
     return me!.mp > 0 ? "Case bleue pour te déplacer, ou choisis un sort." : "Choisis un sort ou termine ton tour.";
   }
   private describe(u: Unit): string {
     const weak = Object.values(this.content.elements).find((e) => e.beats.includes(u.element));
     const m = u.monsterId ? this.content.monsters[u.monsterId]! : null;
+    const state = [u.burnTurns ? "En feu" : "", u.soakTurns ? "Trempé" : "", u.slowTurns ? "Ralenti" : ""].filter(Boolean).join(", ");
     const reach = m ? ` ${u.maxMp} PM. ${m.spells.map((id) => { const x = this.content.spells[id]!; return `${x.name} (${rangeText(x)})`; }).join(", ")}.` : "";
-    return `${u.name} (${this.content.elements[u.element]!.name}) : ${u.hp} / ${u.maxHp} PV. Faible contre ${weak?.name ?? "rien"}.${u.shell ? u.cracked ? " Coquille brisée !" : ` Sa coquille arrête ${u.shell} % des dégâts : un choc la brise.` : ""}${reach}`;
+    return `${u.name} (${this.content.elements[u.element]!.name}) : ${u.hp} / ${u.maxHp} PV. Faible contre ${weak?.name ?? "rien"}.${state ? ` ${state}.` : ""}${u.shell ? u.cracked ? " Coquille brisée !" : ` Sa coquille arrête ${u.shell} % des dégâts : un choc la brise.` : ""}${reach}`;
   }
 
   private refresh() {
@@ -304,11 +326,11 @@ export class FightUi {
     $("coach").hidden = !advice;
     if ($("coach").textContent !== advice) $("coach").textContent = advice;
     const focused = document.activeElement?.id;
+    const ready = new Set(this.combos().filter((c) => c.near).map((c) => c.spell));
     $("bar").innerHTML = me.spells.map((id, i) => {
       const d = this.content.spells[id]!;
-      const why = castRefusal(s, this.content, me, id, me.pos);
-      const off = !this.myTurn || why === "not-enough-ap" || why === "cast-limit" || why === "cooldown";
-      return `<button class="cast ${d.element}" id="cast-${i}" data-cast="${id}" aria-pressed="${this.spell === id}" title="${describeSpell(d, this.content, me.ranks[id])}" ${off ? "disabled" : ""}>${d.name}<small>${d.ap} PA (${i + 1})</small></button>`;
+      const off = !this.myTurn || this.spent(id);
+      return `<button class="cast ${d.element}${ready.has(id) ? " ready" : ""}" id="cast-${i}" data-cast="${id}" aria-pressed="${this.spell === id}" title="${describeSpell(d, this.content, me.ranks[id])}" ${off ? "disabled" : ""}>${d.name}<small>${ready.has(id) ? "Bonus, " : ""}${d.ap} PA (${i + 1})</small></button>`;
     }).join("") + `<button id="next" class="go" ${this.myTurn || (this.preparing && !me.ready) ? "" : "disabled"}>${s.phase === "preparation" ? "Je suis prêt" : "Fin du tour"}</button>`;
     if (focused && /^(cast-|next)/.test(focused)) $(focused)?.focus({ preventScroll: true });
     $("quit").textContent = s.phase === "preparation" ? "Quitter la préparation" : "Abandonner";

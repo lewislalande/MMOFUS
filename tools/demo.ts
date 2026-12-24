@@ -20,7 +20,8 @@ const text = (e: CombatEvent): string => {
     case "healed": return `  ${name(e.unit)} récupère ${e.amount} PV`;
     case "shielded": return `  ${name(e.unit)} a un bouclier de ${e.amount}`;
     case "pushed": return `  ${name(e.unit)} est poussé`;
-    case "status": return `  ${name(e.unit)} : ${{ burn: "Brûlure", slow: "Ralenti", haste: "PM gagnés", cracked: "Coquille brisée" }[e.status]}`;
+    case "status": return `  ${name(e.unit)} : ${{ burn: "Brûlure", soak: "Trempé", slow: "Ralenti", haste: "PM gagnés", cracked: "Coquille brisée" }[e.status]}`;
+    case "combo": return `  enchaînement sur ${name(e.unit)}`;
     case "marked": return `  annonce ${content.spells[e.spell]!.name}`;
     case "struck": return `  ${content.spells[e.spell]!.name} frappe`;
     case "stone": return "  un rocher sort du sol";

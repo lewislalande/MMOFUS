@@ -1,7 +1,7 @@
 import { act, activeUnits, chooseMonsterAction, creatureSpells, currentUnit, isWalkable, playMonsters, posKey, terrain } from "@mmo/game-core";
 import type { Encounter } from "@mmo/game-core";
 import { expect, test } from "vitest";
-import { rusher, runCombat, tactician } from "../../../tools/bots.ts";
+import { planner, rusher, runCombat, scatter, tactician } from "../../../tools/bots.ts";
 import { ALL, content, duel, end, ok, unit } from "./helpers.ts";
 
 test("l'Épineux avance puis frappe au contact", () => {
@@ -85,6 +85,18 @@ test("répéter un seul sort ne suffit plus contre les gardiens, combiner ses so
   expect(varied).toBeGreaterThan(0.55);
   // Toute attaque a une limite par tour ou un temps de recharge.
   for (const c of Object.keys(content.creatures)) for (const s of creatureSpells(content, c).map((x) => content.spells[x.id]!)) if (s.effects.some((x) => x.type === "damage")) expect(s.perTurn ?? s.everyTurns, s.name).toBeDefined();
+});
+
+test("enchaîner bat nettement lancer ses sorts au hasard", { timeout: 120_000 }, () => {
+  const total = { planner: 0, scatter: 0 };
+  for (const c of Object.keys(content.creatures)) for (const id of ["mont-trio", "gardien-mine", "volcan-trio"]) {
+    const e = content.encounters[id]!, spells = creatureSpells(content, c).map((x) => x.id).filter((_, i) => i !== 2);
+    for (const [name, bot] of [["planner", planner], ["scatter", scatter]] as const) for (let seed = 1; seed <= 6; seed++) {
+      const { state } = runCombat(content, { creature: c, spells, monsters: e.monsters, arena: e.arena, level: e.level, heroLevel: 8, invest: true, seed, bot });
+      if (state.winner === "players") total[name]++;
+    }
+  }
+  expect(total.planner, JSON.stringify(total)).toBeGreaterThanOrEqual(total.scatter * 1.25);
 });
 
 test("le gardien de la forêt est dur seul, mais chaque créature peut le battre ; à deux, il tombe souvent", { timeout: 60_000 }, () => {

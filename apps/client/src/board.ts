@@ -12,8 +12,11 @@ export const ELEMENT_COLORS: Record<string, number> = { feu: 0xff7a3c, eau: 0x4f
 
 type View = {
   box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
-  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; haste: boolean; shell: boolean; mine: boolean; /** Hauteur du dessin. */ tall: number; idle: Phaser.Tweens.Tween | undefined;
+  hp: number; maxHp: number; shield: number; burn: boolean; soak: boolean; slow: boolean; haste: boolean; shell: boolean; mine: boolean; /** Hauteur du dessin. */ tall: number; idle: Phaser.Tweens.Tween | undefined;
 };
+
+/** États montrés autour d'un combattant. */
+const states = (u: Unit) => ({ burn: u.burnTurns > 0, soak: u.soakTurns > 0, slow: u.slowTurns > 0, haste: u.hasted > 0, shell: u.shell > 0 && u.cracked === 0 });
 
 export class Board extends Phaser.Scene {
   onHover: (p: Pos | null) => void = () => {};
@@ -106,7 +109,7 @@ export class Board extends Phaser.Scene {
     const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(76 * (SCALE[key] ?? 1), 76 * (SCALE[key] ?? 1)).setFlipX(!mine);
     const bar = this.add.graphics();
     const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);
-    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, shell: u.shell > 0 && u.cracked === 0, mine, tall: 76 * (SCALE[key] ?? 1), idle: undefined };
+    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, ...states(u), mine, tall: 76 * (SCALE[key] ?? 1), idle: undefined };
     if (!this.still) v.idle = this.tweens.add({ targets: art, scaleY: art.scaleY * 1.045, duration: 700 + 90 * this.views.size, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.views.set(u.id, v);
     if (mine && u.id !== this.me) this.tags.set(u.id, this.text(x, y, u.name, "#d6f3ff", 19));
@@ -123,6 +126,7 @@ export class Board extends Phaser.Scene {
     if (v.shield > 0) g.lineStyle(3, 0xe9dcc4, 1).strokeRoundedRect(-27, top - 2, 54, 13, 6);
     if (v.shell) g.lineStyle(4, 0xb9c4d6, 1).strokeRoundedRect(-28, top - 3, 56, 15, 7).lineStyle(4, 0xb9c4d6, 0.7).strokeEllipse(0, 14 - v.tall * 0.4, v.tall * 0.9, v.tall * 0.98);
     if (v.burn) g.fillStyle(0xff7a3c, 1).fillTriangle(20, 6, 26, -8, 32, 6);
+    if (v.soak) g.fillStyle(0x4fb8f0, 1).fillCircle(26, 18, 6).fillTriangle(20.5, 16, 31.5, 16, 26, 5);
     if (v.slow) g.lineStyle(4, 0x7ccf4f, 1).lineBetween(-32, 4, -20, 4).lineBetween(-32, -3, -20, -3);
     if (v.haste) g.lineStyle(4, 0x7fd8f5, 1).lineBetween(-32, 14, -26, 8).lineBetween(-26, 8, -20, 14);
   }
@@ -137,7 +141,7 @@ export class Board extends Phaser.Scene {
       if (isActive(u) && !this.views.has(u.id)) this.addView(u);
       const v = this.views.get(u.id);
       if (!v) continue;
-      Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, shell: u.shell > 0 && u.cracked === 0 });
+      Object.assign(v, { hp: u.hp, shield: u.shield, ...states(u) });
       const { x, y } = center(u.pos);
       v.box.setPosition(x, y).setDepth(10 + y);
       this.paintBar(v);
@@ -188,8 +192,8 @@ export class Board extends Phaser.Scene {
   }
   wait = (ms: number) => new Promise<void>((done) => { this.time.delayedCall(ms, done); });
 
-  private float(v: View, value: string, color: string) {
-    const t = this.text(v.box.x, v.box.y - 50, value, color, 32);
+  private float(v: View, value: string, color: string, up = 50) {
+    const t = this.text(v.box.x, v.box.y - up, value, color, 32);
     this.tweens.add({ targets: t, y: t.y - 34, alpha: { from: 1, to: 0 }, duration: 950, ease: "Cubic.in", onComplete: () => t.destroy() });
   }
 
@@ -228,7 +232,7 @@ export class Board extends Phaser.Scene {
     if (!v) return;
     switch (e.type) {
       case "turnStarted":
-        v.shield = 0; v.slow = v.haste = false;
+        v.shield = 0; v.haste = false;
         this.paintBar(v);
         await this.wait(this.still ? 60 : 180);
         break;
@@ -258,7 +262,8 @@ export class Board extends Phaser.Scene {
         break;
       case "healed": v.hp += e.amount; this.paintBar(v); this.float(v, `+${e.amount}`, "#a6f08c"); await this.wait(220); break;
       case "shielded": v.shield = e.amount; this.paintBar(v); this.float(v, `Bouclier ${e.amount}`, "#f3e6cd"); await this.wait(280); break;
-      case "status": if (e.status === "burn") v.burn = true; else if (e.status === "slow") v.slow = true; else if (e.status === "cracked") { v.shell = false; this.float(v, "Coquille brisée !", "#ffd35c"); this.burst(v.box.x, v.box.y - 30, 0xb9c4d6); } else { v.haste = true; this.float(v, "PM +", "#7fd8f5"); } this.paintBar(v); break;
+      case "combo": this.float(v, "Bonus !", "#ffd35c", 92); this.burst(v.box.x, v.box.y - 20, 0xffd35c); await this.wait(160); break;
+      case "status": if (e.status === "burn") v.burn = true; else if (e.status === "soak") v.soak = true; else if (e.status === "slow") v.slow = true; else if (e.status === "cracked") { v.shell = false; this.float(v, "Coquille brisée !", "#ffd35c"); this.burst(v.box.x, v.box.y - 30, 0xb9c4d6); } else { v.haste = true; this.float(v, "PM +", "#7fd8f5"); } this.paintBar(v); break;
       case "knockedOut": case "left":
         await this.tween({ targets: v.box, alpha: 0, scale: 0.4, duration: 320, ease: "Back.in" });
         this.remove(e.unit, v);

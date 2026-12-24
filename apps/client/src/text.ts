@@ -1,5 +1,5 @@
 import { rankBonus } from "@mmo/game-core";
-import type { CombatEvent, CombatState, Content, Refusal, Spell, Talent } from "@mmo/game-core";
+import type { Combo, CombatEvent, CombatState, Content, Refusal, Spell, Talent } from "@mmo/game-core";
 
 export const REFUSALS: Partial<Record<Refusal, string>> = {
   "unreachable": "Cette case est inaccessible.",
@@ -16,6 +16,12 @@ export const REFUSALS: Partial<Record<Refusal, string>> = {
   "invalid-start": "Choisis une case de départ libre.",
 };
 
+/** L'état dont profite un enchaînement, dit d'une cible. */
+export const STATES: Record<Combo["on"], string> = { burning: "en feu", soaked: "trempée", slowed: "ralentie", cornered: "poussée contre un obstacle" };
+function describeCombo({ on, damage, push, lifesteal }: Combo): string {
+  const gains = [damage ? `+${damage} % de dégâts` : "", push ? `repoussée de ${push} cases` : "", lifesteal ? "tous les dégâts te soignent" : ""].filter(Boolean);
+  return `Bonus sur une cible ${STATES[on]} : ${gains.join(", ")}`;
+}
 export function describeSpell(spell: Spell, content: Content, rank = 1): string {
   const up = (n: number) => Math.floor(n * rankBonus(content, rank) + 1e-9);
   const parts = spell.effects.map((e) => {
@@ -25,9 +31,10 @@ export function describeSpell(spell: Spell, content: Content, rank = 1): string 
       case "shield": return `bouclier de ${up(e.amount)}`;
       case "push": return `repousse de ${e.cells} cases`;
       case "burn": return `brûle (${content.rules.burnDamage} PV pendant ${content.rules.burnTurns} tours)`;
+      case "soak": return `trempe la cible (${content.rules.stateTurns} tours)`;
       case "slow": return `retire ${e.mp ?? content.rules.slowMp} PM au prochain tour`;
       case "haste": return `donne ${e.mp} PM, tout de suite pour toi, au prochain tour pour un allié`;
-      case "stone": return `pose un rocher sur une case libre pendant ${e.rounds} tours`;
+      case "stone": return `pose un rocher sur une case libre pendant ${e.rounds} tours, même derrière un ennemi`;
     }
   });
   if (spell.area === "cross") parts.push("zone en croix");
@@ -35,7 +42,7 @@ export function describeSpell(spell: Spell, content: Content, rank = 1): string 
   if (spell.windup) parts.push("annoncé un tour avant");
   if (spell.perTurn) parts.push(`${spell.perTurn} fois par tour`);
   if (spell.everyTurns) parts.push(`1 fois tous les ${spell.everyTurns} tours`);
-  return parts.join(", ");
+  return parts.join(", ") + (spell.combo ? `. ${describeCombo(spell.combo)}` : "");
 }
 export function describeTalent({ effect: e }: Talent, content: Content): string {
   switch (e.type) {
@@ -71,7 +78,8 @@ export function describeEvent(e: CombatEvent, s: CombatState, content: Content):
     }
     case "healed": return `${n(e.unit)} récupère ${e.amount} PV.`;
     case "shielded": return `${n(e.unit)} se protège : bouclier de ${e.amount}.`;
-    case "status": return `${n(e.unit)} ${e.status === "burn" ? "est en feu" : e.status === "slow" ? "est ralenti" : e.status === "cracked" ? "a sa coquille brisée : tous les coups portent" : "gagne des PM"}.`;
+    case "status": return `${n(e.unit)} ${e.status === "burn" ? "est en feu" : e.status === "soak" ? "est trempé" : e.status === "slow" ? "est ralenti" : e.status === "cracked" ? "a sa coquille brisée : tous les coups portent" : "gagne des PM"}.`;
+    case "combo": return `Enchaînement réussi : ${content.spells[e.spell]!.name} profite d'une cible ${STATES[content.spells[e.spell]!.combo!.on]} !`;
     case "marked": return `${n(e.unit)} prépare ${content.spells[e.spell]!.name}. Les cases rouges seront frappées à son prochain tour.`;
     case "struck": return `${content.spells[e.spell]!.name} frappe les cases rouges !`;
     case "stone": return "Un rocher sort du sol.";

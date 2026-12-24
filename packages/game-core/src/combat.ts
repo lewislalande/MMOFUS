@@ -2,7 +2,7 @@ import { DIRECTIONS, distance, hasLineOfSight, isWalkable, posKey, reachable, sa
 import { characterStats } from "./character.ts";
 import { nextRandom, randomInt } from "./rng.ts";
 import type {
-  Action, Character, CombatEvent, CombatState, Content, Effect, Pos, Refusal, Result, Side, Spell, TalentEffect, Unit,
+  Action, Character, Combo, CombatEvent, CombatState, Content, Effect, Pos, Refusal, Result, Side, Spell, TalentEffect, Unit,
 } from "./types.ts";
 
 const refuse = (reason: Refusal): Result => ({ ok: false, reason });
@@ -55,7 +55,7 @@ function newUnit(id: string, name: string, side: Side, pos: Pos, content: Conten
   return {
     id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, maxAp: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
     initiative: 0, power: 0, resistances: {}, spells: [], ranks: {}, ready: false, left: false, turns: 0, casts: {},
-    burnTurns: 0, slowed: 0, hasted: 0, shield: 0, talent: null, shell: 0, cracked: 0,
+    burnTurns: 0, soakTurns: 0, slowTurns: 0, slowed: 0, hasted: 0, shield: 0, talent: null, shell: 0, cracked: 0,
   };
 }
 
@@ -135,6 +135,8 @@ function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
       unit.ap = unit.maxAp;
       unit.mp = Math.max(0, unit.maxMp + unit.hasted - unit.slowed);
       unit.slowed = unit.hasted = 0;
+      unit.soakTurns = Math.max(0, unit.soakTurns - 1);
+      unit.slowTurns = Math.max(0, unit.slowTurns - 1);
       // Un bouclier dure jusqu'au tour suivant ; celui du début de combat protège aussi pendant le premier.
       if (unit.turns > 1) unit.shield = 0;
       events.push({ type: "turnStarted", unit: unit.id, round: s.round });
@@ -200,7 +202,9 @@ export function act(s: CombatState, content: Content, unitId: string, action: Ac
 
 function pathTo(s: CombatState, unit: Unit, to: Pos) {
   const others = activeUnits(s).filter((u) => u !== unit).map((u) => u.pos);
-  return reachable(terrain(s), unit.pos, others).get(posKey(to));
+  const ground = terrain(s), key = posKey(to);
+  // Le trajet entier ne sert qu'à distinguer « trop loin » de « inaccessible ».
+  return reachable(ground, unit.pos, others, unit.mp).get(key) ?? reachable(ground, unit.pos, others).get(key);
 }
 
 /** Abandon, ou joueur absent trop longtemps. Les alliés continuent. */
@@ -255,7 +259,7 @@ export function castRefusal(
   if (range < spell.minRange || range > spell.maxRange) return "out-of-range";
   if (spell.straightLine && from.x !== target.x && from.y !== target.y) return "not-in-line";
   const others = activeUnits(s).filter((u) => u !== unit);
-  if (!hasLineOfSight(ground, from, target, others.map((u) => u.pos))) return "no-line-of-sight";
+  if (spell.sight !== false && !hasLineOfSight(ground, from, target, others.map((u) => u.pos))) return "no-line-of-sight";
   const aimed = samePos(from, target) ? unit : others.find((u) => samePos(u.pos, target));
   if (spell.effects.some((e) => e.type === "stone")) return aimed ? "cell-taken" : null;
   if (spell.area === "single" && !(aimed && spell.effects.some((e) => concerns(e, unit, aimed)))) return "no-target";
@@ -301,23 +305,27 @@ function strike(s: CombatState, content: Content, caster: Unit, spell: Spell, ce
   // Les cibles sont fixées avant les effets : une poussée ne change pas qui est touché.
   const targets = cells.map((c) => unitAt(s, c)).filter((u) => u !== undefined);
   for (const unit of targets) {
+    // L'état est lu avant les effets : un sort ne profite pas de ce qu'il vient lui-même de poser.
+    const combo = comboReady(s, caster, spell, unit) ? spell.combo : undefined;
+    if (combo) events.push({ type: "combo", unit: unit.id, spell: spell.id });
     for (const effect of spell.effects) {
-      if (isActive(unit) && concerns(effect, caster, unit)) applyEffect(s, content, caster, unit, spell, effect, events);
+      if (isActive(unit) && concerns(effect, caster, unit)) applyEffect(s, content, caster, unit, spell, effect, combo, events);
     }
   }
 }
 
 function applyEffect(
-  s: CombatState, content: Content, caster: Unit, target: Unit, spell: Spell, effect: Effect, events: CombatEvent[],
+  s: CombatState, content: Content, caster: Unit, target: Unit, spell: Spell, effect: Effect, combo: Combo | undefined, events: CombatEvent[],
 ) {
   const { rules } = content;
   const native = caster.element === spell.element ? rules.nativeBonus : 1;
   const rank = rankBonus(content, caster.ranks[spell.id]);
   switch (effect.type) {
     case "damage": {
-      const amount = computeDamage(content, caster, target, spell.element, randomInt(s, effect.min, effect.max) * rank);
+      const amount = computeDamage(content, caster, target, spell.element, randomInt(s, effect.min, effect.max) * rank * (1 + (combo?.damage ?? 0) / 100));
       const lost = hurt(target, amount, "spell", events);
-      if (effect.lifesteal) heal(caster, Math.floor(lost * effect.lifesteal), events);
+      const drain = combo?.lifesteal ?? effect.lifesteal;
+      if (drain) heal(caster, Math.floor(lost * drain), events);
       const thorns = talentOf(content, target, "thorns");
       if (thorns && isActive(target) && caster.side !== target.side && distance(caster.pos, target.pos) === 1) hurt(caster, thorns.damage, "thorns", events);
       break;
@@ -330,15 +338,20 @@ function applyEffect(
       events.push({ type: "shielded", unit: target.id, amount: target.shield });
       break;
     case "push":
-      push(s, content, caster, target, effect.cells, events);
+      push(s, content, caster, target, combo?.push ?? effect.cells, events);
       break;
     case "burn":
       target.burnTurns = Math.max(target.burnTurns, rules.burnTurns + (talentOf(content, caster, "burn")?.turns ?? 0));
       events.push({ type: "status", unit: target.id, status: "burn" });
       break;
+    case "soak":
+      target.soakTurns = rules.stateTurns;
+      events.push({ type: "status", unit: target.id, status: "soak" });
+      break;
     case "slow":
       // Sans cumul : seul le plus fort ralentissement compte.
       target.slowed = Math.max(target.slowed, effect.mp ?? rules.slowMp);
+      target.slowTurns = rules.stateTurns;
       events.push({ type: "status", unit: target.id, status: "slow" });
       break;
     case "haste":
@@ -391,11 +404,37 @@ function heal(unit: Unit, amount: number, events: CombatEvent[]) {
   events.push({ type: "healed", unit: unit.id, amount: gained });
 }
 
+/** Sens de la poussée : celui qui éloigne du lanceur. */
+function away(caster: Unit, target: Unit): Pos {
+  const dx = target.pos.x - caster.pos.x, dy = target.pos.y - caster.pos.y;
+  return Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+}
+/** Une poussée de ce nombre de cases buterait-elle sur quelque chose ? */
+function cornered(s: CombatState, caster: Unit, target: Unit, cells: number): boolean {
+  const step = away(caster, target), ground = terrain(s);
+  return Array.from({ length: cells }, (_, i) => ({ x: target.pos.x + step.x * (i + 1), y: target.pos.y + step.y * (i + 1) }))
+    .some((p) => !isWalkable(ground, p) || unitAt(s, p) !== undefined);
+}
+
+/** Cette cible est-elle dans l'état dont profite l'enchaînement du sort ? */
+export function comboReady(s: CombatState, caster: Unit, spell: Spell, target: Unit): boolean {
+  if (!spell.combo || target.side === caster.side) return false;
+  switch (spell.combo.on) {
+    case "burning": return target.burnTurns > 0;
+    case "soaked": return target.soakTurns > 0;
+    case "slowed": return target.slowTurns > 0;
+    case "cornered": return spell.effects.some((e) => e.type === "push" && cornered(s, caster, target, e.cells));
+  }
+}
+/** Ennemis sur qui l'enchaînement est prêt. Contre un obstacle, seulement ceux que le sort atteint d'ici. */
+export const comboTargets = (s: CombatState, content: Content, unit: Unit, spellId: string): Unit[] => {
+  const spell = content.spells[spellId]!;
+  return activeUnits(s).filter((u) => comboReady(s, unit, spell, u) && (spell.combo!.on !== "cornered" || castRefusal(s, content, unit, spellId, u.pos) === null));
+};
+
 function push(s: CombatState, content: Content, caster: Unit, target: Unit, cells: number, events: CombatEvent[]) {
-  const dx = target.pos.x - caster.pos.x;
-  const dy = target.pos.y - caster.pos.y;
-  if ((dx === 0 && dy === 0) || talentOf(content, target, "steady")) return;
-  const step = Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  if (samePos(caster.pos, target.pos) || talentOf(content, target, "steady")) return;
+  const step = away(caster, target);
   const ground = terrain(s);
   let moved = 0;
   while (moved < cells) {
@@ -406,7 +445,7 @@ function push(s: CombatState, content: Content, caster: Unit, target: Unit, cell
   }
   if (moved > 0) events.push({ type: "pushed", unit: target.id, to: { ...target.pos } });
   if (moved === cells) return;
-  hurt(target, (cells - moved) * content.rules.collisionDamage, "collision", events);
+  hurt(target, Math.min(content.rules.collisionMax, (cells - moved) * content.rules.collisionDamage), "collision", events);
   if (target.shell > 0 && isActive(target)) {
     if (target.cracked === 0) events.push({ type: "status", unit: target.id, status: "cracked" });
     target.cracked = target.turns + 1;

@@ -41,6 +41,7 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Terres de cendre : trois espèces, la grotte du Magmastodonte, la statue et huit talents | Fait |
 | Quatre créatures jouables, avec 5 sorts propres à chacune | Fait |
 | Intérieurs de tous les bâtiments : soin au bassin, points à l'autel, potions au comptoir | Fait, décors provisoires |
+| Enchaînements : un sort met la cible en feu, la trempe, la ralentit ou la bloque, un autre en profite | Fait |
 | Donjon « La Couveuse » : quatre salles et un gardien, seul ou en groupe, plus de monstres dès le 5e joueur | Fait |
 | Évolutions, combats entre joueurs volontaires, dessins définitifs | À faire |
 
@@ -60,7 +61,7 @@ Tout est dans `packages/content/data` :
 - `world.json` : carte, bâtiments et groupes de monstres. `.` herbe, `:` chemin, `,` terre corrompue, `;` route, `T` arbre, `x` arbre mort, `r` ruine, `o` gravats, `~` acide. Forêt : `f` sol, `P` sapin, `s` souche, `#` rocher, `c` grotte. Lac : `l` sol, `a` sable, `w` eau, `W` saule, `e` roseaux, `V` brume. Montagne : `m` pierre, `n` neige, `M` falaise, `F` sapin, `S` sapin enneigé. Volcan : `h` cendre, `L` lave, `B` basalte, `K` arbre brûlé. `tracks` : traces de pas, de point en point
 - `interiors.json` : même chose pour l'intérieur des bâtiments, reliés par `interior` dans `world.json`. Sols : `_` plancher, `=` dalle, `y` tapis, `z` plaque. Obstacles : `H` et `Z` murs, `q` étagère, `t` table, `v` lit, `j` plante, `d` débris, `Y` pilier, `u` œufs, `X` cuve. `gates` : passages ouverts quand un groupe est vaincu. `private` : une copie du lieu par joueur ou par groupe. `scale` : plus de monstres à partir du 5e joueur
 - `rules.json` : PA, PM, durée des tours, brûlure, expérience, baies
-- `spells.json` : `perTurn` limite le nombre de lancers par tour (1 pour presque toutes les attaques), `windup` annonce l'attaque un tour avant
+- `spells.json` : `perTurn` limite le nombre de lancers par tour (1 pour presque toutes les attaques), `windup` annonce l'attaque un tour avant, `combo` décrit l'enchaînement (`on` : l'état demandé, puis `damage` en %, `push` en cases, `lifesteal`), `sight: false` ignore la ligne de vue
 - `creatures.json`, `monsters.json`, `elements.json`
 - `gems.json` : gemmes et points de caractéristique qu'elles donnent
 - `ores.json` : minerais, et `next` dans `gems.json` pour le coût des améliorations

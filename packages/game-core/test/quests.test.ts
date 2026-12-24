@@ -65,8 +65,8 @@ test("un sort amélioré fait vraiment plus de dégâts", () => {
     const s = duel({ hero: { ...hero(), ranks: { tison: rank } } });
     return previewCast(s, content, "p1", "tison", { x: 7, y: 4 })![0]!;
   };
-  expect(damage(1)).toMatchObject({ damageMin: 13, damageMax: 16 });
-  expect(damage(3)).toMatchObject({ damageMin: 17, damageMax: 21 });
+  expect(damage(1)).toMatchObject({ damageMin: 13, damageMax: 14 });
+  expect(damage(3)).toMatchObject({ damageMin: 17, damageMax: 19 });
 });
 test("un ancien personnage perd les sorts des autres créatures, et leurs points lui sont rendus", () => {
   const old = {

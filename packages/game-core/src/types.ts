@@ -17,7 +17,11 @@ export type Rules = {
   burnDamage: number;
   burnTurns: number;
   slowMp: number;
+  /** Tours pendant lesquels une cible reste trempée ou ralentie pour les enchaînements. */
+  stateTurns: number;
+  /** Dégâts par case de poussée bloquée, et maximum d'un seul choc. */
   collisionDamage: number;
+  collisionMax: number;
   xpBonusPerExtraPlayer: number;
   maxLevel: number;
   xpPerLevel: number;
@@ -51,6 +55,8 @@ export type Effect = (
   | { type: "shield"; amount: number }
   | { type: "push"; cells: number }
   | { type: "burn" }
+  /** Trempe la cible : prépare un enchaînement. */
+  | { type: "soak" }
   /** PM retirés au prochain tour, sinon la valeur des règles. */
   | { type: "slow"; mp?: number | undefined }
   /** PM gagnés : tout de suite pour le lanceur, à son prochain tour pour un allié. */
@@ -58,6 +64,20 @@ export type Effect = (
   /** Pose un rocher sur une case libre, pour quelques tours de table. */
   | { type: "stone"; rounds: number }
 ) & { who?: Who | undefined };
+
+/**
+ * Enchaînement : ce que le sort gagne sur une cible déjà en feu, trempée ou ralentie.
+ * « cornered » : la poussée du sort bute sur un obstacle ; le choc est alors tout le bonus.
+ */
+export type Combo = {
+  on: "burning" | "soaked" | "slowed" | "cornered";
+  /** Dégâts en plus, en %. */
+  damage?: number | undefined;
+  /** Cases de poussée, à la place de celles du sort. */
+  push?: number | undefined;
+  /** Part des dégâts rendue au lanceur, à la place de celle du sort. */
+  lifesteal?: number | undefined;
+};
 
 export type Spell = {
   id: string;
@@ -77,6 +97,9 @@ export type Spell = {
   everyTurns?: number | undefined;
   /** Annoncé : les cases sont marquées maintenant, et frappées au début du tour suivant du lanceur. */
   windup?: boolean | undefined;
+  /** `false` : le sort passe par-dessus les obstacles et les combattants. */
+  sight?: boolean | undefined;
+  combo?: Combo | undefined;
   effects: Effect[];
 };
 
@@ -242,6 +265,9 @@ export type Unit = {
   /** PM perdus, puis gagnés, au prochain tour. */
   slowed: number;
   hasted: number;
+  /** Tours pendant lesquels un enchaînement peut encore profiter de cet état. */
+  soakTurns: number;
+  slowTurns: number;
   shield: number;
   talent: string | null;
   /** Coquille, en %, et tour à la fin duquel elle se referme si elle est brisée (0 sinon). */
@@ -281,7 +307,9 @@ export type CombatEvent =
   | { type: "healed"; unit: string; amount: number }
   | { type: "shielded"; unit: string; amount: number }
   | { type: "pushed"; unit: string; to: Pos }
-  | { type: "status"; unit: string; status: "burn" | "slow" | "haste" | "cracked" }
+  | { type: "status"; unit: string; status: "burn" | "soak" | "slow" | "haste" | "cracked" }
+  /** Le sort profite d'un enchaînement sur cette cible. */
+  | { type: "combo"; unit: string; spell: string }
   /** Une frappe annoncée, puis la frappe elle-même. */
   | { type: "marked" | "struck"; unit: string; spell: string; cells: Pos[] }
   | { type: "stone"; pos: Pos }
