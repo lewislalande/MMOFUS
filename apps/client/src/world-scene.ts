@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import type { Content, Pos, World, Zone } from "@mmo/game-core";
-import { doorOf, WALK_SPEED, zoneAt, WORLD_TICK_MS, walk } from "@mmo/game-core";
-import { AURA, CARE_REACH, TALK_REACH } from "@mmo/protocol";
+import type { Building, Content, Interior, Pos, World, Zone } from "@mmo/game-core";
+import { doorOf, WALK_SPEED, withGates, zoneAt, WORLD_TICK_MS, walk } from "@mmo/game-core";
+import { AURA, CARE_REACH, parsePlace, TALK_REACH } from "@mmo/protocol";
 import type { FightView, MoveInput, WorldView } from "@mmo/protocol";
 import { boardSpriteUrl, SCALE, SPRITE_IDS } from "./sprites.ts";
 import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
@@ -10,6 +10,8 @@ const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
 const LEVELS: Record<string, string> = { facile: "#a6e88c", moyenne: "#ffd35c", difficile: "#ff9a7a", "extrême": "#ff6f94" };
 /** Côté d'un morceau de carte, en tuiles : seuls ceux autour de l'écran sont peints et affichés. */
 const CHUNK = 16;
+/** Deux bâtiments de même sorte et de même taille ont le même dessin. */
+const artKey = (b: Building) => `b-${b.kind}-${b.w}-${b.h}`;
 type Body = { box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image[]; label: Phaser.GameObjects.Text; phase: number; x: number; y: number };
 export type Spot = { kind: "npc" | "building"; id: string };
 export type Link = { me: string; view: () => WorldView; send: (input: MoveInput) => void };
@@ -23,7 +25,20 @@ export class WorldScene extends Phaser.Scene {
   onSpots: (spots: Spot[]) => void = () => {};
   /** Lieu où l'on se trouve, s'il a un nom. */
   onZone: (zone: Zone | undefined) => void = () => {};
-  private world: World;
+  /** On vient de changer de lieu. */
+  onPlace: () => void = () => {};
+  /** Le lieu affiché, et le bâtiment où l'on se trouve. */
+  world: World;
+  building: Building | null = null;
+  private outside: World;
+  private interiors: Record<string, Interior>;
+  private interior: Interior | null = null;
+  private here = "";
+  private cleared = "";
+  /** Décor fixe du lieu, refait à chaque changement. */
+  private decor: Phaser.GameObjects.GameObject[] = [];
+  private gates = new Map<string, Phaser.GameObjects.Image[]>();
+  private built = 0;
   private content: Content;
   private ready: () => void;
   private link: Link | null = null;
@@ -47,9 +62,10 @@ export class WorldScene extends Phaser.Scene {
   private zone: string | undefined;
   private still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(world: World, content: Content, ready: () => void) {
+  constructor(world: World, interiors: Record<string, Interior>, content: Content, ready: () => void) {
     super("monde");
-    this.world = world;
+    this.world = this.outside = world;
+    this.interiors = interiors;
     this.content = content;
     this.ready = ready;
   }
@@ -58,7 +74,7 @@ export class WorldScene extends Phaser.Scene {
     const images: [string, string][] = [
       ...SPRITE_IDS.map((id): [string, string] => [id, boardSpriteUrl(id)]),
       ...Object.entries(PROPS).map(([id, p]): [string, string] => [id, p.src]),
-      ...this.world.buildings.map((b): [string, string] => [`b-${b.id}`, buildingArt(b).src]),
+      ...new Map([this.outside, ...Object.values(this.interiors).map((i) => i.world)].flatMap((w) => w.buildings).map((b) => [artKey(b), buildingArt(b).src])),
     ];
     await Promise.all(images.map(async ([id, src]) => {
       const img = new Image();
@@ -66,11 +82,7 @@ export class WorldScene extends Phaser.Scene {
       await img.decode();
       this.textures.addImage(id, img);
     }));
-    const { width, height } = this.world;
-    for (let y = 0; y < height; y += CHUNK) for (let x = 0; x < width; x += CHUNK) this.chunks.set(`${x / CHUNK},${y / CHUNK}`, { x, y, props: [], ground: null, shown: true });
-    this.addProps();
-    this.addNpcs();
-    this.cameras.main.setBounds(0, 0, width * TILE, height * TILE).setBackgroundColor("#3a2f45");
+    this.build();
     this.fit();
     this.scale.on("resize", () => this.fit());
     addEventListener("keydown", (e) => {
@@ -91,32 +103,91 @@ export class WorldScene extends Phaser.Scene {
     this.ready();
   }
 
+  /** Affiche un autre lieu : le monde, ou l'intérieur d'un bâtiment. */
+  private go(place: string, cleared: string) {
+    this.here = place;
+    this.cleared = cleared;
+    const { interior, building } = parsePlace(place);
+    this.interior = this.interiors[interior] ?? null;
+    this.building = this.interior ? this.outside.buildings.find((b) => b.id === building) ?? null : null;
+    this.world = this.interior ? withGates(this.interior, cleared.split(",")) : this.outside;
+    for (const o of this.decor) { this.tweens.killTweensOf(o); o.destroy(); }
+    this.decor = [];
+    for (const k of this.chunks.values()) { if (k.ground) { const key = k.ground.texture.key; k.ground.destroy(); this.textures.remove(key); } for (const p of k.props) p.destroy(); }
+    this.chunks.clear();
+    this.marks.clear();
+    this.gates.clear();
+    this.pending = [];
+    this.halt();
+    this.build();
+    this.near = this.aura = this.spots = this.zone = undefined;
+    this.onPlace();
+  }
+  private build() {
+    const { width, height } = this.world;
+    this.built++;
+    for (let y = 0; y < height; y += CHUNK) for (let x = 0; x < width; x += CHUNK) this.chunks.set(`${x / CHUNK},${y / CHUNK}`, { x, y, props: [], ground: null, shown: true });
+    this.addProps();
+    this.addNpcs();
+    this.cameras.main.setBackgroundColor(this.interior ? "#241a30" : "#3a2f45");
+    if (this.still) return;
+    const cam = this.cameras.main;
+    // Sans remise à zéro, le moteur dessine un voile transparent sur tout l'écran jusqu'au prochain fondu.
+    cam.once("camerafadeincomplete", () => cam.fadeEffect.reset());
+    cam.fadeIn(220, 20, 13, 28);
+  }
+  /** Un passage s'ouvre quand le groupe qui le gardait est vaincu. */
+  private openGates(cleared: string) {
+    this.cleared = cleared;
+    const done = cleared.split(",");
+    this.world = withGates(this.interior!, done);
+    for (const [group, images] of this.gates) {
+      if (!done.includes(group)) continue;
+      this.gates.delete(group);
+      this.tweens.add({ targets: images, alpha: 0, scaleY: 0.1, duration: this.still ? 1 : 700, onComplete: () => images.forEach((i) => i.destroy()) });
+    }
+  }
+  /** Centre l'image, sans montrer l'extérieur de la carte quand elle est plus grande que l'écran. */
+  private look(x: number, y: number) {
+    const cam = this.cameras.main, halfW = cam.width / cam.zoom / 2, halfH = cam.height / cam.zoom / 2;
+    const { width, height } = this.world, w = width * TILE, h = height * TILE;
+    const at = { x: w < halfW * 2 ? w / 2 : Phaser.Math.Clamp(x, halfW, w - halfW), y: h < halfH * 2 ? h / 2 : Phaser.Math.Clamp(y, halfH, h - halfH) };
+    cam.centerOn(at.x, at.y);
+    this.showChunks({ x: at.x / TILE, y: at.y / TILE });
+  }
+
   private addProps() {
     const place = (key: string, x: number, bottom: number, w: number, h: number) =>
       this.add.image(x, bottom, key).setOrigin(0.5, 1).setDisplaySize(w, h).setDepth(bottom);
     this.world.terrain.forEach((row, y) => row.forEach((t, x) => {
       const key = t === "tree" ? `tree-${variant(x, y, 2)}` : t === "deadTree" ? `dead-${variant(x, y, 2)}`
         : t === "ruin" ? `ruin-${variant(x, y, 3)}` : t === "rubble" ? "rubble" : t === "pine" || t === "fir" ? `pine-${variant(x, y, 2)}`
-          : t === "basalt" ? `basalt-${variant(x, y, 5) === 0 ? 1 : 0}` : t === "charred" ? `charred-${variant(x, y, 2)}` : t === "cliff" ? `cliff-${variant(x, y, 9) === 0 ? 2 : variant(x, y, 2)}` : t === "snowPine" ? `snowpine-${variant(x, y, 2)}` : t === "willow" ? `willow-${variant(x, y, 2)}` : t === "reed" ? `reed-${variant(x, y, 2)}` : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : null;
+          : t === "basalt" ? `basalt-${variant(x, y, 5) === 0 ? 1 : 0}` : t === "charred" ? `charred-${variant(x, y, 2)}` : t === "cliff" ? `cliff-${variant(x, y, 9) === 0 ? 2 : variant(x, y, 2)}` : t === "snowPine" ? `snowpine-${variant(x, y, 2)}` : t === "willow" ? `willow-${variant(x, y, 2)}` : t === "reed" ? `reed-${variant(x, y, 2)}` : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : (t === "wall" || t === "plateWall") && y === this.world.height - 1 ? `${t}-low` : INDOOR.has(t as string) ? t : null;
       if (!key) return;
       const p = PROPS[key]!;
-      const flip = t !== "ruin" && variant(y, x, 2) === 1;
-      const image = place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" || t === "cliff" || t === "basalt" ? 0 : 4), p.w, p.h).setFlipX(flip);
+      const flip = t !== "ruin" && !INDOOR.has(t as string) && variant(y, x, 2) === 1;
+      const image = place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" || t === "cliff" || t === "basalt" || t === "wall" || t === "plateWall" ? 0 : 4), p.w, p.h).setFlipX(flip);
       this.chunks.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)!.props.push(image);
     }));
+    const wall = this.world.terrain[0]![0] === "plateWall" ? "gate-plate" : "gate-wall";
+    for (const g of this.interior?.gates ?? []) {
+      if (this.cleared.split(",").includes(g.group)) continue;
+      const images = Array.from({ length: g.w }, (_, i) => place(wall, (g.x + i + 0.5) * TILE, (g.y + g.h) * TILE, PROPS[wall]!.w, PROPS[wall]!.h));
+      this.decor.push(...images);
+      this.gates.set(g.group, [...(this.gates.get(g.group) ?? []), ...images]);
+    }
     for (const b of this.world.buildings) {
       const art = buildingArt(b);
       const bottom = (b.y + b.h) * TILE;
-      place(`b-${b.id}`, (b.x + b.w / 2) * TILE, bottom, art.w, art.h);
-      if (b.name) this.text((b.x + b.w / 2) * TILE, bottom - art.h - 4, b.name, "#fff6dc", 17).setDepth(9000);
+      this.decor.push(place(artKey(b), (b.x + b.w / 2) * TILE, bottom, art.w, art.h));
+      if (b.name) this.decor.push(this.text((b.x + b.w / 2) * TILE, bottom - art.h - 4, b.name, "#fff6dc", 17).setDepth(9000));
     }
   }
 
   /** Peint et montre les morceaux autour de l'écran, cache les autres. Au plus un morceau hors écran peint par image. */
   private showChunks(center: Pos) {
     const cam = this.cameras.main, halfW = cam.width / cam.zoom / 2 / TILE, halfH = cam.height / cam.zoom / 2 / TILE;
-    // La caméra s'arrête aux bords de la carte.
-    const cx = Math.max(halfW, Math.min(this.world.width - halfW, center.x)), cy = Math.max(halfH, Math.min(this.world.height - halfH, center.y));
+    const cx = center.x, cy = center.y;
     let spare = 1;
     for (const [id, k] of this.chunks) {
       const near = (margin: number) => k.x < cx + halfW + margin && k.x + CHUNK > cx - halfW - margin && k.y < cy + halfH + margin && k.y + CHUNK > cy - halfH - margin;
@@ -124,10 +195,11 @@ export class WorldScene extends Phaser.Scene {
       if (!k.ground && (shown || (spare > 0 && near(CHUNK)))) {
         if (!shown) spare--;
         const side = CHUNK * TILE + 8;
-        const canvas = this.textures.createCanvas(`sol-${id}`, side, side)!;
+        const key = `sol-${this.built}-${id}`;
+        const canvas = this.textures.createCanvas(key, side, side)!;
         paintGround(canvas.getContext(), this.world, k.x, k.y, CHUNK);
         canvas.refresh();
-        k.ground = this.add.image(k.x * TILE, k.y * TILE, `sol-${id}`).setOrigin(0).setDepth(-1);
+        k.ground = this.add.image(k.x * TILE, k.y * TILE, key).setOrigin(0).setDepth(-1);
       }
       k.ground?.setVisible(shown);
       if (k.shown === shown) continue;
@@ -159,9 +231,17 @@ export class WorldScene extends Phaser.Scene {
     const mine = link?.view().players.get(link.me);
     if (mine) {
       this.now = this.before = { x: mine.x, y: mine.y };
-      this.cameras.main.centerOn(mine.x * TILE, mine.y * TILE);
-      this.showChunks(mine);
+      this.sync(mine);
+      this.look(mine.x * TILE, mine.y * TILE);
     }
+  }
+  /** Suit le lieu où le serveur place le joueur. */
+  private sync(mine: { place: string; x: number; y: number }) {
+    const cleared = this.link?.view().places?.get(mine.place)?.cleared ?? "";
+    if (mine.place !== this.here) {
+      this.go(mine.place, cleared);
+      this.now = this.before = { x: mine.x, y: mine.y };
+    } else if (cleared !== this.cleared) this.openGates(cleared);
   }
   /** Éclair blanc d'un voyage en capsule. */
   flash() { if (!this.still) this.cameras.main.flash(450, 220, 250, 255); }
@@ -191,6 +271,7 @@ export class WorldScene extends Phaser.Scene {
     const view = link?.view();
     const mine = view?.players.get(link!.me);
     if (!link || !view || !mine) return;
+    this.sync(mine);
     this.clock = Math.min(this.clock + delta, WORLD_TICK_MS * 5);
     while (this.clock >= WORLD_TICK_MS) {
       this.clock -= WORLD_TICK_MS;
@@ -209,17 +290,19 @@ export class WorldScene extends Phaser.Scene {
     const k = this.clock / WORLD_TICK_MS;
     const seen = new Set<string>();
     for (const [id, p] of view.players) {
-      const body = this.body(`p-${id}`, () => this.playerBody(p.name, p.creature, id === link.me, p));
+      if (p.place !== mine.place) continue;
+      const body = this.body(`p-${id}`, () => this.playerBody(p.creature, id === link.me, p));
       seen.add(`p-${id}`);
       const self = id === link.me;
       const at = self ? { x: this.before.x + (this.now.x - this.before.x) * k, y: this.before.y + (this.now.y - this.before.y) * k } : this.ease(body, p, delta);
       this.place(body, at, self ? this.walking : p.moving, delta);
       body.box.setAlpha(p.online ? 1 : 0.45);
-      const busy = p.fight !== "";
-      if (body.label.getData("busy") !== busy) body.label.setData("busy", busy).setText(busy ? `${p.name}\n(en combat)` : p.name);
+      const label = [p.name, p.title, p.fight ? "(en combat)" : ""].filter(Boolean).join("\n");
+      if (body.label.text !== label) body.label.setText(label);
     }
     let near: string | null = null, best = 2.6;
     for (const [id, g] of view.groups) {
+      if (g.place !== mine.place) continue;
       const body = this.body(`g-${id}`, () => this.groupBody(g.encounter, g));
       seen.add(`g-${id}`);
       const was = { x: body.x, y: body.y };
@@ -228,9 +311,10 @@ export class WorldScene extends Phaser.Scene {
       const far = Math.hypot(g.x - this.now.x, g.y - this.now.y);
       if (far < best) { best = far; near = g.encounter; }
     }
-    this.drawAuras(view.fights);
+    const fights = new Map([...view.fights].filter(([, f]) => f.place === mine.place));
+    this.drawAuras(fights);
     let aura: string | null = null, close = AURA;
-    if (!mine.fight) for (const [id, f] of view.fights) {
+    if (!mine.fight) for (const [id, f] of fights) {
       const far = Math.hypot(f.x - this.now.x, f.y - this.now.y);
       if (f.open && far <= close) { close = far; aura = id; }
     }
@@ -240,17 +324,16 @@ export class WorldScene extends Phaser.Scene {
     if (key !== this.spots) { this.spots = key; this.onSpots(spots); }
     for (const [id, b] of this.bodies) if (!seen.has(id)) { this.drop(b); this.bodies.delete(id); }
     const me = this.bodies.get(`p-${link.me}`)!;
-    this.cameras.main.centerOn(me.box.x, me.box.y - 20);
-    this.showChunks(this.now);
+    this.look(me.box.x, me.box.y - 20);
     if (near !== this.near) { this.near = near; this.onNear(near); }
-    const zone = zoneAt(this.world, this.now);
+    const zone = this.building ? { id: this.here, name: this.building.name, x: 0, y: 0, w: 0, h: 0, safe: this.world.groups.length === 0 } : zoneAt(this.world, this.now);
     if ((zone?.id ?? "") !== this.zone) { this.zone = zone?.id ?? ""; this.onZone(zone); }
   }
 
   private nearbySpots(): Spot[] {
     const all = [
       ...this.world.npcs.map((n) => ({ kind: "npc" as const, id: n.id, at: { x: n.x, y: n.y }, reach: TALK_REACH })),
-      ...this.world.buildings.map((b) => ({ kind: "building" as const, id: b.id, at: doorOf(b), reach: b.kind === "abandoned" ? TALK_REACH : CARE_REACH })),
+      ...this.world.buildings.map((b) => ({ kind: "building" as const, id: b.id, at: doorOf(b), reach: b.kind === "exit" ? 1.7 : b.interior ? TALK_REACH : CARE_REACH })),
     ].map((s) => ({ ...s, far: Math.hypot(s.at.x - this.now.x, s.at.y - this.now.y) }));
     return all.filter((s) => s.far <= s.reach).sort((a, b) => a.far - b.far).map(({ kind, id }) => ({ kind, id }));
   }
@@ -263,12 +346,13 @@ export class WorldScene extends Phaser.Scene {
   private addNpcs() {
     for (const n of this.world.npcs) {
       const x = n.x * TILE, y = n.y * TILE;
-      this.add.graphics().fillStyle(0x1c1426, 0.35).fillEllipse(x, y + 12, 74, 20).setDepth(y);
+      this.decor.push(this.add.graphics().fillStyle(0x1c1426, 0.35).fillEllipse(x, y + 12, 74, 20).setDepth(y));
       const art = this.sprite(n.sprite, x, y + 18, 104).setDepth(y + 12);
-      this.text(x, y - 80, n.name, "#c9f0b0", 17).setDepth(9000);
+      this.decor.push(art, this.text(x, y - 80, n.name, "#c9f0b0", 17).setDepth(9000));
       const disc = this.add.graphics().fillStyle(0xffd35c).fillCircle(0, 0, 19).lineStyle(4, 0x1c1426).strokeCircle(0, 0, 19);
       const sign = this.add.container(x, y - 126, [disc, this.text(0, 0, "", "#1c1426", 28).setOrigin(0.5).setStroke("#1c1426", 0)]).setDepth(9001).setVisible(false);
       this.marks.set(n.id, sign);
+      this.decor.push(sign);
       if (this.still) continue;
       this.tweens.add({ targets: art, scaleY: art.scaleY * 1.03, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
       this.tweens.add({ targets: sign, y: sign.y - 10, duration: 600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
@@ -339,11 +423,11 @@ export class WorldScene extends Phaser.Scene {
   private sprite(key: string, x: number, y: number, size: number) {
     return this.add.image(x, y, key).setOrigin(0.5, 0.92).setDisplaySize(size, size).setData("y", y);
   }
-  private playerBody(name: string, creature: string, self: boolean, at: Pos): Body {
+  private playerBody(creature: string, self: boolean, at: Pos): Body {
     const shadow = this.add.graphics().fillStyle(0x1c1426, 0.35).fillEllipse(0, 12, 42, 16);
     shadow.lineStyle(3, self ? 0xffd35c : 0x7fd8f5, 1).strokeEllipse(0, 12, 42, 16);
     const art = this.sprite(creature, 0, 17, creature === "cendrel" ? 84 : 70);
-    const label = this.text(0, 0, name, self ? "#ffe39a" : "#ffffff", 16).setData("up", creature === "cendrel" ? 60 : 50);
+    const label = this.text(0, 0, "", self ? "#ffe39a" : "#ffffff", 16).setData("up", creature === "cendrel" ? 60 : 50);
     return { box: this.add.container(0, 0, [shadow, art]), art: [art], label, phase: 0, x: at.x, y: at.y };
   }
   private groupBody(encounter: string, at: Pos): Body {
@@ -361,15 +445,18 @@ export class WorldScene extends Phaser.Scene {
   private drop(b: Body) { b.box.destroy(); b.label.destroy(); }
 }
 
+/** Décor des intérieurs : une image par sorte de case. */
+const INDOOR = new Set(["wall", "plateWall", "shelf", "table", "bed", "jar", "debris", "pillar", "eggs", "tank"]);
+
 /** Touches physiques : ZQSD sur un clavier français, WASD ailleurs. */
 const MOVES: Record<string, [number, number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-export function startWorld(parent: HTMLElement, world: World, content: Content): Promise<WorldScene> {
+export function startWorld(parent: HTMLElement, world: World, interiors: Record<string, Interior>, content: Content): Promise<WorldScene> {
   const dpr = Math.min(2, devicePixelRatio || 1);
   return new Promise((resolve) => {
-    const scene: WorldScene = new WorldScene(world, content, () => resolve(scene));
+    const scene: WorldScene = new WorldScene(world, interiors, content, () => resolve(scene));
     const game = new Phaser.Game({
       type: Phaser.AUTO, parent, banner: false, audio: { noAudio: true }, input: { keyboard: false }, scene,
       scale: { mode: Phaser.Scale.NONE, width: parent.clientWidth * dpr, height: parent.clientHeight * dpr, zoom: 1 / dpr },

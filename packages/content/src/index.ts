@@ -46,9 +46,10 @@ const effectSchema = z.union([
 const spellSchema = z.strictObject({
   id, name: z.string().min(1), element: id, ap: positive, minRange: count, maxRange: count,
   straightLine: z.boolean().default(false), area: z.enum(["single", "cross", "around"]).default("single"), radius: positive.default(1),
-  perTurn: positive.optional(), everyTurns: positive.optional(), effects: z.array(effectSchema).min(1),
+  perTurn: positive.optional(), everyTurns: positive.optional(), windup: z.boolean().optional(), effects: z.array(effectSchema).min(1),
 }).refine((s) => s.minRange <= s.maxRange, "minRange > maxRange")
   .refine((s) => s.area !== "around" || s.maxRange === 0, "une zone autour de soi se lance sur soi")
+  .refine((s) => !s.windup || s.area === "around", "une frappe annoncée est une zone autour de soi")
   .refine((s) => s.area === "single" || !s.effects.some((e) => e.type === "stone"), "un rocher vise une seule case");
 
 const creatureFields = {
@@ -57,11 +58,13 @@ const creatureFields = {
 };
 const creatureSchema = z.strictObject({ ...creatureFields, starters: z.array(id).min(1), learns: z.record(id, positive) });
 const monsterSchema = z.strictObject({
-  ...creatureFields, ai: z.enum(["melee", "ranged", "hunter"]), spells: z.array(id).min(1), xp: count, coins: count, ore: id.optional(),
+  ...creatureFields, ai: z.enum(["melee", "ranged", "hunter"]), spells: z.array(id).min(1), xp: count, coins: count, ore: id.optional(), ap: positive.optional(),
+  perPlayer: z.strictObject({ hp: positive, upTo: positive }).optional(), shell: z.int().min(1).max(50).optional(),
+  lines: z.strictObject({ start: z.string().min(1), cracked: z.string().min(1), ko: z.string().min(1) }).optional(),
 });
 const encounterSchema = z.strictObject({
   id, name: z.string().min(1), arena: id, level: positive, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile", "extrême"]),
-  gems: z.strictObject({ ids: z.array(id).min(1), chance: ratio }).optional(), quest: z.boolean().optional(),
+  gems: z.strictObject({ ids: z.array(id).min(1), chance: ratio }).optional(), extra: z.array(id).min(1).optional(), hint: z.string().min(1).optional(), quest: z.boolean().optional(),
 });
 const itemSchema = z.strictObject({ id, name: z.string().min(1), heal: positive, price: positive, max: positive });
 const gemSchema = z.strictObject({ id, name: z.string().min(1), stat: z.enum(["vitality", "power", "initiative", "resistance"]), points: positive, next: z.strictObject({ gem: id, ores: z.record(id, positive) }).optional() });
@@ -81,12 +84,13 @@ const questSchema = z.strictObject({
     z.strictObject({ type: z.literal("rooms"), building: id, encounters: z.array(id).min(1) }), z.strictObject({ type: z.literal("points") }),
     z.strictObject({ type: z.literal("center"), building: id }), z.strictObject({ type: z.literal("travel") }), z.strictObject({ type: z.literal("upgrade") }),
     z.strictObject({ type: z.literal("hunt"), monsters: z.array(id).min(1), loot: z.record(id, z.string().min(1)).optional() }),
+    z.strictObject({ type: z.literal("dungeon"), building: id, encounters: z.array(id).min(1) }),
     z.strictObject({ type: z.literal("shrine"), encounters: z.array(id).min(1), then: z.string().min(1) }),
     z.strictObject({ type: z.literal("boss"), encounter: id, loot: z.string().min(1).optional(), hidden: z.boolean().optional() }),
   ]),
-  reward: z.strictObject({ xp: count, berries: count, coins: count, bracelet: z.boolean().optional(), gems: z.array(id).optional() }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
+  reward: z.strictObject({ xp: count, berries: count, coins: count, bracelet: z.boolean().optional(), gems: z.array(id).optional(), title: z.string().min(1).optional() }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
 });
-const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house", "forest", "cave", "lake", "mountain", "volcano"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
+const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house", "forest", "cave", "lake", "mountain", "volcano", "incubator"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
 
 function index<T extends { id: string }>(kind: string, items: T[]): Record<string, T> {
   const out: Record<string, T> = {};
@@ -167,10 +171,11 @@ export function loadContent(raw: RawContent = rawContent): Content {
   }
   for (const e of Object.values(content.encounters)) {
     known(content.arenas, e.arena, e.name);
+    e.extra?.forEach((m) => known(content.monsters, m, e.name));
     e.gems?.ids.forEach((g) => known(content.gems, g, e.name));
     e.monsters.forEach((m) => known(content.monsters, m, e.name));
     if (e.monsters.length > r.maxMonsters) throw new Error(`${e.name} : trop de monstres`);
   }
   return content;
 }
-export { loadWorld } from "./world.ts";
+export { loadInteriors, loadWorld } from "./world.ts";

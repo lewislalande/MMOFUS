@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await server.gracefullyShutdown(false); });
 test("centre débloqué, voyage en capsule, chasse, et réveil dans la forêt après une défaite", async () => {
-  const { room, me, last, far, meet, play, hero } = await enter(25700, "Kelly", content, world);
+  const { room, me, last, far, meet, play, hero, walk, go } = await enter(25700, "Kelly", content, world);
 
   // Personne ne sait encore se servir de la capsule, et Ormeau est loin.
   room.send("travel", "soin");
@@ -35,9 +35,21 @@ test("centre débloqué, voyage en capsule, chasse, et réveil dans la forêt ap
   Object.assign(npc("ormeau"), start);
   room.send("quest", { id: "foret", action: "accept" });
   await until(() => hero().quests.foret !== undefined, "quête de la forêt");
+  // Le bassin est à l'intérieur : dehors, se soigner ne fait rien.
+  room.send("heal", null);
+  await wait(100);
+  expect(hero().centers).toEqual([]);
+  await go("enter", "soin-foret");
+  room.send("heal", null);
+  await wait(100);
+  expect(hero().centers).toEqual([]);
+  await walk({ x: 7, y: 4.5 });
   room.send("heal", null);
   await until(() => hero().centers.includes("soin-foret"), "centre débloqué");
   expect(hero().hp).toBe(60);
+  await walk({ x: 7, y: 8.3 });
+  await go("exit");
+  await walk(start, 0.3);
   Object.assign(npc("leuchanceu"), start);
   room.send("quest", { id: "foret", action: "finish" });
   room.send("quest", { id: "capsule", action: "accept" });

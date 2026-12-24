@@ -1,7 +1,7 @@
 [
   { "id": "epineux", "name": "Épineux", "element": "plante", "hp": 32, "initiative": 10, "power": 0, "mp": 4, "resistances": {}, "ai": "melee", "spells": ["racines", "griffe-ronce"], "xp": 25, "coins": 4 },
   { "id": "crapierre", "name": "Crapierre", "element": "roche", "hp": 28, "initiative": 6, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou", "eboulis"], "xp": 30, "coins": 5 },
-  { "id": "gouttelin", "name": "Gouttelin", "element": "eau", "hp": 24, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["rosee", "crachin"], "xp": 30, "coins": 5 },
+  { "id": "gouttelin", "name": "Gouttelin", "element": "eau", "hp": 20, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["rosee", "crachin"], "xp": 30, "coins": 5 },
   { "id": "jeune-epineux", "name": "Jeune Épineux", "element": "plante", "hp": 18, "initiative": 5, "power": 0, "resistances": {}, "ai": "melee", "spells": ["griffe-ronce"], "xp": 10, "coins": 2 },
   { "id": "jeune-crapierre", "name": "Jeune Crapierre", "element": "roche", "hp": 16, "initiative": 4, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-caillou"], "xp": 10, "coins": 2 },
   { "id": "bourdouce", "name": "Bourdouce", "element": "plante", "hp": 26, "initiative": 11, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["poudre-moussue"], "xp": 28, "coins": 5 },
@@ -19,5 +19,10 @@
   { "id": "fumeron", "name": "Fumeron", "element": "feu", "hp": 31, "initiative": 9, "power": 0, "resistances": { "plante": -20 }, "ai": "ranged", "spells": ["jet-vapeur", "bouffee-ardente"], "xp": 60, "coins": 11 },
   { "id": "scorille", "name": "Scorille", "element": "roche", "hp": 42, "initiative": 6, "power": 0, "resistances": {}, "ai": "melee", "spells": ["poing-scorie", "eclat-scorie"], "xp": 60, "coins": 11 },
   { "id": "phalumine", "name": "Phalumine", "element": "feu", "hp": 30, "initiative": 15, "power": 0, "mp": 5, "resistances": { "plante": -20 }, "ai": "hunter", "spells": ["ailes-braise"], "xp": 60, "coins": 11 },
-  { "id": "magmastodonte", "name": "Magmastodonte", "element": "feu", "hp": 180, "initiative": 7, "power": 0, "resistances": { "plante": -30, "feu": -10, "eau": -5 }, "ai": "melee", "spells": ["coup-defenses", "souffle-lave", "pietinement"], "xp": 300, "coins": 90 }
+  { "id": "magmastodonte", "name": "Magmastodonte", "element": "feu", "hp": 165, "initiative": 7, "power": 0, "resistances": { "plante": -30, "feu": -10, "eau": -5 }, "ai": "melee", "spells": ["coup-defenses", "souffle-lave", "pietinement"], "xp": 300, "coins": 90 },
+  { "id": "ecloson-coquille", "name": "Écloson têtu", "element": "roche", "hp": 14, "initiative": 8, "power": 0, "ap": 3, "mp": 4, "resistances": {}, "ai": "melee", "spells": ["coup-bec-eclos"], "xp": 20, "coins": 4, "perPlayer": { "hp": 11, "upTo": 8 } },
+  { "id": "ecloson-cracheur", "name": "Écloson cracheur", "element": "eau", "hp": 14, "initiative": 11, "power": 0, "ap": 3, "resistances": {}, "ai": "ranged", "spells": ["crachat-tiede"], "xp": 20, "coins": 4, "perPlayer": { "hp": 11, "upTo": 8 } },
+  { "id": "ecloson-couveur", "name": "Écloson couveur", "element": "plante", "hp": 14, "initiative": 6, "power": 0, "ap": 3, "resistances": {}, "ai": "ranged", "spells": ["couvee"], "xp": 20, "coins": 4, "perPlayer": { "hp": 11, "upTo": 8 } },
+  { "id": "veilleur", "name": "Le Veilleur Fêlé", "element": "roche", "hp": 80, "initiative": 5, "power": 0, "ap": 4, "mp": 2, "resistances": { "feu": -20 }, "ai": "melee", "spells": ["coup-sourd", "onde"], "xp": 100, "coins": 40, "perPlayer": { "hp": 95, "upTo": 8 }, "shell": 50,
+    "lines": { "start": "Personne… ne touche… aux œufs.", "cracked": "Froid… il fait… froid…", "ko": "Je me souviens… de ta coquille. Veille un peu… à ma place." } }
 ]

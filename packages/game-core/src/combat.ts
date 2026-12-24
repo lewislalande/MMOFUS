@@ -23,7 +23,7 @@ function talentOf<T extends TalentEffect["type"]>(content: Content, unit: Unit, 
 
 // ---------- Préparation ----------
 
-export function createCombat(content: Content, setup: { arena: string; monsters: string[]; seed: number; level?: number }): CombatState {
+export function createCombat(content: Content, setup: { arena: string; monsters: string[]; seed: number; level?: number; players?: number }): CombatState {
   const arena = content.arenas[setup.arena];
   if (!arena) throw new Error(`Arène inconnue : ${setup.arena}`);
   if (setup.monsters.length < 1 || setup.monsters.length > content.rules.maxMonsters) {
@@ -32,18 +32,19 @@ export function createCombat(content: Content, setup: { arena: string; monsters:
   const { rules } = content;
   const level = setup.level ?? 1;
   const state: CombatState = {
-    level, arena, phase: "preparation", units: [], stones: [], order: [], turnIndex: 0, round: 0, rng: setup.seed >>> 0, winner: null,
+    level, arena, phase: "preparation", units: [], stones: [], marks: [], order: [], turnIndex: 0, round: 0, rng: setup.seed >>> 0, winner: null,
   };
   const starts = [...arena.monsterStarts];
   setup.monsters.forEach((id, i) => {
     const m = content.monsters[id];
     if (!m) throw new Error(`Monstre inconnu : ${id}`);
-    const hp = Math.round(m.hp * (1 + rules.monsterHpPerLevel * (level - 1)));
-    const mp = m.mp ?? rules.mp;
+    const more = m.perPlayer ? m.perPlayer.hp * (Math.min(setup.players ?? 1, m.perPlayer.upTo) - 1) : 0;
+    const hp = Math.round((m.hp + more) * (1 + rules.monsterHpPerLevel * (level - 1)));
+    const mp = m.mp ?? rules.mp, ap = m.ap ?? rules.ap;
     const [pos] = starts.splice(randomInt(state, 0, starts.length - 1), 1);
     state.units.push({
       ...newUnit(`m${i + 1}`, m.name, "monsters", pos!, content),
-      monsterId: id, element: m.element, hp, maxHp: hp, mp, maxMp: mp, initiative: m.initiative,
+      monsterId: id, element: m.element, hp, maxHp: hp, ap, maxAp: ap, mp, maxMp: mp, shell: m.shell ?? 0, initiative: m.initiative,
       power: m.power + rules.monsterPowerPerLevel * (level - 1), resistances: m.resistances, spells: [...m.spells], ready: true,
     });
   });
@@ -52,9 +53,9 @@ export function createCombat(content: Content, setup: { arena: string; monsters:
 
 function newUnit(id: string, name: string, side: Side, pos: Pos, content: Content): Unit {
   return {
-    id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
+    id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, maxAp: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
     initiative: 0, power: 0, resistances: {}, spells: [], ranks: {}, ready: false, left: false, turns: 0, casts: {},
-    burnTurns: 0, slowed: 0, hasted: 0, shield: 0, talent: null,
+    burnTurns: 0, slowed: 0, hasted: 0, shield: 0, talent: null, shell: 0, cracked: 0,
   };
 }
 
@@ -131,7 +132,7 @@ function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
     const unit = currentUnit(s)!;
     if (isActive(unit)) {
       unit.turns++;
-      unit.ap = content.rules.ap;
+      unit.ap = unit.maxAp;
       unit.mp = Math.max(0, unit.maxMp + unit.hasted - unit.slowed);
       unit.slowed = unit.hasted = 0;
       // Un bouclier dure jusqu'au tour suivant ; celui du début de combat protège aussi pendant le premier.
@@ -145,6 +146,12 @@ function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
         hurt(unit, content.rules.burnDamage, "burn", events);
         checkEnd(s, events);
       }
+      for (const mark of s.marks.filter((m) => m.unit === unit.id && isActive(unit))) {
+        s.marks = s.marks.filter((m) => m !== mark);
+        events.push({ type: "struck", unit: unit.id, spell: mark.spell, cells: mark.cells });
+        strike(s, content, unit, content.spells[mark.spell]!, mark.cells, events);
+        checkEnd(s, events);
+      }
       if (s.phase !== "active" || isActive(unit)) return;
     }
     advance(s);
@@ -152,6 +159,9 @@ function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
 }
 
 function advance(s: CombatState) {
+  // La coquille brisée se referme à la fin du tour suivant.
+  const unit = currentUnit(s);
+  if (unit && unit.cracked > 0 && unit.turns >= unit.cracked) unit.cracked = 0;
   s.turnIndex++;
   if (s.turnIndex >= s.order.length) {
     s.turnIndex = 0;
@@ -214,6 +224,8 @@ export function leaveCombat(s: CombatState, content: Content, unitId: string): R
 
 /** Sans aucun joueur debout, les monstres gagnent, même si tout le monde tombe ensemble. */
 function checkEnd(s: CombatState, events: CombatEvent[]) {
+  // Une frappe annoncée disparaît avec son lanceur.
+  s.marks = s.marks.filter((m) => isActive(findUnit(s, m.unit)!));
   const alive = activeUnits(s);
   const winner: Side | null = !alive.some((u) => u.side === "players") ? "monsters"
     : !alive.some((u) => u.side === "monsters") ? "players" : null;
@@ -277,8 +289,17 @@ function resolveCast(
     s.stones.push({ x: target.x, y: target.y, until: s.round + effect.rounds });
     events.push({ type: "stone", pos: { x: target.x, y: target.y } });
   }
+  if (spell.windup) {
+    const cells = affectedCells(spell, target).filter((c) => isWalkable(terrain(s), c));
+    s.marks.push({ unit: caster.id, spell: spell.id, cells });
+    events.push({ type: "marked", unit: caster.id, spell: spell.id, cells });
+  } else strike(s, content, caster, spell, affectedCells(spell, target), events);
+}
+
+/** Applique un sort à tous ceux qui se tiennent sur ces cases. */
+function strike(s: CombatState, content: Content, caster: Unit, spell: Spell, cells: Pos[], events: CombatEvent[]) {
   // Les cibles sont fixées avant les effets : une poussée ne change pas qui est touché.
-  const targets = affectedCells(spell, target).map((c) => unitAt(s, c)).filter((u) => u !== undefined);
+  const targets = cells.map((c) => unitAt(s, c)).filter((u) => u !== undefined);
   for (const unit of targets) {
     for (const effect of spell.effects) {
       if (isActive(unit) && concerns(effect, caster, unit)) applyEffect(s, content, caster, unit, spell, effect, events);
@@ -342,7 +363,8 @@ export function affinity(content: Content, attack: string, defense: string): num
 }
 
 export function computeDamage(content: Content, caster: Unit, target: Unit, element: string, base: number): number {
-  const resistance = Math.min(target.resistances[element] ?? 0, content.rules.maxResistance);
+  const shell = target.cracked > 0 ? 0 : target.shell;
+  const resistance = Math.min((target.resistances[element] ?? 0) + shell, content.rules.maxResistance);
   const native = caster.element === element ? content.rules.nativeBonus : 1;
   const rage = talentOf(content, caster, "rage");
   const fury = rage && caster.hp < caster.maxHp * rage.below ? 1 + rage.percent / 100 : 1;
@@ -383,5 +405,10 @@ function push(s: CombatState, content: Content, caster: Unit, target: Unit, cell
     moved++;
   }
   if (moved > 0) events.push({ type: "pushed", unit: target.id, to: { ...target.pos } });
-  if (moved < cells) hurt(target, (cells - moved) * content.rules.collisionDamage, "collision", events);
+  if (moved === cells) return;
+  hurt(target, (cells - moved) * content.rules.collisionDamage, "collision", events);
+  if (target.shell > 0 && isActive(target)) {
+    if (target.cracked === 0) events.push({ type: "status", unit: target.id, status: "cracked" });
+    target.cracked = target.turns + 1;
+  }
 }

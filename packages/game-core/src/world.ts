@@ -1,17 +1,21 @@
 import type { Pos } from "./types.ts";
 import { randomInt, nextRandom } from "./rng.ts";
 
-export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house" | "capsule" | "bench" | "statue"; name: string; x: number; y: number; w: number; h: number;
+/** Bâtiments du monde, puis ce que l'on trouve à l'intérieur. */
+export type BuildingKind = "temple" | "care" | "shop" | "abandoned" | "house" | "capsule" | "bench" | "statue" | "dungeon" | "exit" | "basin" | "altar" | "nest" | "hearth";
+export type Building = { id: string; kind: BuildingKind; name: string; x: number; y: number; w: number; h: number;
   /** Centre de soin ouvert à tous dès le départ. */
   open?: boolean | undefined;
   /** Pour une capsule : le centre de soin qu'elle dessert. */
   center?: string | undefined;
+  /** Intérieur où mène sa porte. */
+  interior?: string | undefined;
 };
 /** Partie nommée de la carte. La première qui contient un point l'emporte. */
 export type Zone = { id: string; name: string; x: number; y: number; w: number; h: number; /** Les monstres n'y entrent pas. */ safe: boolean };
 export type Npc = { id: string; name: string; sprite: string; /** Métier, puis où le trouver, pour les textes d'aide. */ role?: string | undefined; place?: string | undefined; x: number; y: number; /** Objets vendus. */ sells?: string[]; idle: string[] };
 export type GroupSpawn = { id: string; encounter: string; x: number; y: number; radius: number };
-export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave" | "shore" | "sand" | "water" | "willow" | "reed" | "fog" | "scree" | "snow" | "cliff" | "snowPine" | "fir" | "ash" | "lava" | "basalt" | "charred";
+export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave" | "shore" | "sand" | "water" | "willow" | "reed" | "fog" | "scree" | "snow" | "cliff" | "snowPine" | "fir" | "ash" | "lava" | "basalt" | "charred" | "plank" | "tile" | "rug" | "wall" | "shelf" | "table" | "bed" | "jar" | "debris" | "pillar" | "plate" | "plateWall" | "eggs" | "tank";
 
 /** Coordonnées en tuiles ; une position est le point au sol d'un personnage. */
 export type World = {
@@ -29,17 +33,42 @@ export type World = {
   npcs: Npc[];
 };
 
+/** Passage fermé tant que ce groupe de monstres n'est pas vaincu. */
+export type Gate = { x: number; y: number; w: number; h: number; group: string };
+/** Intérieur d'un bâtiment : une petite carte à part. */
+export type Interior = {
+  id: string;
+  world: World;
+  gates: Gate[];
+  /** Une copie par joueur, ou par groupe de joueurs. Absent : le même lieu pour tous. */
+  private?: "player" | "party" | undefined;
+  /** Quête à avoir acceptée pour entrer. */
+  needs?: string | undefined;
+  /** Combats sans chronomètre, avec des conseils. */
+  calm?: boolean | undefined;
+  /** Après une défaite, on se réveille à l'entrée, à l'intérieur. */
+  stay?: boolean | undefined;
+  /** Les combats s'adaptent au nombre de joueurs présents. */
+  scale?: boolean | undefined;
+};
+/** Copie d'une carte, avec ses passages encore fermés. `cleared` : groupes vaincus. */
+export function withGates(i: Interior, cleared: Iterable<string>): World {
+  const done = new Set(cleared), solid = i.world.solid.map((row) => [...row]);
+  for (const g of i.gates) if (!done.has(g.group)) for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) solid[y]![x] = true;
+  return { ...i.world, solid };
+}
+
 export const WORLD_TICK_MS = 50;
 export const WALK_SPEED = 5;
 export const GROUP_SPEED = 1.2;
 /** Demi-largeur du corps au sol. */
 export const BODY = 0.3;
 
-const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave", "shore", "sand", "scree", "snow", "ash"]);
+const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave", "shore", "sand", "scree", "snow", "ash", "plank", "tile", "rug", "plate"]);
 export const isSolidTerrain = (t: Terrain) => !WALKABLE.has(t);
 
-/** Devant la porte d'un bâtiment. */
-export const doorOf = (b: Building): Pos => ({ x: b.x + b.w / 2, y: b.y + b.h + 0.5 });
+/** Devant la porte d'un bâtiment, ou devant un meuble. Une sortie percée dans le mur du bas s'aborde par le haut. */
+export const doorOf = (b: Building): Pos => ({ x: b.x + b.w / 2, y: b.kind === "exit" && b.y > 0 ? b.y - 0.5 : b.y + b.h + 0.5 });
 
 const inside = (z: Zone, p: Pos, margin = 0) =>
   p.x > z.x - margin && p.x < z.x + z.w + margin && p.y > z.y - margin && p.y < z.y + z.h + margin;

@@ -8,6 +8,8 @@ import { expect } from "vitest";
 import { rusher } from "../../../tools/bots.ts";
 
 export const SECRET = "secret-de-test";
+/** Un pas toutes les 60 ms : pas plus vite que le serveur, sinon les pas s'accumulent et le robot tourne autour de sa cible. */
+export const STEP = 60;
 export const wait = (ms: number) => new Promise((d) => setTimeout(d, ms));
 export async function until(ok: () => boolean, what: string) {
   for (let i = 0; i < 300; i++) { if (ok()) return; await wait(20); }
@@ -28,14 +30,29 @@ export async function enter(port: number, name: string, content: Content, world:
     room, me, last,
     hero: () => hero!,
     far: (p: { x: number; y: number }) => Math.hypot(me().x - p.x, me().y - p.y),
+    /** Marche tout droit vers un point, jusqu'à en être assez près. */
+    async walk(to: { x: number; y: number }, reach = 0.5) {
+      for (let i = 0; i < 400; i++) {
+        const d = { x: to.x - me().x, y: to.y - me().y }, l = Math.hypot(d.x, d.y);
+        if (l <= reach) return;
+        room.send("move", { seq: ++seq, x: d.x / l, y: d.y / l });
+        await wait(STEP);
+      }
+      throw new Error("Arrivée impossible");
+    },
+    async go(message: "enter" | "exit", building?: string) {
+      const before = me().place;
+      room.send(message, building ?? null);
+      await until(() => me().place !== before, `${message} ${building ?? ""}`);
+    },
     /** Marche tout droit vers un groupe et lance le combat. */
-    async meet(index = 0) {
+    async meet(target: number | { x: number; y: number } = 0) {
       fight = null;
       for (let i = 0; i < 400 && !last(); i++) {
-        const g = world.groups[index]!, d = { x: g.x - me().x, y: g.y - me().y }, l = Math.hypot(d.x, d.y);
+        const g = typeof target === "number" ? world.groups[target]! : target, d = { x: g.x - me().x, y: g.y - me().y }, l = Math.hypot(d.x, d.y);
         // Arrivé pendant la protection de 3 secondes : on piétine, car seul un joueur qui bouge lance un combat.
         room.send("move", { seq: ++seq, ...(l < 0.4 ? { x: i % 2 ? 1 : -1, y: 0 } : { x: d.x / l, y: d.y / l }) });
-        await wait(40);
+        await wait(STEP);
       }
       expect(last()).not.toBeNull();
       room.send("fight", { type: "ready" });
@@ -43,7 +60,7 @@ export async function enter(port: number, name: string, content: Content, world:
     },
     /** Joue chaque tour jusqu'à la fin. */
     async play() {
-      for (let i = 0; i < 60 && !last()!.outcome; i++) {
+      for (let i = 0; i < 200 && !last()!.outcome; i++) {
         await until(() => last()!.outcome !== undefined || last()!.state.order[last()!.state.turnIndex] === last()!.you, "mon tour");
         if (last()!.outcome) break;
         const u = last()!, s: CombatState = structuredClone({ ...u.state, arena: content.arenas[u.state.arena]!, rng: 0 });

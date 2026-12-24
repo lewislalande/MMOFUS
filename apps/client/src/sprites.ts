@@ -350,6 +350,72 @@ const SVGS: Record<string, string> = {
     <path d="M85 66l7 0-3 4z" fill="#c9677a" stroke="#3b2a24" stroke-width="2.5"/><path d="M89 71v4M82 77c3 2 5 1 7-2 2 3 4 4 7 2" stroke="#3b2a24" stroke-width="2.5" fill="none"/>
     <path d="M50 70l-10 2M51 75l-9 5" stroke="#3b2a24" stroke-width="2"/><ellipse cx="62" cy="69" rx="5" ry="3" fill="#f0a08a"/>
     <path d="M66 51l12-5M101 50l-10-4" stroke="#3b2a24" stroke-width="3.5"/>`),
+  // Écloson têtu : une jeune créature encore à moitié dans sa coquille
+  "ecloson-coquille": svg(`
+    <g stroke="#3a2f38" stroke-width="4">
+      <path d="M46 108l-6 12h16l4-9zM74 110l4 10h16l-8-13z" fill="#d98a3c"/>
+      <path d="M30 84c0-20 14-32 34-32s34 12 34 32c0 18-12 28-34 28S30 102 30 84z" fill="#c9a37a"/>
+      <path d="M26 78l12 8 10-10 14 12 14-12 12 10 14-8c2 22-12 36-38 36S24 100 26 78z" fill="#f4ead2"/>
+      <path d="M36 48c0-18 12-28 28-28s28 10 28 28l-10-8-9 10-9-11-10 11-8-10z" fill="#f4ead2"/>
+      <path d="M38 54c0-10 10-16 26-16s26 6 26 16-10 16-26 16-26-6-26-16z" fill="#dcbb93"/>
+      <path d="M57 58h14l-7 9z" fill="#e8a03c"/>
+    </g>
+    ${eye(50, 52, "#6a4a2a", 5.6)}${eye(78, 52, "#6a4a2a", 5.6)}<path d="M41 42l13 5M87 42l-13 5" stroke="#3a2f38" stroke-width="4"/>
+    <path d="M54 26l5 8M80 96l-7 9M42 98l6-6" stroke="#c98a45" stroke-width="3.5"/><path d="M92 90l5 7M34 62l5 4" stroke="#e05bd0" stroke-width="3"/>`),
+  // Écloson cracheur : bec ouvert, gorge pleine
+  "ecloson-cracheur": svg(`
+    <g stroke="#26323f" stroke-width="4">
+      <path d="M46 108l-6 12h16l4-9zM74 110l4 10h16l-8-13z" fill="#d98a3c"/>
+      <path d="M32 82c0-22 12-38 32-38s34 16 34 38c0 18-12 30-34 30S32 100 32 82z" fill="#7fb8c4"/>
+      <path d="M28 84l12 6 9-9 13 11 14-11 11 9 13-6c0 18-12 30-36 30S28 102 28 84z" fill="#f4ead2"/>
+      <path d="M38 40c0-14 12-22 27-22s27 9 27 23c0 13-12 21-27 21S38 54 38 40z" fill="#9ccfd8"/>
+      <path d="M42 26c4-12 12-16 24-16s18 6 22 16l-9-4-7 7-8-8-8 8-6-7z" fill="#f4ead2"/>
+      <path d="M88 32l30-2-12 13 12 11-30-1c-6-5-6-16 0-21z" fill="#e8a03c"/><path d="M92 38h16l-5 5 5 5H92c-3-3-3-8 0-10z" fill="#8c2f3f"/>
+    </g>
+    ${eye(72, 34, "#2f6f86", 6)}<path d="M62 24l15 6" stroke="#26323f" stroke-width="4"/>
+    <circle cx="120" cy="62" r="4.5" fill="#6fd0e8" stroke="#26323f" stroke-width="2.5"/>
+    <path d="M48 98l6-7M78 96l6 8M54 14l4 7" stroke="#c98a45" stroke-width="3.5"/><path d="M40 70l6 5" stroke="#e05bd0" stroke-width="3"/>`),
+  // Écloson couveur : il réchauffe les autres
+  "ecloson-couveur": svg(`
+    <g stroke="#2f3a28" stroke-width="4">
+      <path d="M46 108l-6 12h16l4-9zM74 110l4 10h16l-8-13z" fill="#d98a3c"/>
+      <path d="M34 62C16 58 6 70 8 88c12 6 24 2 30-8zM94 62c18-4 28 8 26 26-12 6-24 2-30-8z" fill="#8fb868"/>
+      <path d="M30 80c0-20 14-34 34-34s34 14 34 34c0 20-12 32-34 32S30 100 30 80z" fill="#a6c97c"/>
+      <path d="M42 86c0-10 8-16 22-16s22 6 22 16-8 18-22 18-22-8-22-18z" fill="#eef0c8"/>
+      <path d="M40 42c0-14 10-22 24-22s24 8 24 22-10 20-24 20-24-6-24-20z" fill="#b8d88c"/>
+      <path d="M38 36c2-18 12-26 26-26s24 8 26 26l-10-7-8 9-8-10-8 10-8-9z" fill="#f4ead2"/>
+      <path d="M58 48h12l-6 8z" fill="#e8a03c"/>
+      <ellipse cx="64" cy="90" rx="9" ry="12" fill="#ffd9a0"/>
+    </g>
+    <path d="M46 44c3-3 8-3 11 0M71 44c3-3 8-3 11 0" stroke="#2f3a28" stroke-width="4" fill="none"/><ellipse cx="46" cy="52" rx="4" ry="2.5" fill="#f0a08a"/><ellipse cx="82" cy="52" rx="4" ry="2.5" fill="#f0a08a"/>
+    <path d="M56 16l4 8M61 84l4 6-3 6" stroke="#c98a45" stroke-width="3.5" fill="none"/><path d="M36 92l6 5" stroke="#e05bd0" stroke-width="3"/>`),
+  // Le Veilleur Fêlé : gardien de pierre et de coquille, une lueur qui vacille à l'intérieur
+  veilleur: svg(`<g transform="translate(5 3) scale(.92)">
+    <g stroke="#1f1f2a" stroke-width="4">
+      <path d="M36 98l-6 22h26l2-20zM72 100l2 20h26l-6-22z" fill="#5f6472"/>
+      <path d="M24 58C8 60 0 78 4 100l-2 14 22 4 6-14c-2-14 0-26 8-34zM104 58c16 2 24 20 20 42l2 14-22 4-6-14c2-14 0-26-8-34z" fill="#737987"/>
+      <path d="M22 74C22 34 38 6 64 6s42 28 42 68c0 24-16 36-42 36S22 98 22 74z" fill="#d9d2c0"/>
+      <path d="M22 74c0-10 1-20 4-30l14 10 12-12 14 12 14-12 12 10 10-8c3 9 4 19 4 30 0 24-16 36-42 36S22 98 22 74z" fill="#8a90a0"/>
+      <path d="M38 40c0-12 10-20 26-20s26 8 26 20c0 10-10 16-26 16s-26-6-26-16z" fill="#2a2636"/>
+    </g>
+    <ellipse cx="53" cy="38" rx="6" ry="7.5" fill="#ffe08a"/><ellipse cx="75" cy="38" rx="6" ry="7.5" fill="#ff9a4a"/><path d="M50 38h6M72 38h6" stroke="#2a2636" stroke-width="3"/>
+    <path d="M66 6l-6 12 8 8M88 24l8 10-6 8M46 62l10 12-8 12 12 14M56 74l12 4M84 66l-6 14 10 8-6 14" stroke="#1f1f2a" stroke-width="4.5" fill="none"/><path d="M46 62l10 12-8 12 12 14M56 74l12 4M84 66l-6 14 10 8-6 14" stroke="#ffb060" stroke-width="2.2" fill="none"/>
+    <path d="M12 84l8 4M116 84l-8 4M10 100l10 2M118 100l-10 2" stroke="#5f6472" stroke-width="4"/>
+    <path d="M30 88c6 4 10 4 16 0M84 96c5 3 9 3 14 0" stroke="#6fa04c" stroke-width="5" fill="none"/><path d="M34 60l6 8M98 58l-5 8" stroke="#ec7fe0" stroke-width="3.5"/></g>`),
+  // Vieux blaireau carrier, pioche sur l'épaule
+  hask: svg(`
+    <g stroke="#26222a" stroke-width="4">
+      <path d="M92 118L112 40" stroke-width="10"/><path d="M92 118L112 40" stroke="#a8703f" stroke-width="5"/><path d="M88 44c8-14 26-18 38-8-8 0-14 4-18 12-6-2-12-4-20-4z" fill="#9aa0ae"/>
+      <path d="M30 116c-6-26 4-48 30-48s36 20 32 48c-14 8-50 8-62 0z" fill="#6a6470"/><path d="M42 116c-2-18 4-30 18-30s22 10 20 30c-10 4-30 4-38 0z" fill="#2f2b34"/>
+      <path d="M30 58c0-18 14-30 34-30 18 0 32 12 34 28 0 14-14 24-34 24S30 74 30 58z" fill="#f0ece4"/>
+      <path d="M36 44c4-10 14-15 24-15-2 14-8 30-20 38-8-6-8-16-4-23zM74 30c10 2 18 8 22 18-2 8-8 14-16 18-6-10-8-24-6-36z" fill="#2f2b34"/>
+      <path d="M34 38c-8-2-10-10-4-15 7-2 12 2 13 9zM88 34c2-8 9-10 14-5 2 7-2 12-9 13z" fill="#6a6470"/>
+      <path d="M56 70c0-6 6-9 13-9s13 3 13 9-6 9-13 9-13-3-13-9z" fill="#fff"/>
+      <path d="M30 84c18 10 46 10 62 0l2 10c-18 10-50 10-66 0z" fill="#8a5a34"/>
+    </g>
+    <path d="M63 64h12l-6 6z" fill="#26222a"/><path d="M62 74c4 3 9 3 13 0" stroke="#26222a" stroke-width="3" fill="none"/>
+    <circle cx="50" cy="54" r="5" fill="#fff" stroke="#26222a" stroke-width="2.5"/><circle cx="51.5" cy="55" r="2.6" fill="#3f3a2a"/><circle cx="84" cy="53" r="5" fill="#fff" stroke="#26222a" stroke-width="2.5"/><circle cx="85" cy="54" r="2.6" fill="#3f3a2a"/>
+    <path d="M42 46l12 3M92 45l-12 3" stroke="#f0ece4" stroke-width="5"/><path d="M34 64l-10 2M36 69l-9 5M94 62l10 1" stroke="#26222a" stroke-width="2"/>`),
   // Lièvre peintre, béret et taches de couleur, gardien de la statue
   leuvernis: svg(`
     <g stroke="#3b2a24" stroke-width="4">
@@ -478,7 +544,7 @@ export const berryArt = svg(`<path d="M64 40c-2-12 6-22 18-26" stroke="#2c5a2c" 
 export const coinArt = svg(`<circle cx="64" cy="64" r="50" fill="#ffd35c" stroke="#7a5212" stroke-width="7"/><circle cx="64" cy="64" r="34" fill="none" stroke="#c98f1f" stroke-width="6"/><path d="M64 46v36" stroke="#7a5212" stroke-width="9"/>`);
 
 /** Taille par rapport à un monstre ordinaire. */
-export const SCALE: Record<string, number> = { cendrel: 1.2, "jeune-epineux": 0.76, "jeune-crapierre": 0.76, roncours: 1.75, herombre: 1.7, taupinacle: 1.75, magmastodonte: 1.85, scorille: 1.15 };
+export const SCALE: Record<string, number> = { cendrel: 1.2, "jeune-epineux": 0.76, "jeune-crapierre": 0.76, roncours: 1.75, herombre: 1.7, taupinacle: 1.75, magmastodonte: 1.85, scorille: 1.15, veilleur: 1.8, "ecloson-coquille": 0.86, "ecloson-cracheur": 0.86, "ecloson-couveur": 0.86 };
 
 export const SPRITE_IDS = [...Object.keys(DRAWINGS), ...Object.keys(SVGS)];
 const svgUrl = (id: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVGS[id] ?? SVGS.epineux!)}`;

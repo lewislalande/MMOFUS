@@ -75,6 +75,8 @@ export type Spell = {
   perTurn?: number | undefined;
   /** 2 = une fois tous les 2 tours. */
   everyTurns?: number | undefined;
+  /** Annoncé : les cases sont marquées maintenant, et frappées au début du tour suivant du lanceur. */
+  windup?: boolean | undefined;
   effects: Effect[];
 };
 
@@ -94,14 +96,22 @@ export type Creature = {
 
 /** Créature jouable : ses sorts de départ, puis ceux à apprendre et le niveau demandé. */
 export type Playable = Creature & { starters: string[]; learns: Record<string, number> };
-export type Monster = Creature & { /** « hunter » : mêlée, vise la cible la plus blessée qu'il peut atteindre. */ ai: "melee" | "ranged" | "hunter"; spells: string[]; xp: number; coins: number; /** Minerai laissé à coup sûr. */ ore?: string | undefined };
+export type Monster = Creature & { /** « hunter » : mêlée, vise la cible la plus blessée qu'il peut atteindre. */ ai: "melee" | "ranged" | "hunter"; spells: string[]; xp: number; coins: number; /** Minerai laissé à coup sûr. */ ore?: string | undefined;
+  /** PA propres à ce monstre, sinon ceux des règles. */
+  ap?: number | undefined;
+  /** En donjon : PV en plus par joueur supplémentaire, compté jusqu'à `upTo` joueurs. */
+  perPlayer?: { hp: number; upTo: number } | undefined;
+  /** Coquille : résistance à tout, en %. Un choc la brise jusqu'à la fin du tour suivant du monstre. */
+  shell?: number | undefined;
+  /** Ce qu'il dit : au début, coquille brisée, vaincu. */
+  lines?: { start: string; cracked: string; ko: string } | undefined };
 
 /** `tiles[y][x]` */
 export type Arena = {
   id: string;
   width: number;
   height: number;
-  theme: "blight" | "house" | "forest" | "cave" | "lake" | "mountain" | "volcano";
+  theme: "blight" | "house" | "forest" | "cave" | "lake" | "mountain" | "volcano" | "incubator";
   tiles: Tile[][];
   playerStarts: Pos[];
   monsterStarts: Pos[];
@@ -154,12 +164,14 @@ export type Quest = {
     /** Battre au moins un monstre de chaque espèce. */
     /** `loot` : objet de quête laissé à coup sûr par chaque espèce. */
     | { type: "hunt"; monsters: string[]; loot?: Record<string, string> | undefined }
+    /** Vider entièrement ce donjon. */
+    | { type: "dungeon"; building: string; encounters: string[] }
     /** Gagner ces combats, puis choisir un talent à la statue. `then` : l'objectif une fois les combats gagnés. */
     | { type: "shrine"; encounters: string[]; then: string }
     /** Gagner ce combat, seul ou à plusieurs. */
     /** `hidden` : l'endroit n'est pas indiqué, il faut le trouver. */
     | { type: "boss"; encounter: string; loot?: string | undefined; hidden?: boolean | undefined };
-  reward: { xp: number; berries: number; coins: number; bracelet?: boolean | undefined; gems?: string[] | undefined };
+  reward: { xp: number; berries: number; coins: number; bracelet?: boolean | undefined; gems?: string[] | undefined; title?: string | undefined };
   /** Ce qu'il faut faire, puis où revenir. */
   objective: string;
   back: string;
@@ -172,6 +184,10 @@ export type Quest = {
 export type Encounter = {
   id: string; name: string; arena: string; level: number; monsters: string[];
   difficulty: "facile" | "moyenne" | "difficile" | "extrême";
+  /** En donjon : monstres ajoutés un par un à partir du cinquième joueur. */
+  extra?: string[] | undefined;
+  /** Conseil affiché avant d'entrer dans le combat. */
+  hint?: string | undefined;
   /** Gemmes que ce gardien laisse parfois. */
   gems?: { ids: string[]; chance: number } | undefined;
   /** Réservé à une quête : absent du monde et de l'entraînement. */
@@ -207,6 +223,7 @@ export type Unit = {
   hp: number;
   maxHp: number;
   ap: number;
+  maxAp: number;
   mp: number;
   maxMp: number;
   initiative: number;
@@ -227,6 +244,9 @@ export type Unit = {
   hasted: number;
   shield: number;
   talent: string | null;
+  /** Coquille, en %, et tour à la fin duquel elle se referme si elle est brisée (0 sinon). */
+  shell: number;
+  cracked: number;
 };
 
 export type CombatState = {
@@ -235,6 +255,8 @@ export type CombatState = {
   units: Unit[];
   /** Rochers posés par des sorts, jusqu'au tour de table `until`. */
   stones: { x: number; y: number; until: number }[];
+  /** Cases annoncées, frappées au prochain tour du lanceur. */
+  marks: { unit: string; spell: string; cells: Pos[] }[];
   order: string[];
   turnIndex: number;
   round: number;
@@ -259,7 +281,9 @@ export type CombatEvent =
   | { type: "healed"; unit: string; amount: number }
   | { type: "shielded"; unit: string; amount: number }
   | { type: "pushed"; unit: string; to: Pos }
-  | { type: "status"; unit: string; status: "burn" | "slow" | "haste" }
+  | { type: "status"; unit: string; status: "burn" | "slow" | "haste" | "cracked" }
+  /** Une frappe annoncée, puis la frappe elle-même. */
+  | { type: "marked" | "struck"; unit: string; spell: string; cells: Pos[] }
   | { type: "stone"; pos: Pos }
   | { type: "stoneGone"; pos: Pos }
   | { type: "knockedOut"; unit: string }
@@ -291,6 +315,8 @@ export type Character = {
   bracelet: string[] | null;
   ores: Record<string, number>;
   talent: string | null;
+  /** Titre affiché sous le nom. */
+  title: string | null;
   /** Sorts équipés, parmi ceux connus. */
   spells: string[];
   known: string[];

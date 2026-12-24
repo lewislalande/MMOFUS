@@ -153,7 +153,10 @@ describe("sorts", () => {
   });
   test("Ralenti retire 1 PM une seule fois, sans cumul", () => {
     const s = duel({ hero: hero("p1", "ondil", ["ronces"]) });
-    ok(cast(s, "ronces", { x: 7, y: 4 })); ok(cast(s, "ronces", { x: 7, y: 4 }));
+    // Deux alliés qui ralentissent la même cible ne la ralentissent qu'une fois.
+    ok(cast(s, "ronces", { x: 7, y: 4 }));
+    unit(s, "p1").casts = {};
+    ok(cast(s, "ronces", { x: 7, y: 4 }));
     end(s);
     expect(unit(s, "m1").mp).toBe(3);
     end(s); end(s);
@@ -174,8 +177,12 @@ describe("sorts", () => {
     unit(s, "m1").hp = 1;
     expect(cast(s, "tison", { x: 7, y: 3 })).toEqual({ ok: false, reason: "no-line-of-sight" });
     ok(cast(s, "tison", { x: 7, y: 5 }));
-    ok(cast(s, "tison", { x: 7, y: 3 }));
     expect(activeUnits(s)).toHaveLength(2);
+    // Une attaque ne part qu'une fois par tour, puis elle revient.
+    expect(cast(s, "tison", { x: 7, y: 3 })).toEqual({ ok: false, reason: "cast-limit" });
+    end(s); end(s);
+    unit(s, "m2").pos = { x: 7, y: 4 };
+    ok(cast(s, "tison", { x: 7, y: 4 }));
   });
   test("Source vive ne soigne que les alliés, une fois tous les 2 tours", () => {
     const s = duel({ hero: { ...hero("p1", "ondil", ["source-vive"]), hp: 10 }, monsters: [{ id: "epineux", pos: { x: 7, y: 5 } }] });

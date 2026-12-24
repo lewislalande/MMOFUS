@@ -1,0 +1,222 @@
+[
+  {
+    "id": "soin",
+    "spawn": {"x": 7, "y": 8.2},
+    "buildings": [
+      {"id": "bassin", "kind": "basin", "name": "Bassin de soin", "x": 5, "y": 2, "w": 4, "h": 1},
+      {"id": "sortie", "kind": "exit", "name": "Sortie", "x": 6, "y": 9, "w": 2, "h": 1}
+    ],
+    "npcs": [],
+    "groups": [],
+    "gates": [],
+    "rows": [
+      "HHHHHHHHHHHHHH",
+      "Hq_j______j_qH",
+      "H____________H",
+      "H____________H",
+      "Hv____yy____vH",
+      "H_____yy_____H",
+      "Hv____yy____vH",
+      "H_____yy_____H",
+      "H_____yy_____H",
+      "HHHHHHHHHHHHHH"
+    ]
+  },
+  {
+    "id": "temple",
+    "spawn": {"x": 9, "y": 12.2},
+    "buildings": [
+      {"id": "autel", "kind": "altar", "name": "Autel", "x": 7, "y": 3, "w": 4, "h": 1},
+      {"id": "sortie", "kind": "exit", "name": "Sortie", "x": 8, "y": 13, "w": 2, "h": 1}
+    ],
+    "npcs": [],
+    "groups": [],
+    "gates": [],
+    "rows": [
+      "HHHHHHHHHHHHHHHHHH",
+      "Hj==============jH",
+      "H================H",
+      "H==Y==========Y==H",
+      "H================H",
+      "H=======yy=======H",
+      "H==Y====yy====Y==H",
+      "H=======yy=======H",
+      "H=======yy=======H",
+      "H==Y====yy====Y==H",
+      "H=======yy=======H",
+      "H=======yy=======H",
+      "Hj======yy======jH",
+      "HHHHHHHHHHHHHHHHHH"
+    ]
+  },
+  {
+    "id": "boutique",
+    "spawn": {"x": 7, "y": 8.2},
+    "buildings": [
+      {"id": "sortie", "kind": "exit", "name": "Sortie", "x": 6, "y": 9, "w": 2, "h": 1}
+    ],
+    "npcs": [
+      {"id": "jacasse", "name": "Jacasse", "role": "Marchande", "place": "chez le marchand, à l'est de la place", "sprite": "jacasse", "x": 7.0, "y": 4.2, "sells": ["potion", "grande-potion"], "idle": ["Ça brille ? J'achète ! Enfin, je vends. Des potions contre tes pièces.", "Les humains sont partis si vite… Ils ont semé des pièces partout. Tant mieux pour moi !", "Une petite potion avant de sortir ? Les terres corrompues ne pardonnent pas."]}
+    ],
+    "groups": [],
+    "gates": [],
+    "rows": [
+      "HHHHHHHHHHHHHH",
+      "Hqqq______qqqH",
+      "H____________H",
+      "Hj__________jH",
+      "H__ttt__ttt__H",
+      "H____________H",
+      "H_____yy_____H",
+      "Hd____yy____qH",
+      "H_____yy_____H",
+      "HHHHHHHHHHHHHH"
+    ]
+  },
+  {
+    "id": "maison",
+    "spawn": {"x": 6, "y": 7.2},
+    "buildings": [
+      {"id": "foyer", "kind": "hearth", "name": "Cheminée", "x": 6, "y": 1, "w": 2, "h": 1},
+      {"id": "sortie", "kind": "exit", "name": "Sortie", "x": 5, "y": 8, "w": 2, "h": 1}
+    ],
+    "npcs": [],
+    "groups": [],
+    "gates": [],
+    "rows": [
+      "HHHHHHHHHHHH",
+      "Hv_q______jH",
+      "H__________H",
+      "H__________H",
+      "H_tt_yy____H",
+      "H____yy__v_H",
+      "H____yy____H",
+      "H____yy___jH",
+      "HHHHHHHHHHHH"
+    ]
+  },
+  {
+    "id": "batisse",
+    "private": "player",
+    "needs": "batisse",
+    "calm": true,
+    "spawn": {"x": 8, "y": 15.2},
+    "buildings": [
+      {"id": "sortie", "kind": "exit", "name": "Sortie", "x": 7, "y": 16, "w": 2, "h": 1}
+    ],
+    "npcs": [],
+    "groups": [
+      {"id": "salle-1", "encounter": "batisse-1", "x": 8, "y": 11, "radius": 0},
+      {"id": "salle-2", "encounter": "batisse-2", "x": 8, "y": 4, "radius": 0}
+    ],
+    "gates": [
+      {"x": 7, "y": 8, "w": 2, "h": 1, "group": "salle-1"}
+    ],
+    "rows": [
+      "HHHHHHHHHHHHHHHH",
+      "Hqd___v______dqH",
+      "H______________H",
+      "H______________H",
+      "H______________H",
+      "H____________t_H",
+      "H_d____________H",
+      "H______________H",
+      "HHHHHHH__HHHHHHH",
+      "Hqq__________v_H",
+      "H______________H",
+      "H______________H",
+      "H______________H",
+      "H_d____________H",
+      "H____________djH",
+      "Hd_____________H",
+      "HHHHHHHHHHHHHHHH"
+    ]
+  },
+  {
+    "id": "couveuse",
+    "private": "party",
+    "needs": "couveuse",
+    "stay": true,
+    "scale": true,
+    "spawn": {"x": 9.5, "y": 57.6},
+    "buildings": [
+      {"id": "nid", "kind": "nest", "name": "Nid tiède", "x": 13, "y": 14, "w": 2, "h": 1},
+      {"id": "retour", "kind": "exit", "name": "Remonter", "x": 8, "y": 0, "w": 3, "h": 1},
+      {"id": "sortie", "kind": "exit", "name": "Sortie", "x": 8, "y": 59, "w": 3, "h": 1}
+    ],
+    "npcs": [],
+    "groups": [
+      {"id": "salle-1", "encounter": "couveuse-1", "x": 9.5, "y": 46.4, "radius": 0},
+      {"id": "salle-2", "encounter": "couveuse-2", "x": 9.5, "y": 36.0, "radius": 0},
+      {"id": "salle-3", "encounter": "couveuse-3", "x": 9.5, "y": 23.5, "radius": 0},
+      {"id": "coeur", "encounter": "couveuse-coeur", "x": 9.5, "y": 5.6, "radius": 0}
+    ],
+    "gates": [
+      {"x": 8, "y": 42, "w": 3, "h": 1, "group": "salle-1"},
+      {"x": 8, "y": 29, "w": 3, "h": 1, "group": "salle-2"},
+      {"x": 8, "y": 18, "w": 3, "h": 1, "group": "salle-3"}
+    ],
+    "rows": [
+      "ZZZZZZZZZZZZZZZZZZZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzXzzzzzzzXzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzXzzzzzzzzzzzXzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzXzzzzzzzXzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZZZZZZZZzzzZZZZZZZZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzuzzzzzzzzzzzzzuzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzuzzzzzzzzzzzzzuzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZZZZZZZZzzzZZZZZZZZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzXzzzzzzzzzXzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzzzXzzzzzzzzzXzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZZZZZZZZzzzZZZZZZZZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZwwwzwwwwzwwwwzwwwZ",
+      "ZwwwzwwwwzwwwwzwwwZ",
+      "ZwwzzzwwzzzwwzzzwwZ",
+      "ZwwzzzwwzzzwwzzzwwZ",
+      "ZwwzzzwwzzzwwzzzwwZ",
+      "ZwwwzwwwwzwwwwzwwwZ",
+      "ZwwwzwwwwzwwwwzwwwZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZZZZZZZZzzzZZZZZZZZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzXXzzzzzzzXXzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzzzzzzXzzzzzzzzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzzzXzzzzzzzzzXzzzZ",
+      "ZuzzzzzzzzzzzzzzzuZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZZZZZZZZzzzZZZZZZZZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzuzzzzzzzzzzzzzuzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZzuzzzzzzzzzzzzzuzZ",
+      "ZzzzzzzzzzzzzzzzzzZ",
+      "ZZZZZZZZZZZZZZZZZZZ"
+    ]
+  }
+]

@@ -473,7 +473,49 @@
     "thanks": [
       "Oh… ça se voit. Tu te tiens autrement. Elle t'a répondu.",
       "Si un jour tu veux un autre talent, retourne la voir. Elle ne se vexe pas. Les déesses ont le temps.",
-      "Moi, je reprends mes pinceaux. Et toi… repasse voir Ormeau, un de ces jours. Il sera fier. Il ne le dira pas, mais il sera fier."
+      "Moi, je reprends mes pinceaux. Et toi… passe voir Ormeau. Il m'a envoyé un mot. Il te cherche, et il n'écrit pas souvent."
+    ]
+  },
+  {
+    "id": "couveuse",
+    "name": "La Couveuse",
+    "giver": "ormeau",
+    "goal": {
+      "type": "dungeon",
+      "building": "couveuse",
+      "encounters": [
+        "couveuse-1",
+        "couveuse-2",
+        "couveuse-3",
+        "couveuse-coeur"
+      ]
+    },
+    "reward": {
+      "xp": 600,
+      "berries": 5,
+      "coins": 150,
+      "gems": [
+        "vitalite-2"
+      ],
+      "title": "Veilleur de la Couveuse"
+    },
+    "objective": "Descends dans la Couveuse, sous la ville en ruine au nord-est, et vide ses quatre salles",
+    "back": "Retourne voir Ormeau, devant le temple",
+    "offer": [
+      "Te voilà. Tu es allé loin, et tu en es revenu. Assieds-toi. Je t'ai caché quelque chose.",
+      "Sous la ville en ruine, au nord-est du village, il y a une salle que les humains appelaient la Couveuse. Pendant la guerre, ils y gardaient nos œufs. Au chaud. Et quelqu'un veillait dessus : un gardien de pierre. Le Veilleur.",
+      "La nuit où les humains sont partis, j'ai vu sa coquille se fendre. Je me suis enfui, et je n'ai rien dit. Depuis, il ne reconnaît plus personne. Et les œufs refroidissent.",
+      "Hask garde l'entrée. Vas-y à plusieurs, si tu peux : plus vous serez nombreux, plus ils le seront aussi. Et garde un sort qui pousse. Tu en auras besoin."
+    ],
+    "reminder": [
+      "La Couveuse est dans la ville en ruine, au nord de la route de l'est. Il y a quatre salles, et un nid tiède pour se soigner avant la dernière.",
+      "Si tu tombes, tu te relèves à l'entrée, et les salles déjà vidées restent vides. Tout ton groupe entre au même endroit.",
+      "Le Veilleur encaisse la moitié des coups. Pousse-le contre un pilier et sa coquille se brise. Et quand le sol devient rouge, ne reste pas là."
+    ],
+    "thanks": [
+      "La chaleur est revenue. Je l'ai sentie jusqu'ici, sous la carapace.",
+      "Alors il s'est souvenu… Vingt ans que je porte ça. Tu viens de m'en enlever la moitié.",
+      "Les œufs ont recommencé à bouger. Quelqu'un doit veiller sur eux, maintenant. Quelqu'un en qui ils ont confiance. À partir d'aujourd'hui, on t'appellera Veilleur de la Couveuse."
     ]
   }
 ]

@@ -54,7 +54,7 @@ export const tactician: Bot = (s, content) => {
 
 export type Setup = { creature: string; spells: string[]; monsters: string[]; players?: number; level?: number; heroLevel?: number;
   /** Dépense les points comme un joueur : Puissance, et tous les sorts du niveau. */
-  invest?: boolean; talent?: string; arena?: string; seed: number; bot: Bot };
+  invest?: boolean; talent?: string; ranks?: Record<string, number>; arena?: string; seed: number; bot: Bot };
 
 export function runCombat(content: Content, setup: Setup) {
   const s = createCombat(content, { arena: setup.arena ?? "clairiere", monsters: setup.monsters, seed: setup.seed, level: setup.level ?? 1 });
@@ -65,6 +65,7 @@ export function runCombat(content: Content, setup: Setup) {
     c.level = setup.heroLevel ?? 1;
     if (setup.invest) c.stats.power = (c.level - 1) * content.rules.statPointsPerLevel;
     c.talent = setup.talent ?? null;
+    c.ranks = { ...setup.ranks };
     healAtCenter(c, content);
     take(joinCombat(s, content, c));
   }

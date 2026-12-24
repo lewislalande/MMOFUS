@@ -64,12 +64,12 @@ test("Épines : 3 dégâts à qui blesse au contact, jamais de loin ni entre all
   ok(cast(t, "coup-incisives", { x: 7, y: 7 }));
   expect(t).toMatchObject({ phase: "ended", winner: "players" });
 });
-test("Racines profondes : 3 PV au début de chaque tour, sans dépasser le maximum", () => {
+test("Racines profondes : 2 PV au début de chaque tour, sans dépasser le maximum", () => {
   const s = duel({ hero: gifted("racines-profondes", "frondin") }), me = unit(s, "p1");
   expect(me.hp).toBe(me.maxHp);
   me.hp = 20;
   end(s); end(s);
-  expect(me.hp).toBe(23);
+  expect(me.hp).toBe(22);
 });
 test("Ancrage : ni poussée ni choc", () => {
   const shoved = (talent: string | null) => {

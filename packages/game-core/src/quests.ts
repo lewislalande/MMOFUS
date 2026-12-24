@@ -18,6 +18,7 @@ function goalReached(c: Character, q: Quest, content: Content): boolean {
     case "rooms": return step >= goal.encounters.length;
     case "center": return c.centers.includes(goal.building);
     case "travel": case "upgrade": case "boss": return step >= 1;
+    case "dungeon": return goal.encounters.every((e) => seen.includes(e));
     case "shrine": return goal.encounters.every((e) => seen.includes(e)) && c.talent !== null;
     case "hunt": return goal.monsters.every((m) => seen.includes(m));
     case "points": {
@@ -34,7 +35,7 @@ export function questProgress(c: Character, content: Content): { done: number; t
   if (!state) return null;
   const { goal } = current.quest;
   if (goal.type === "rooms") return { done: state.step, total: goal.encounters.length };
-  if (goal.type === "shrine") return { done: state.seen?.length ?? 0, total: goal.encounters.length };
+  if (goal.type === "shrine" || goal.type === "dungeon") return { done: state.seen?.length ?? 0, total: goal.encounters.length };
   if (goal.type === "hunt") return { done: goal.monsters.filter((m) => state.seen?.includes(m)).length, total: goal.monsters.length };
   return null;
 }
@@ -57,7 +58,7 @@ export function recordWin(c: Character, encounter: string, content: Content) {
   const { quest: { id, goal } } = current;
   const state = c.quests[id]!;
   if (goal.type === "boss" && goal.encounter === encounter) state.step = 1;
-  if (goal.type === "shrine" && goal.encounters.includes(encounter)) state.seen = [...new Set([...(state.seen ?? []), encounter])];
+  if ((goal.type === "shrine" || goal.type === "dungeon") && goal.encounters.includes(encounter)) state.seen = [...new Set([...(state.seen ?? []), encounter])];
   if (goal.type === "hunt") state.seen = [...new Set([...(state.seen ?? []), ...content.encounters[encounter]!.monsters.filter((m) => goal.monsters.includes(m))])];
 }
 /** A-t-il accepté une quête de cette sorte ? C'est elle qui apprend. */
@@ -118,6 +119,7 @@ export function finishQuest(c: Character, id: string, content: Content): boolean
   c.quests[id]!.done = true;
   const { reward } = current.quest;
   c.coins += reward.coins;
+  if (reward.title) c.title = reward.title;
   if (reward.bracelet) c.bracelet ??= [];
   for (const gem of reward.gems ?? []) giveGem(c, gem);
   c.berries = Math.min(content.rules.berryMax, c.berries + reward.berries);

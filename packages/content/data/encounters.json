@@ -2,7 +2,7 @@
   {"id": "epineux-seul", "name": "Épineux solitaire", "arena": "clairiere", "level": 1, "monsters": ["epineux"], "difficulty": "facile"},
   {"id": "crapierre-seul", "name": "Crapierre embusqué", "arena": "ruisseau", "level": 1, "monsters": ["crapierre"], "difficulty": "facile"},
   {"id": "duo", "name": "Duo des ronces", "arena": "clairiere", "level": 1, "monsters": ["epineux", "crapierre"], "difficulty": "moyenne"},
-  {"id": "source", "name": "Gardiens de la source", "arena": "ruisseau", "level": 2, "monsters": ["epineux", "gouttelin"], "difficulty": "moyenne"},
+  {"id": "source", "name": "Gardiens de la source", "arena": "ruisseau", "level": 1, "monsters": ["epineux", "gouttelin"], "difficulty": "moyenne"},
   {"id": "trio", "name": "Bande du sous-bois", "arena": "ruisseau", "level": 1, "monsters": ["epineux", "crapierre", "gouttelin"], "difficulty": "difficile"},
   {"id": "meute", "name": "Meute des anciens", "arena": "clairiere", "level": 2, "monsters": ["epineux", "epineux", "crapierre", "gouttelin"], "difficulty": "extrême"},
   {"id": "batisse-1", "name": "La grande salle", "arena": "grande-salle", "level": 1, "monsters": ["jeune-epineux"], "difficulty": "facile", "quest": true},
@@ -22,7 +22,7 @@
   {"id": "lac-trio", "name": "Peuple de l'eau trouble", "arena": "berge", "level": 4, "monsters": ["clapotin", "joncaille", "vasille"], "difficulty": "difficile"},
   {"id": "voleur-lac", "name": "Hérombre, le voleur", "arena": "nid", "level": 4, "monsters": ["herombre"], "difficulty": "difficile", "gems": {"ids": ["initiative", "resistance"], "chance": 0.3}},
   {"id": "marmoroc-seul", "name": "Marmoroc grognon", "arena": "eboulis", "level": 4, "monsters": ["marmoroc"], "difficulty": "facile"},
-  {"id": "gypierre-seul", "name": "Gypierre perché", "arena": "crevasse", "level": 4, "monsters": ["gypierre"], "difficulty": "facile"},
+  {"id": "gypierre-seul", "name": "Gypierre perché", "arena": "crevasse", "level": 3, "monsters": ["gypierre"], "difficulty": "facile"},
   {"id": "givrelin-seul", "name": "Givrelin en chasse", "arena": "eboulis", "level": 4, "monsters": ["givrelin"], "difficulty": "facile"},
   {"id": "mont-duo", "name": "Gardiens de l'éboulis", "arena": "eboulis", "level": 4, "monsters": ["marmoroc", "gypierre"], "difficulty": "moyenne"},
   {"id": "mont-givre", "name": "Souffles blancs", "arena": "crevasse", "level": 4, "monsters": ["givrelin", "marmoroc"], "difficulty": "moyenne"},
@@ -35,5 +35,9 @@
   {"id": "volcan-braises", "name": "Danse des braises", "arena": "coulee", "level": 5, "monsters": ["phalumine", "scorille"], "difficulty": "moyenne"},
   {"id": "volcan-trio", "name": "Colère du volcan", "arena": "orgues", "level": 6, "monsters": ["scorille", "phalumine", "fumeron"], "difficulty": "difficile"},
   {"id": "accueil-volcan", "name": "Comité d'accueil", "arena": "coulee", "level": 4, "monsters": ["scorille", "phalumine", "fumeron"], "difficulty": "difficile"},
-  {"id": "gardien-volcan", "name": "Magmastodonte, le gardien", "arena": "caldeira", "level": 5, "monsters": ["magmastodonte"], "difficulty": "difficile", "gems": {"ids": ["vitalite", "puissance", "initiative", "resistance"], "chance": 0.4}}
+  {"id": "gardien-volcan", "name": "Magmastodonte, le gardien", "arena": "caldeira", "level": 5, "monsters": ["magmastodonte"], "difficulty": "difficile", "gems": {"ids": ["vitalite", "puissance", "initiative", "resistance"], "chance": 0.4}},
+  {"id": "couveuse-1", "name": "Le Vestibule", "arena": "vestibule", "level": 11, "monsters": ["ecloson-coquille", "ecloson-coquille", "ecloson-cracheur", "ecloson-cracheur"], "extra": ["ecloson-coquille", "ecloson-cracheur"], "difficulty": "moyenne", "hint": "Les rochers te cachent autant qu'ils te gênent."},
+  {"id": "couveuse-2", "name": "La Galerie noyée", "arena": "galerie", "level": 11, "monsters": ["ecloson-coquille", "ecloson-coquille", "ecloson-coquille", "ecloson-coquille"], "extra": ["ecloson-coquille"], "difficulty": "moyenne", "hint": "Le passage est étroit. À toi de décider qui le tient."},
+  {"id": "couveuse-3", "name": "La Forge des coquilles", "arena": "forge", "level": 10, "monsters": ["ecloson-couveur", "ecloson-cracheur", "ecloson-cracheur", "ecloson-cracheur"], "extra": ["ecloson-cracheur", "ecloson-coquille"], "difficulty": "moyenne", "hint": "L'un d'eux soigne les autres. Tu sais par qui commencer."},
+  {"id": "couveuse-coeur", "name": "Le Cœur", "arena": "coeur", "level": 11, "monsters": ["veilleur", "ecloson-coquille", "ecloson-coquille", "ecloson-coquille"], "extra": ["ecloson-coquille"], "difficulty": "difficile", "hint": "Sa coquille arrête la moitié des coups. Pousse-le contre un pilier : elle se brise. Et quitte les cases rouges avant son tour.", "gems": {"ids": ["vitalite", "puissance", "initiative", "resistance"], "chance": 1}}
 ]

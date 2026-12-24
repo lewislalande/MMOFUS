@@ -33,6 +33,10 @@ export type MoveInput = { seq: number; x: number; y: number };
 /** Refus d'entrée : la page date d'avant la dernière mise à jour. */
 export const OUTDATED = "Recharge la page : le jeu a été mis à jour.";
 
+/** Lieu d'un joueur : chaîne vide dehors, sinon l'intérieur, son bâtiment, et à qui est cette copie. */
+export const placeId = (interior: string, building: string, owner: string) => `${interior}/${building}/${owner}`;
+export const parsePlace = (id: string) => { const [interior = "", building = ""] = id.split("/"); return { interior, building }; };
+
 /** Messages du navigateur vers le serveur. */
 export type ToServer = {
   move: MoveInput;
@@ -51,6 +55,7 @@ export type ToServer = {
   upgrade: string;
   /** À la statue : choisir ce talent. */
   pray: string;
+  /** Au bassin d'un centre de soin, ou à un nid tiède. */
   heal: null;
   /** Depuis une capsule, vers celle d'un autre centre de soin débloqué. */
   travel: string;
@@ -62,12 +67,13 @@ export type ToServer = {
   leaveParty: null;
   autoJoin: boolean;
   quest: { id: string; action: "accept" | "finish" };
-  /** Entrer dans un bâtiment pour une quête. */
+  /** Entrer dans un bâtiment, puis en sortir. */
   enter: string;
+  exit: null;
   spend: string;
   learn: string;
   improve: string;
-  /** Au temple : reprendre tous ses points. */
+  /** À l'autel du temple : reprendre tous ses points. */
   respec: null;
 };
 
@@ -92,7 +98,7 @@ export type ToClient = {
   invited: { from: string; name: string };
   notice: string;
   fight: FightUpdate;
-  refused: Refusal | "too-far" | "busy";
+  refused: Refusal | "too-far" | "busy" | "not-invited";
   /** Sorti du combat pendant la préparation. */
   fightLeft: null;
 };
@@ -105,10 +111,13 @@ export type PlayerView = {
   name: string; creature: string; level: number; x: number; y: number; seq: number; moving: boolean; online: boolean;
   /** Combat en cours, ou chaîne vide. */
   fight: string;
+  /** Lieu, voir `placeId`. */
+  place: string;
+  title: string;
 };
-export type GroupView = { encounter: string; x: number; y: number };
-export type FightView = { encounter: string; x: number; y: number; open: boolean; seconds: number; players: number };
-export type WorldView = { players: Map<string, PlayerView>; groups: Map<string, GroupView>; fights: Map<string, FightView> };
+export type GroupView = { encounter: string; x: number; y: number; place: string };
+export type FightView = { encounter: string; x: number; y: number; open: boolean; seconds: number; players: number; place: string };
+export type WorldView = { players: Map<string, PlayerView>; groups: Map<string, GroupView>; fights: Map<string, FightView>; /** Groupes vaincus dans chaque intérieur, séparés par des virgules. */ places: Map<string, { cleared: string }> };
 
 export const cleanName = (raw: unknown) => (typeof raw === "string" ? raw.normalize("NFC").replace(/\s+/g, " ").trim() : "");
 export const validName = (name: string) =>

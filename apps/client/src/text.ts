@@ -32,6 +32,7 @@ export function describeSpell(spell: Spell, content: Content, rank = 1): string 
   });
   if (spell.area === "cross") parts.push("zone en croix");
   if (spell.straightLine) parts.push("en ligne droite");
+  if (spell.windup) parts.push("annoncé un tour avant");
   if (spell.perTurn) parts.push(`${spell.perTurn} fois par tour`);
   if (spell.everyTurns) parts.push(`1 fois tous les ${spell.everyTurns} tours`);
   return parts.join(", ");
@@ -48,6 +49,14 @@ export function describeTalent({ effect: e }: Talent, content: Content): string 
     case "startShield": return `Tu commences chaque combat avec un bouclier de ${e.amount}, jusqu'à ton deuxième tour`;
   }
 }
+/** Ce que dit un gardien à ce moment du combat. */
+export function lineOf(e: CombatEvent, s: CombatState, content: Content): { unit: string; text: string } | null {
+  const of = (id: string) => content.monsters[s.units.find((u) => u.id === id)?.monsterId ?? ""]?.lines;
+  if (e.type === "started") { const unit = s.units.find((u) => of(u.id)); return unit ? { unit: unit.id, text: of(unit.id)!.start } : null; }
+  if (e.type === "status" && e.status === "cracked" && of(e.unit)) return { unit: e.unit, text: of(e.unit)!.cracked };
+  if (e.type === "knockedOut" && of(e.unit)) return { unit: e.unit, text: of(e.unit)!.ko };
+  return null;
+}
 export const rangeText = (s: Spell) =>
   s.area === "around" ? `jusqu'à ${s.radius} cases autour de soi` : s.maxRange === 0 ? "sur soi" : `portée ${s.minRange === s.maxRange ? s.minRange : `${s.minRange}–${s.maxRange}`}`;
 
@@ -62,7 +71,9 @@ export function describeEvent(e: CombatEvent, s: CombatState, content: Content):
     }
     case "healed": return `${n(e.unit)} récupère ${e.amount} PV.`;
     case "shielded": return `${n(e.unit)} se protège : bouclier de ${e.amount}.`;
-    case "status": return `${n(e.unit)} ${e.status === "burn" ? "est en feu" : e.status === "slow" ? "est ralenti" : "gagne des PM"}.`;
+    case "status": return `${n(e.unit)} ${e.status === "burn" ? "est en feu" : e.status === "slow" ? "est ralenti" : e.status === "cracked" ? "a sa coquille brisée : tous les coups portent" : "gagne des PM"}.`;
+    case "marked": return `${n(e.unit)} prépare ${content.spells[e.spell]!.name}. Les cases rouges seront frappées à son prochain tour.`;
+    case "struck": return `${content.spells[e.spell]!.name} frappe les cases rouges !`;
     case "stone": return "Un rocher sort du sol.";
     case "stoneGone": return "Le rocher s'effondre.";
     case "knockedOut": return `${n(e.unit)} est K.-O. !`;

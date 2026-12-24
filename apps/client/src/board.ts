@@ -12,7 +12,7 @@ export const ELEMENT_COLORS: Record<string, number> = { feu: 0xff7a3c, eau: 0x4f
 
 type View = {
   box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
-  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; haste: boolean; mine: boolean; /** Hauteur du dessin. */ tall: number; idle: Phaser.Tweens.Tween | undefined;
+  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; haste: boolean; shell: boolean; mine: boolean; /** Hauteur du dessin. */ tall: number; idle: Phaser.Tweens.Tween | undefined;
 };
 
 export class Board extends Phaser.Scene {
@@ -20,6 +20,8 @@ export class Board extends Phaser.Scene {
   onTap: (p: Pos, touch: boolean) => void = () => {};
   private views = new Map<string, View>();
   private marks!: Phaser.GameObjects.Graphics;
+  /** Cases rouges : frappées au prochain tour de celui qui les annonce. */
+  private danger!: Phaser.GameObjects.Graphics;
   private front!: Phaser.GameObjects.Graphics;
   private stones = new Map<string, Phaser.GameObjects.Graphics>();
   private tags = new Map<string, Phaser.GameObjects.Text>();
@@ -45,6 +47,7 @@ export class Board extends Phaser.Scene {
       await img.decode();
       this.textures.addImage(id, img);
     }));
+    this.danger = this.add.graphics().setDepth(0.5);
     this.marks = this.add.graphics().setDepth(1);
     this.front = this.add.graphics().setDepth(900);
     const cell = (p: Phaser.Input.Pointer): Pos | null => {
@@ -66,7 +69,12 @@ export class Board extends Phaser.Scene {
     this.tags.clear();
     for (const u of s.units) if (isActive(u)) this.addView(u);
     this.syncStones(s);
+    this.showDanger(s.marks.flatMap((m) => m.cells));
     this.placeTags();
+  }
+  private showDanger(cells: Pos[]) {
+    this.danger.clear();
+    for (const p of cells) this.danger.fillStyle(0xff2f45, 0.42).fillRect(p.x * CELL, p.y * CELL, CELL, CELL).lineStyle(4, 0xff5a5f, 0.95).strokeRect(p.x * CELL + 4, p.y * CELL + 4, CELL - 8, CELL - 8);
   }
 
   private syncStones(s: CombatState) {
@@ -98,7 +106,7 @@ export class Board extends Phaser.Scene {
     const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(76 * (SCALE[key] ?? 1), 76 * (SCALE[key] ?? 1)).setFlipX(!mine);
     const bar = this.add.graphics();
     const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);
-    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, mine, tall: 76 * (SCALE[key] ?? 1), idle: undefined };
+    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, shell: u.shell > 0 && u.cracked === 0, mine, tall: 76 * (SCALE[key] ?? 1), idle: undefined };
     if (!this.still) v.idle = this.tweens.add({ targets: art, scaleY: art.scaleY * 1.045, duration: 700 + 90 * this.views.size, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.views.set(u.id, v);
     if (mine && u.id !== this.me) this.tags.set(u.id, this.text(x, y, u.name, "#d6f3ff", 19));
@@ -113,6 +121,7 @@ export class Board extends Phaser.Scene {
     g.fillStyle(0x10201d, 0.9).fillRoundedRect(-25, top, 50, 9, 4);
     if (ratio > 0) g.fillStyle(ratio > 0.5 ? 0x7be06a : ratio > 0.25 ? 0xffc940 : 0xff5a5f, 1).fillRoundedRect(-23, top + 2, Math.max(4, 46 * ratio), 5, 2);
     if (v.shield > 0) g.lineStyle(3, 0xe9dcc4, 1).strokeRoundedRect(-27, top - 2, 54, 13, 6);
+    if (v.shell) g.lineStyle(4, 0xb9c4d6, 1).strokeRoundedRect(-28, top - 3, 56, 15, 7).lineStyle(4, 0xb9c4d6, 0.7).strokeEllipse(0, 14 - v.tall * 0.4, v.tall * 0.9, v.tall * 0.98);
     if (v.burn) g.fillStyle(0xff7a3c, 1).fillTriangle(20, 6, 26, -8, 32, 6);
     if (v.slow) g.lineStyle(4, 0x7ccf4f, 1).lineBetween(-32, 4, -20, 4).lineBetween(-32, -3, -20, -3);
     if (v.haste) g.lineStyle(4, 0x7fd8f5, 1).lineBetween(-32, 14, -26, 8).lineBetween(-26, 8, -20, 14);
@@ -128,11 +137,12 @@ export class Board extends Phaser.Scene {
       if (isActive(u) && !this.views.has(u.id)) this.addView(u);
       const v = this.views.get(u.id);
       if (!v) continue;
-      Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0 });
+      Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, shell: u.shell > 0 && u.cracked === 0 });
       const { x, y } = center(u.pos);
       v.box.setPosition(x, y).setDepth(10 + y);
       this.paintBar(v);
     }
+    this.showDanger(s.marks.flatMap((m) => m.cells));
     this.syncStones(s);
     this.placeTags();
   }
@@ -183,7 +193,27 @@ export class Board extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 34, alpha: { from: 1, to: 0 }, duration: 950, ease: "Cubic.in", onComplete: () => t.destroy() });
   }
 
+  /** Bulle au-dessus d'un combattant, le temps de la lire. */
+  async speak(id: string, value: string) {
+    const v = this.views.get(id);
+    if (!v) return;
+    const t = this.text(v.box.x, v.box.y - v.tall - 12, value, "#fff6dc", 24).setWordWrapWidth(380).setAlign("center");
+    t.setX(Phaser.Math.Clamp(v.box.x, t.width / 2 + 8, 15 * CELL - t.width / 2 - 8)).setBackgroundColor("#241a30").setPadding(14, 8);
+    // Tout en haut du plateau, la bulle passe sous celui qui parle, pour ne pas le cacher.
+    if (t.y - t.height / 2 < 6) t.setY(v.box.y + t.height / 2 + 34);
+    await this.wait(1900);
+    t.destroy();
+  }
+
   async play(e: CombatEvent) {
+    if (e.type === "marked") { this.showDanger(e.cells); return this.wait(450); }
+    if (e.type === "struck") {
+      const color = ELEMENT_COLORS[this.content.spells[e.spell]!.element] ?? 0xffffff;
+      for (const p of e.cells) { const c = center(p); this.burst(c.x, c.y, color); }
+      if (!this.still) this.cameras.main.shake(260, 0.006);
+      await this.wait(260);
+      return this.showDanger([]);
+    }
     if (e.type === "stone") {
       const g = this.addStone(e.pos), { y } = g;
       g.setY(y + 26).setAlpha(0);
@@ -228,7 +258,7 @@ export class Board extends Phaser.Scene {
         break;
       case "healed": v.hp += e.amount; this.paintBar(v); this.float(v, `+${e.amount}`, "#a6f08c"); await this.wait(220); break;
       case "shielded": v.shield = e.amount; this.paintBar(v); this.float(v, `Bouclier ${e.amount}`, "#f3e6cd"); await this.wait(280); break;
-      case "status": if (e.status === "burn") v.burn = true; else if (e.status === "slow") v.slow = true; else { v.haste = true; this.float(v, "PM +", "#7fd8f5"); } this.paintBar(v); break;
+      case "status": if (e.status === "burn") v.burn = true; else if (e.status === "slow") v.slow = true; else if (e.status === "cracked") { v.shell = false; this.float(v, "Coquille brisée !", "#ffd35c"); this.burst(v.box.x, v.box.y - 30, 0xb9c4d6); } else { v.haste = true; this.float(v, "PM +", "#7fd8f5"); } this.paintBar(v); break;
       case "knockedOut": case "left":
         await this.tween({ targets: v.box, alpha: 0, scale: 0.4, duration: 320, ease: "Back.in" });
         this.remove(e.unit, v);
@@ -482,7 +512,31 @@ function paintVolcano(c: Paint, arena: Arena) {
     }
   });
 }
-const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake, mountain: paintMountain, volcano: paintVolcano };
+/** Couveuse : plaques de métal, bassins vides, colonnes de verre. */
+function paintIncubator(c: Paint, arena: Arena) {
+  eachTile(arena, (tile, px, py, n) => {
+    c.fillStyle = (px / CELL + py / CELL) % 2 ? "#4d5a68" : "#566473";
+    c.fillRect(px, py, CELL, CELL);
+    c.strokeStyle = "rgba(20,26,34,.35)"; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, CELL - 2, CELL - 2);
+    if (tile === "floor") {
+      c.fillStyle = "rgba(20,26,34,.45)"; for (const [x, y] of [[9, 9], [55, 9], [9, 55], [55, 55]] as const) { c.beginPath(); c.arc(px + x, py + y, 2.5, 0, 7); c.fill(); }
+      if (n > 0.88) { c.fillStyle = "#6fa04c"; c.beginPath(); c.ellipse(px + 30, py + 40, 15, 6, 0.3, 0, 7); c.fill(); }
+      if (n < 0.08) { c.fillStyle = "#efe6d2"; poly(c, px, py, [[18, 40], [26, 26], [34, 38], [40, 30], [46, 42]], "#efe6d2"); }
+    }
+    if (tile === "hole") {
+      c.fillStyle = "#16303c"; c.fillRect(px, py, CELL, CELL);
+      c.strokeStyle = "rgba(120,210,220,.5)"; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(px + 10, py + 24 + n * 16); c.quadraticCurveTo(px + 24, py + 16 + n * 16, px + 34, py + 24 + n * 16); c.stroke();
+      if (arena.tiles[py / CELL - 1]?.[px / CELL] === "floor") { c.fillStyle = "#2f3b47"; c.fillRect(px, py, CELL, 12); }
+    }
+    if (tile !== "rock") return;
+    c.fillStyle = "rgba(10,14,20,.45)"; c.beginPath(); c.ellipse(px + 33, py + 55, 25, 8, 0, 0, 7); c.fill();
+    c.fillStyle = "#2f3b47"; c.fillRect(px + 12, py + 46, 40, 11); c.fillRect(px + 14, py + 2, 36, 9);
+    c.fillStyle = "rgba(140,226,220,.75)"; c.fillRect(px + 16, py + 11, 32, 35);
+    c.fillStyle = "#f4ead2"; c.beginPath(); c.ellipse(px + 32, py + 31, 9, 12, 0, 0, 7); c.fill();
+    c.fillStyle = "rgba(255,255,255,.7)"; c.fillRect(px + 20, py + 14, 4, 26);
+  });
+}
+const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake, mountain: paintMountain, volcano: paintVolcano, incubator: paintIncubator };
 
 export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {
   return new Promise((resolve) => {

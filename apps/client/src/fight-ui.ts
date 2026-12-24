@@ -7,7 +7,7 @@ import { startBoard } from "./board.ts";
 import type { Board, Overlay, Tint } from "./board.ts";
 import "./fight.css";
 import { spriteUrl } from "./sprites.ts";
-import { describeEvent, describeSpell, rangeText, REFUSALS } from "./text.ts";
+import { describeEvent, describeSpell, lineOf, rangeText, REFUSALS } from "./text.ts";
 
 const MARKUP = `
 <main id="fight" hidden>
@@ -95,7 +95,9 @@ export class FightUi {
         if (this.queue[0]?.fresh) break;
         this.write(e);
         this.learn(e);
-        try { await this.board!.play(e); } catch (error) { console.error("Animation ignorée", error); }
+        const line = lineOf(e, next, this.content);
+        if (line) this.note(`« ${line.text} »`, "say");
+        try { if (line) await this.board!.speak(line.unit, line.text); await this.board!.play(e); } catch (error) { console.error("Animation ignorée", error); }
       }
       this.board!.sync(next);
       this.deadline = received + u.remainingMs;
@@ -159,17 +161,19 @@ export class FightUi {
       if (reach) return "Un monstre est à portée ! Choisis un sort en bas. Chaque sort coûte des PA, en jaune.";
       return me.mp > 0 ? "Trop loin pour attaquer. Avance sur une case bleue : chaque case coûte 1 PM." : "Tu n'as plus de PM. Termine ton tour : PA et PM reviennent au prochain.";
     }
-    if (me.ap >= 3) return "Bien joué ! Il te reste des PA : tu peux relancer un sort.";
+    if (me.ap >= 3) return "Bien joué ! Une attaque ne part qu'une fois par tour : avec tes PA restants, lance un autre sort.";
     if (me.mp > 0 && !done.has("end")) return "Plus assez de PA. Garde tes PM pour reculer : un monstre qui n'arrive pas jusqu'à toi ne frappe pas.";
     return done.has("end") ? "Chaque élément en bat un autre : Feu, Plante, Eau, Roche, puis Feu. Survole un monstre pour voir sa faiblesse." : "Touche « Fin du tour » quand tu as fini.";
   }
 
   private write(e: CombatEvent) {
     const line = describeEvent(e, this.state!, this.content);
-    if (!line) return;
+    if (line) this.note(line, e.type === "turnStarted" ? "t" : "");
+  }
+  private note(line: string, kind: string) {
     const li = document.createElement("li");
     li.textContent = line;
-    if (e.type === "turnStarted") li.className = "t";
+    li.className = kind;
     $("log").append(li);
     $("log").scrollTop = $("log").scrollHeight;
   }
@@ -284,7 +288,7 @@ export class FightUi {
     const weak = Object.values(this.content.elements).find((e) => e.beats.includes(u.element));
     const m = u.monsterId ? this.content.monsters[u.monsterId]! : null;
     const reach = m ? ` ${u.maxMp} PM. ${m.spells.map((id) => { const x = this.content.spells[id]!; return `${x.name} (${rangeText(x)})`; }).join(", ")}.` : "";
-    return `${u.name} (${this.content.elements[u.element]!.name}) : ${u.hp} / ${u.maxHp} PV. Faible contre ${weak?.name ?? "rien"}.${reach}`;
+    return `${u.name} (${this.content.elements[u.element]!.name}) : ${u.hp} / ${u.maxHp} PV. Faible contre ${weak?.name ?? "rien"}.${u.shell ? u.cracked ? " Coquille brisée !" : ` Sa coquille arrête ${u.shell} % des dégâts : un choc la brise.` : ""}${reach}`;
   }
 
   private refresh() {

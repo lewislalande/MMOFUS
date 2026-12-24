@@ -5,24 +5,26 @@ import type { Account, Store } from "./store.ts";
 import { Room, ServerError } from "@colyseus/core";
 import type { Client } from "@colyseus/core";
 import { schema, t } from "@colyseus/schema";
-import type { Character, CombatEvent, Content, Pos, Roamer, World } from "@mmo/game-core";
+import type { BuildingKind, Character, CombatEvent, Content, Interior, Pos, Roamer, World } from "@mmo/game-core";
 import {
-  acceptQuest, animationMs, canTravel, chooseTalent, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
-  buyItem, eatBerry, equipSpells, Fight, finishQuest, gatherOres, healAtCenter, improveSpell, isFree, learnSpell, nextRandom, nextRoom, questLoot, repairCharacter, resetPoints, roam,
+  acceptQuest, animationMs, canTravel, chooseTalent, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, doorOf,
+  buyItem, eatBerry, equipSpells, Fight, finishQuest, gatherOres, healAtCenter, improveSpell, isFree, learnSpell, nextRandom, questLoot, repairCharacter, resetPoints, roam,
   setGem, spendStat, takeGem, upgradeGem, useItem, walk, WALK_SPEED, winGem, WORLD_TICK_MS,
 } from "@mmo/game-core";
 import { AURA, CARE_REACH, cleanName, CONTACT, EXPIRED, NAME, OUTDATED, PARTY_MAX, PASSWORD, TALK_REACH, validName } from "@mmo/protocol";
+import { clearedRooms, Place, placeFor } from "./places.ts";
 import type { FightOutcome, FightUpdate, JoinOptions, MoveInput, SharedState, ToClient } from "@mmo/protocol";
 
 const Player = schema({
   name: t.string(), creature: t.string(), level: t.uint8(), x: t.float32(), y: t.float32(), seq: t.uint32(), moving: t.boolean(),
-  online: t.boolean(), fight: t.string(), id: t.string(), party: t.string(),
+  online: t.boolean(), fight: t.string(), id: t.string(), party: t.string(), place: t.string(), title: t.string(),
 }, "Player");
-const Group = schema({ encounter: t.string(), x: t.float32(), y: t.float32() }, "Group");
+const Group = schema({ encounter: t.string(), x: t.float32(), y: t.float32(), place: t.string() }, "Group");
 const FightInfo = schema({
-  encounter: t.string(), x: t.float32(), y: t.float32(), open: t.boolean(), seconds: t.uint8(), players: t.uint8(),
+  encounter: t.string(), x: t.float32(), y: t.float32(), open: t.boolean(), seconds: t.uint16(), players: t.uint8(), place: t.string(),
 }, "FightInfo");
-const WorldState = schema({ players: t.map(Player), groups: t.map(Group), fights: t.map(FightInfo) }, "WorldState");
+const PlaceInfo = schema({ cleared: t.string() }, "PlaceInfo");
+const WorldState = schema({ players: t.map(Player), groups: t.map(Group), fights: t.map(FightInfo), places: t.map(PlaceInfo) }, "WorldState");
 
 /** Un joueur déjà venu depuis le démarrage du serveur, connecté ou non. */
 type Profile = {
@@ -32,6 +34,8 @@ type Profile = {
   passwordHash: string;
   tokenHash: string | null;
   hero: Character;
+  /** Lieu, et position dans ce lieu. */
+  place: Place;
   pos: Pos;
   autoJoin: boolean;
   party: string | null;
@@ -45,8 +49,8 @@ type Profile = {
   safeUntil: number;
 };
 type Session = { profile: Profile; client: Client; inputs: MoveInput[]; credit: number; still: number };
-/** Combat du monde, lié à un groupe de monstres, ou salle de quête, privée. */
-type Running = { fight: Fight; roamer: Roamer | null; room: { building: string; encounter: string } | null };
+/** Combat en cours contre un groupe de monstres. `invited` : en donjon, ceux qui étaient là au début, car le combat est à leur mesure. */
+type Running = { fight: Fight; roamer: Roamer; place: Place; invited: Set<Profile> | null };
 
 /** Secondes pendant lesquelles un joueur déconnecté garde sa place. */
 const GRACE = 20;
@@ -58,6 +62,8 @@ const SAFE_MS = 3000;
 const CALM = { prepSeconds: 600, turnSeconds: 600 };
 const SAVE_EVERY_MS = 30_000;
 const INVITE_MS = 60_000;
+/** Un donjon vide est oublié au bout de ce délai. */
+const FORGET_MS = 600_000;
 
 export class WorldRoom extends Room {
   override maxClients = 50;
@@ -67,6 +73,9 @@ export class WorldRoom extends Room {
   override maxMessagesPerSecond = 60;
   override state = new WorldState();
   private world!: World;
+  private interiors!: Record<string, Interior>;
+  private outside!: Place;
+  private places = new Map<string, Place>();
   private content!: Content;
   private version: string | null = null;
   private store!: Store;
@@ -79,9 +88,6 @@ export class WorldRoom extends Room {
   private closing = false;
   private sessions = new Map<string, Session>();
   private fights = new Map<string, Running>();
-  private roamers: Roamer[] = [];
-  /** Groupes hors de la carte, avec leur heure de retour. */
-  private away = new Map<string, number>();
   private dice = { rng: Date.now() >>> 0 };
 
   override messages = {
@@ -96,7 +102,8 @@ export class WorldRoom extends Room {
       const running = this.fights.get(id);
       const info = this.state.fights.get(id);
       if (p.fight) return this.tell(client, "refused", "busy");
-      if (!running || !info || Math.hypot(info.x - p.pos.x, info.y - p.pos.y) > AURA) return this.tell(client, "refused", "too-far");
+      if (!running || !info || running.place !== p.place || Math.hypot(info.x - p.pos.x, info.y - p.pos.y) > AURA) return this.tell(client, "refused", "too-far");
+      if (running.invited && !running.invited.has(p)) return this.tell(client, "refused", "not-invited");
       this.join(id, running, p, client);
     },
     fight: (client: Client, raw: unknown) => {
@@ -126,62 +133,44 @@ export class WorldRoom extends Room {
     },
     use: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && useItem(h, id, this.content)),
     buy: (client: Client, id: unknown) => {
-      const sellers = this.world.npcs.filter((n) => typeof id === "string" && n.sells?.includes(id));
+      const sellers = this.placeOf(client).world.npcs.filter((n) => typeof id === "string" && n.sells?.includes(id));
       if (sellers.length === 0) return;
       if (!sellers.some((n) => this.close(client, n, TALK_REACH + 0.5))) return this.tell(client, "refused", "too-far");
       this.change(client, (h) => buyItem(h, id as string, this.content));
     },
     heal: (client: Client) => {
-      const p = this.sessions.get(client.sessionId)?.profile;
-      const care = p && nearestDoor(this.world.buildings.filter((b) => b.kind === "care"), p.pos);
-      if (!care) return;
-      if (!this.close(client, doorOf(care), CARE_REACH)) return this.tell(client, "refused", "too-far");
+      const { building } = this.placeOf(client);
+      if (!this.at(client, "basin", "nest")) return;
       this.change(client, (h) => {
         // Se soigner ici une première fois débloque le centre.
-        if (!care.open && !h.centers.includes(care.id)) h.centers.push(care.id);
+        if (building!.kind === "care" && !building!.open && !h.centers.includes(building!.id)) h.centers.push(building!.id);
         healAtCenter(h, this.content);
         return true;
       });
     },
     travel: (client: Client, to: unknown) => {
       const p = this.sessions.get(client.sessionId)?.profile;
-      if (!p || p.fight || !canTravel(p.hero, this.content)) return;
+      if (!p || p.fight || p.place !== this.outside || !canTravel(p.hero, this.content)) return;
       const open = openCenters(this.world, p.hero.centers).map((b) => b.id);
       const capsules = this.world.buildings.filter((b) => b.kind === "capsule" && open.includes(b.center!));
       const here = nearestDoor(capsules, p.pos), there = capsules.find((b) => b.center === to);
       if (!here || !there || here === there) return;
       if (!this.close(client, doorOf(here), CARE_REACH)) return this.tell(client, "refused", "too-far");
-      p.pos = this.near(doorOf(there));
-      p.safeUntil = Date.now() + SAFE_MS;
-      this.sessions.get(client.sessionId)!.inputs.length = 0;
+      this.move(p, this.outside, this.near(this.world, doorOf(there)));
       this.change(client, (h) => { recordTravel(h, this.content); return true; });
     },
     spend: (client: Client, stat: unknown) => this.change(client, (h) => typeof stat === "string" && spendStat(h, stat, this.content)),
     learn: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && learnSpell(h, id, this.content)),
     setGem: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && setGem(h, id, this.content)),
     takeGem: (client: Client, slot: unknown) => this.change(client, (h) => typeof slot === "number" && takeGem(h, slot, this.content)),
-    upgrade: (client: Client, id: unknown) => {
-      const table = nearestDoor(this.world.buildings.filter((b) => b.kind === "bench"), this.sessions.get(client.sessionId)?.profile.pos ?? this.world.spawn);
-      if (!table) return;
-      if (!this.close(client, doorOf(table), CARE_REACH)) return this.tell(client, "refused", "too-far");
-      this.change(client, (h) => typeof id === "string" && upgradeGem(h, id, this.content));
-    },
-    pray: (client: Client, id: unknown) => {
-      const statue = this.world.buildings.find((b) => b.kind === "statue");
-      if (!statue) return;
-      if (!this.close(client, doorOf(statue), CARE_REACH)) return this.tell(client, "refused", "too-far");
-      this.change(client, (h) => typeof id === "string" && chooseTalent(h, id, this.content));
-    },
+    upgrade: (client: Client, id: unknown) => { if (this.at(client, "bench")) this.change(client, (h) => typeof id === "string" && upgradeGem(h, id, this.content)); },
+    pray: (client: Client, id: unknown) => { if (this.at(client, "statue")) this.change(client, (h) => typeof id === "string" && chooseTalent(h, id, this.content)); },
     improve: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && improveSpell(h, id, this.content)),
-    respec: (client: Client) => {
-      const temple = this.world.buildings.find((b) => b.kind === "temple")!;
-      if (!this.close(client, doorOf(temple), CARE_REACH)) return this.tell(client, "refused", "too-far");
-      this.change(client, (h) => { resetPoints(h, this.content); return true; });
-    },
+    respec: (client: Client) => { if (this.at(client, "altar")) this.change(client, (h) => { resetPoints(h, this.content); return true; }); },
     quest: (client: Client, raw: unknown) => {
       const { id, action } = (raw ?? {}) as { id?: unknown; action?: unknown };
       const quest = this.content.quests.find((q) => q.id === id);
-      const who = quest && this.world.npcs.find((n) => n.id === (action === "accept" ? quest.giver : quest.to ?? quest.giver));
+      const who = quest && this.placeOf(client).world.npcs.find((n) => n.id === (action === "accept" ? quest.giver : quest.to ?? quest.giver));
       if (!who) return;
       if (!this.close(client, who, TALK_REACH + 0.5)) return this.tell(client, "refused", "too-far");
       this.change(client, (h) => (action === "accept" ? acceptQuest : finishQuest)(h, quest.id, this.content));
@@ -189,17 +178,29 @@ export class WorldRoom extends Room {
     enter: (client: Client, id: unknown) => {
       const p = this.sessions.get(client.sessionId)?.profile;
       const building = this.world.buildings.find((b) => b.id === id);
-      if (!p || !building || p.fight) return;
+      const interior = this.interiors[building?.interior ?? ""];
+      if (!p || !building || !interior || p.fight || p.place !== this.outside) return;
       if (!this.close(client, doorOf(building), TALK_REACH + 0.5)) return this.tell(client, "refused", "too-far");
-      const room = nextRoom(p.hero, building.id, this.content);
-      if (!room) return;
-      const fightId = randomUUID().slice(0, 8);
-      const running: Running = {
-        fight: new Fight(this.content, room.encounter, randomInt(2 ** 32), Date.now(), CALM), roamer: null,
-        room: { building: building.id, encounter: room.encounter },
-      };
-      this.fights.set(fightId, running);
-      this.join(fightId, running, p, client);
+      if (interior.needs && !p.hero.quests[interior.needs]) return;
+      // Un membre du groupe est déjà à l'intérieur : on le rejoint, même s'il était entré avant de former le groupe.
+      const mates = interior.private === "party" && p.party ? [...this.parties.get(p.party)!] : [];
+      const placeId = mates.find((m) => m !== p && m.place.interior === interior)?.place.id ?? placeFor(interior, building, p.id, p.party);
+      // Une bâtisse privée est refaite à chaque visite, selon l'avancement de la quête.
+      if (interior.private === "player") this.forget(placeId);
+      let place = this.places.get(placeId);
+      if (!place) {
+        place = new Place(interior.world, { id: placeId, interior, building, cleared: clearedRooms(p.hero, interior, building, this.content) });
+        this.places.set(placeId, place);
+        const info = new PlaceInfo();
+        info.cleared = [...place.cleared].join();
+        this.state.places.set(placeId, info);
+        for (const r of place.roamers) this.showGroup(place, r);
+      }
+      this.move(p, place, this.near(place.world, place.world.spawn, 0.7));
+    },
+    exit: (client: Client) => {
+      const p = this.sessions.get(client.sessionId)?.profile;
+      if (p && !p.fight && p.place !== this.outside && this.at(client, "exit")) this.leavePlace(p);
     },
     invite: (client: Client, id: unknown) => {
       const me = this.sessions.get(client.sessionId)?.profile;
@@ -239,16 +240,15 @@ export class WorldRoom extends Room {
     autoJoin: (client: Client, on: unknown) => { const p = this.sessions.get(client.sessionId)?.profile; if (p) p.autoJoin = on === true; },
   };
 
-  override onCreate(options: { world: World; content: Content; version: string | null; store: Store }) {
+  override onCreate(options: { world: World; interiors: Record<string, Interior>; content: Content; version: string | null; store: Store }) {
     this.store = options.store;
     this.version = options.version;
     this.world = options.world;
     this.content = options.content;
-    for (const spawn of this.world.groups) {
-      const r = createRoamer(spawn);
-      this.roamers.push(r);
-      this.showGroup(r);
-    }
+    this.interiors = options.interiors;
+    this.outside = new Place(this.world);
+    this.places.set("", this.outside);
+    for (const r of this.outside.roamers) this.showGroup(this.outside, r);
     this.setSimulationInterval(() => this.tick(Date.now()), WORLD_TICK_MS);
   }
 
@@ -264,6 +264,7 @@ export class WorldRoom extends Room {
     Object.assign(p, {
       id: profile.id, party: profile.party ?? "", name: profile.name, creature: profile.hero.creature, level: profile.hero.level,
       x: profile.pos.x, y: profile.pos.y, seq: 0, moving: false, online: true, fight: profile.fight ?? "",
+      place: profile.place.id, title: profile.hero.title ?? "",
     });
     this.state.players.set(client.sessionId, p);
     this.tell(client, "welcome", { token, durable: this.store.durable, autoJoin: profile.autoJoin });
@@ -306,7 +307,7 @@ export class WorldRoom extends Room {
     if (o.mode === "create") {
       if (typeof o.creature !== "string" || !Object.hasOwn(this.content.creatures, o.creature)) throw new ServerError(400, "Cette créature n'existe pas.");
       const id = randomUUID();
-      const pos = this.near(this.world.spawn);
+      const pos = this.near(this.world, this.world.spawn);
       const account: Account = {
         id, name, passwordHash: await hashPassword(password), tokenHash: hashToken(token), x: pos.x, y: pos.y, autoJoin: false,
         hero: createCharacter(this.content, { id, name, creature: o.creature }),
@@ -344,9 +345,9 @@ export class WorldRoom extends Room {
     const hero = a.hero;
     // Le jeu a pu changer depuis la dernière visite.
     repairCharacter(hero, this.content);
-    const pos = isFree(this.world, a) ? { x: a.x, y: a.y } : this.near(this.world.spawn);
+    const pos = isFree(this.world, a) ? { x: a.x, y: a.y } : this.near(this.world, this.world.spawn);
     const p: Profile = {
-      id: a.id, name: a.name, passwordHash: a.passwordHash, tokenHash: a.tokenHash, hero, pos, autoJoin: a.autoJoin, party: null, declined: null,
+      id: a.id, name: a.name, passwordHash: a.passwordHash, tokenHash: a.tokenHash, hero, place: this.outside, pos, autoJoin: a.autoJoin, party: null, declined: null,
       saved: "", saving: null, fight: null, safeUntil: 0,
     };
     p.saved = JSON.stringify(this.account(p));
@@ -354,7 +355,9 @@ export class WorldRoom extends Room {
     return p;
   }
   private account(p: Profile): Account {
-    return { id: p.id, name: p.name, passwordHash: p.passwordHash, tokenHash: p.tokenHash, hero: p.hero, x: p.pos.x, y: p.pos.y, autoJoin: p.autoJoin };
+    // Un intérieur ne survit pas à l'arrêt du serveur : on garde la place devant sa porte.
+    const { x, y } = this.doorstep(p);
+    return { id: p.id, name: p.name, passwordHash: p.passwordHash, tokenHash: p.tokenHash, hero: p.hero, x, y, autoJoin: p.autoJoin };
   }
 
   /** Enregistre si quelque chose a changé. Les écritures d'un même joueur se suivent, jamais en parallèle. */
@@ -390,9 +393,10 @@ export class WorldRoom extends Room {
     if (!p.autoJoin || !p.party || p.fight) return;
     const party = this.parties.get(p.party)!;
     for (const [id, info] of this.state.fights) {
-      if (!info.open || id === p.declined || Math.hypot(info.x - p.pos.x, info.y - p.pos.y) > AURA) continue;
+      const running = this.fights.get(id)!;
+      if (!info.open || id === p.declined || running.place !== p.place || (running.invited && !running.invited.has(p)) || Math.hypot(info.x - p.pos.x, info.y - p.pos.y) > AURA) continue;
       if (![...party].some((m) => m !== p && m.fight === id)) continue;
-      this.join(id, this.fights.get(id)!, p, s.client);
+      this.join(id, running, p, s.client);
       if (p.fight) return;
       p.declined = id;
     }
@@ -434,7 +438,38 @@ export class WorldRoom extends Room {
 
 
   /** Où se réveiller après une défaite : le centre débloqué le plus proche. */
-  private refuge(p: Profile): Pos { return doorOf(nearestDoor(openCenters(this.world, p.hero.centers), p.pos)!); }
+  private refuge(p: Profile): Pos { return doorOf(nearestDoor(openCenters(this.world, p.hero.centers), this.doorstep(p))!); }
+  /** Sa position dehors, ou devant la porte du bâtiment où il se trouve. */
+  private doorstep(p: Profile): Pos { return p.place.building ? doorOf(p.place.building) : p.pos; }
+  private placeOf(client: Client): Place { return this.sessions.get(client.sessionId)?.profile.place ?? this.outside; }
+  /** Le joueur est-il à côté d'un bâtiment ou d'un meuble de cette sorte ? Sinon, il est prévenu. */
+  private at(client: Client, ...kinds: BuildingKind[]): boolean {
+    const p = this.sessions.get(client.sessionId)?.profile;
+    const target = p && nearestDoor(p.place.world.buildings.filter((b) => kinds.includes(b.kind)), p.pos);
+    if (!target) return false;
+    if (this.close(client, doorOf(target), CARE_REACH)) return true;
+    this.tell(client, "refused", "too-far");
+    return false;
+  }
+  /** Change de lieu ou de position d'un coup, sans que les pas déjà envoyés comptent. */
+  private move(p: Profile, place: Place, pos: Pos) {
+    p.place = place;
+    p.pos = pos;
+    p.safeUntil = Math.max(p.safeUntil, Date.now() + SAFE_MS);
+    const s = this.sessionOf(p), view = this.viewOf(p);
+    if (s) s.inputs.length = 0;
+    if (view) Object.assign(view, { place: place.id, x: pos.x, y: pos.y, moving: false });
+  }
+  private leavePlace(p: Profile) { this.move(p, this.outside, this.near(this.world, this.doorstep(p))); void this.save(p); }
+  /** Supprime un intérieur privé où il n'y a plus personne. */
+  private forget(id: string) {
+    const place = this.places.get(id);
+    if (!place || [...this.sessions.values()].some((s) => s.profile.place === place) || [...this.fights.values()].some((f) => f.place === place)) return;
+    for (const p of this.profiles.values()) if (p.place === place) { p.pos = this.near(this.world, this.doorstep(p)); p.place = this.outside; }
+    for (const r of place.roamers) this.state.groups.delete(place.key(r));
+    this.places.delete(id);
+    this.state.places.delete(id);
+  }
   /** Le joueur est-il assez près de ce point ? */
   private close(client: Client, at: Pos, reach: number) {
     const p = this.sessions.get(client.sessionId)?.profile;
@@ -445,15 +480,15 @@ export class WorldRoom extends Room {
     const p = this.sessions.get(client.sessionId)?.profile;
     if (!p || p.fight || !action(p.hero)) return;
     const view = this.viewOf(p);
-    if (view) view.level = p.hero.level;
+    if (view) Object.assign(view, { level: p.hero.level, title: p.hero.title ?? "" });
     this.tell(client, "hero", p.hero);
     void this.save(p);
   }
   /** Une place libre autour d'un point, pour ne pas empiler les joueurs. */
-  private near(at: Pos): Pos {
+  private near(world: World, at: Pos, spread = 2): Pos {
     for (let i = 0; i < 30; i++) {
-      const p = { x: at.x + randomInt(-20, 21) / 10, y: at.y + randomInt(0, 21) / 10 };
-      if (isFree(this.world, p)) return p;
+      const p = { x: at.x + (randomInt(-10, 11) / 10) * spread, y: at.y + (randomInt(0, 11) / 10) * spread };
+      if (isFree(world, p)) return p;
     }
     return { ...at };
   }
@@ -466,20 +501,23 @@ export class WorldRoom extends Room {
 
   // ---------- Combats ----------
 
-  private showGroup(r: Roamer) {
+  private showGroup(place: Place, r: Roamer) {
     const g = new Group();
-    Object.assign(g, { encounter: r.encounter, x: r.x, y: r.y });
-    this.state.groups.set(r.id, g);
+    Object.assign(g, { encounter: r.encounter, x: r.x, y: r.y, place: place.id });
+    this.state.groups.set(place.key(r), g);
   }
 
-  private open(r: Roamer, p: Profile, client: Client) {
+  private open(place: Place, r: Roamer, p: Profile, client: Client) {
     const id = randomUUID().slice(0, 8);
-    const running: Running = { fight: new Fight(this.content, r.encounter, randomInt(2 ** 32), Date.now()), roamer: r, room: null };
+    const { interior } = place;
+    const pace = interior?.calm ? CALM : this.content.rules;
+    const invited = interior?.scale ? new Set([...this.sessions.values()].map((s) => s.profile).filter((x) => x.place === place)) : null;
+    const running: Running = { fight: new Fight(this.content, r.encounter, randomInt(2 ** 32), Date.now(), pace, invited?.size), roamer: r, place, invited };
     this.fights.set(id, running);
-    this.away.set(r.id, Infinity);
-    this.state.groups.delete(r.id);
+    place.away.set(r.id, Infinity);
+    this.state.groups.delete(place.key(r));
     const info = new FightInfo();
-    Object.assign(info, { encounter: r.encounter, x: r.x, y: r.y, open: true, seconds: this.content.rules.prepSeconds, players: 0 });
+    Object.assign(info, { encounter: r.encounter, x: r.x, y: r.y, open: true, seconds: pace.prepSeconds, players: 0, place: place.id });
     this.state.fights.set(id, info);
     this.join(id, running, p, client);
   }
@@ -507,13 +545,13 @@ export class WorldRoom extends Room {
     }
     if (!ended) return;
     for (const p of this.profiles.values()) if (p.fight === id) { this.release(p); void this.save(p); }
-    this.finish(id, running, fight.state.winner === "players" ? RESPAWN_MS : 0);
+    this.finish(id, running, fight.state.winner === "players");
   }
 
   private update(running: Running, p: Profile, events: CombatEvent[], fresh: boolean, outcome?: FightOutcome): FightUpdate {
     const { arena, rng: _, ...rest } = running.fight.state;
     const state: SharedState = { ...rest, arena: arena.id };
-    return { fresh, tutorial: running.room !== null, you: p.id, state, events, remainingMs: Math.max(0, running.fight.deadline - Date.now()), ...(outcome ? { outcome } : {}) };
+    return { fresh, tutorial: running.place.interior?.calm === true, you: p.id, state, events, remainingMs: Math.max(0, running.fight.deadline - Date.now()), ...(outcome ? { outcome } : {}) };
   }
 
   /** Applique le résultat aux personnages : une seule fois, au moment où le combat finit. */
@@ -522,7 +560,7 @@ export class WorldRoom extends Room {
     for (const o of combatOutcomes(running.fight.state, this.content)) {
       const p = [...this.profiles.values()].find((x) => x.id === o.id && x.fight && this.fights.get(x.fight) === running);
       if (!p) continue;
-      if (o.won && running.room) clearRoom(p.hero, running.room.building, running.room.encounter, this.content);
+      if (o.won && running.place.building) clearRoom(p.hero, running.place.building.id, running.fight.encounter, this.content);
       const had = questLoot(p.hero, this.content);
       if (o.won) recordWin(p.hero, running.fight.encounter, this.content);
       const gem = o.won ? winGem(p.hero, running.fight.encounter, this.content, nextRandom(this.dice)) : null;
@@ -537,7 +575,8 @@ export class WorldRoom extends Room {
     const h = p.hero;
     const before = h.level;
     applyOutcome(h, o, this.content);
-    if (!o.won) p.pos = this.near(this.refuge(p));
+    // Perdu : réveil à l'entrée du donjon, sinon au centre de soin.
+    if (!o.won) { if (p.place.interior?.stay) this.move(p, p.place, this.near(p.place.world, p.place.world.spawn, 0.7)); else this.move(p, this.outside, this.near(this.world, this.refuge(p))); }
     p.safeUntil = Date.now() + animation + SAFE_MS;
     return { won: o.won, xp: o.xp, coins: o.coins, hp: h.hp, berry: o.berry, loot: [], level: h.level, levelUp: h.level > before };
   }
@@ -545,7 +584,7 @@ export class WorldRoom extends Room {
   private release(p: Profile) {
     p.fight = null;
     const view = this.viewOf(p);
-    if (view) Object.assign(view, { fight: "", level: p.hero.level, x: p.pos.x, y: p.pos.y });
+    if (view) Object.assign(view, { fight: "", level: p.hero.level, place: p.place.id, x: p.pos.x, y: p.pos.y });
   }
 
   /** Départ volontaire, ou absence trop longue. Avant le début c'est sans conséquence, ensuite c'est une défaite. */
@@ -578,12 +617,16 @@ export class WorldRoom extends Room {
     if (running) this.tell(client, "fight", this.update(running, p, [], true));
   }
 
-  private finish(id: string, running: Running, respawnMs: number) {
+  private finish(id: string, running: Running, won: boolean) {
     this.fights.delete(id);
     this.state.fights.delete(id);
-    if (!running.roamer) return;
-    Object.assign(running.roamer, { x: running.roamer.home.x, y: running.roamer.home.y, target: null, waitMs: 0 });
-    this.away.set(running.roamer.id, Date.now() + respawnMs);
+    const { roamer: r, place } = running;
+    Object.assign(r, { x: r.home.x, y: r.home.y, target: null, waitMs: 0 });
+    if (won && place.interior) {
+      place.clear(r.id);
+      const info = this.state.places.get(place.id);
+      if (info) info.cleared = [...place.cleared].join();
+    } else place.away.set(r.id, won ? Date.now() + RESPAWN_MS : 0);
   }
 
   // ---------- Boucle ----------
@@ -598,15 +641,25 @@ export class WorldRoom extends Room {
       const info = this.state.fights.get(id);
       if (info?.open) info.seconds = Math.max(0, Math.ceil((running.fight.deadline - now) / 1000));
     }
-    for (const r of this.roamers) {
-      const back = this.away.get(r.id);
+    for (const place of [...this.places.values()]) this.tickPlace(place, now);
+  }
+
+  private tickPlace(place: Place, now: number) {
+    if (place.interior?.private) {
+      const empty = ![...this.sessions.values()].some((s) => s.profile.place === place);
+      place.emptySince = empty ? place.emptySince || now : 0;
+      if (empty && now - place.emptySince > FORGET_MS) return this.forget(place.id);
+    }
+    for (const r of place.roamers) {
+      const back = place.away.get(r.id);
       if (back !== undefined) {
         if (now < back) continue;
-        this.away.delete(r.id);
-        this.showGroup(r);
+        place.away.delete(r.id);
+        this.showGroup(place, r);
       }
-      roam(this.world, r, this.dice);
-      const g = this.state.groups.get(r.id)!;
+      if (place.interior) continue;
+      roam(place.world, r, this.dice);
+      const g = this.state.groups.get(place.key(r))!;
       // Au vingtième de tuile près, pour n'envoyer que les vrais déplacements.
       g.x = Math.round(r.x * 20) / 20;
       g.y = Math.round(r.y * 20) / 20;
@@ -624,7 +677,7 @@ export class WorldRoom extends Room {
       p.seq = input.seq;
       if (profile.fight) continue;
       s.credit--;
-      const next = walk(this.world, profile.pos, input, WALK_SPEED);
+      const next = walk(profile.place.world, profile.pos, input, WALK_SPEED);
       moved ||= next.x !== profile.pos.x || next.y !== profile.pos.y;
       profile.pos = next;
     }
@@ -634,7 +687,8 @@ export class WorldRoom extends Room {
     p.moving = s.still < 3;
     // Seul un joueur qui avance vers les monstres lance un combat.
     if (!moved || now < profile.safeUntil) return;
-    const touched = this.roamers.find((r) => !this.away.has(r.id) && Math.hypot(r.x - profile.pos.x, r.y - profile.pos.y) < CONTACT);
-    if (touched) this.open(touched, profile, s.client);
+    const { place } = profile;
+    const touched = place.roamers.find((r) => !place.away.has(r.id) && Math.hypot(r.x - profile.pos.x, r.y - profile.pos.y) < CONTACT);
+    if (touched) this.open(place, touched, profile, s.client);
   }
 }

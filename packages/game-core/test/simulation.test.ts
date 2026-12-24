@@ -1,4 +1,5 @@
-import { act, activeUnits, chooseMonsterAction, currentUnit, isWalkable, playMonsters, posKey, terrain } from "@mmo/game-core";
+import { act, activeUnits, chooseMonsterAction, creatureSpells, currentUnit, isWalkable, playMonsters, posKey, terrain } from "@mmo/game-core";
+import type { Encounter } from "@mmo/game-core";
 import { expect, test } from "vitest";
 import { rusher, runCombat, tactician } from "../../../tools/bots.ts";
 import { ALL, content, duel, end, ok, unit } from "./helpers.ts";
@@ -54,20 +55,36 @@ test("400 combats variés, de 1 à 8 joueurs, se terminent sans état impossible
     if (state.phase !== "ended" && spells.some((x) => content.spells[x]!.effects.some((e) => e.type === "damage") && content.spells[x]!.maxRange > 0) && state.round > 60) throw new Error(`Combat sans fin, graine ${seed}`);
   }
 });
-test("chaque créature gagne seule les combats de quête et moyens avec ses sorts de départ", { timeout: 60_000 }, () => {
-  for (const c of Object.values(content.creatures)) for (const e of Object.values(content.encounters)) {
-    if (!e.quest && e.difficulty !== "moyenne") continue;
-    // On arrive en forêt vers le niveau 3, au lac au niveau 5 au moins, en montagne au niveau 6, au volcan au niveau 8 : un de moins ici pour ces trois zones, par prudence.
-    const heroLevel = { forest: 3, lake: 4, mountain: 5, volcano: 7 }[content.arenas[e.arena]!.theme as string];
-    let wins = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const { state } = runCombat(content, { creature: c.id, spells: c.starters, monsters: e.monsters, arena: e.arena, level: e.level, ...(heroLevel ? { heroLevel, invest: true } : {}), seed, bot: tactician });
-      if (state.winner === "players") wins++;
-      expect(state.units.find((u) => u.side === "players")!.creature).toBe(c.id);
-    }
-    // Ce robot ne se soigne pas : un vrai joueur fait mieux, surtout avec Ondil.
-    expect(wins, `${c.name} contre ${e.name}`).toBeGreaterThanOrEqual(e.quest ? 36 : 30);
+/** Niveau où l'on arrive dans chaque lieu en ne faisant que les quêtes. */
+const ARRIVAL: Record<string, number> = { house: 1, blight: 2, forest: 3, lake: 5, mountain: 6, cave: 7, volcano: 8, incubator: 10 };
+const BASE: Record<string, string> = { cendrel: "tison", ondil: "jet-vif", frondin: "ronces", ammon: "eclat-silex" };
+/** Victoires sur 40 d'un joueur seul, sans objet, avec tous ses sorts ou un seul. */
+function wins(creature: string, e: Encounter, only?: string) {
+  const heroLevel = ARRIVAL[content.arenas[e.arena]!.theme]!;
+  const known = creatureSpells(content, creature).filter((s) => s.level <= heroLevel).map((s) => s.id);
+  const spells = only ? [only] : [...new Set([...known.slice(0, 3), known.at(-1)!])];
+  let n = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const { state } = runCombat(content, { creature, spells, monsters: e.monsters, arena: e.arena, level: e.level, heroLevel, invest: true, ranks: { [BASE[creature]!]: Math.min(3, 1 + Math.floor((heroLevel - 1) / 2)) }, seed, bot: tactician });
+    if (state.winner === "players") n++;
   }
+  return n;
+}
+test("chaque créature gagne seule les combats faciles, de quête et moyens", { timeout: 120_000 }, () => {
+  for (const c of Object.values(content.creatures)) for (const e of Object.values(content.encounters)) {
+    if (!e.quest && e.difficulty !== "moyenne" && e.difficulty !== "facile") continue;
+    // Ce robot ne se soigne pas : un vrai joueur fait mieux.
+    expect(wins(c.id, e), `${c.name} contre ${e.name}`).toBeGreaterThanOrEqual(e.quest || e.difficulty === "facile" ? 36 : 24);
+  }
+});
+test("répéter un seul sort ne suffit plus contre les gardiens, combiner ses sorts si", { timeout: 120_000 }, () => {
+  const guardians = ["gardien-foret", "voleur-lac", "gardien-mine", "gardien-volcan"].map((id) => content.encounters[id]!);
+  const rate = (only: boolean) => Object.keys(content.creatures).flatMap((c) => guardians.map((e) => wins(c, e, only ? BASE[c] : undefined))).reduce((a, b) => a + b, 0) / (16 * 40);
+  const [spam, varied] = [rate(true), rate(false)];
+  expect(spam).toBeLessThan(0.35);
+  expect(varied).toBeGreaterThan(0.55);
+  // Toute attaque a une limite par tour ou un temps de recharge.
+  for (const c of Object.keys(content.creatures)) for (const s of creatureSpells(content, c).map((x) => content.spells[x.id]!)) if (s.effects.some((x) => x.type === "damage")) expect(s.perTurn ?? s.everyTurns, s.name).toBeDefined();
 });
 
 test("le gardien de la forêt est dur seul, mais chaque créature peut le battre ; à deux, il tombe souvent", { timeout: 60_000 }, () => {

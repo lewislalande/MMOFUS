@@ -11,7 +11,7 @@ export type FightCommand =
 /** Durée approximative de l'animation, pour ne pas la décompter du temps de réflexion. */
 export function animationMs(events: CombatEvent[]): number {
   return events.reduce((ms, e) => ms + (
-    e.type === "moved" ? 140 * e.path.length + 140 : e.type === "cast" ? 700 : e.type === "damaged" ? 290
+    e.type === "moved" ? 140 * e.path.length + 140 : e.type === "cast" || e.type === "struck" ? 700 : e.type === "damaged" ? 290
       : e.type === "pushed" || e.type === "turnStarted" ? 220 : e.type === "healed" || e.type === "shielded" || e.type === "knockedOut" || e.type === "stone" ? 330 : 0), 0);
 }
 
@@ -43,13 +43,15 @@ export class Fight {
   private content: Content;
   private turnMs: number;
 
-  constructor(content: Content, encounter: string, seed: number, now: number, pace: { prepSeconds: number; turnSeconds: number } = content.rules) {
+  constructor(content: Content, encounter: string, seed: number, now: number, pace: { prepSeconds: number; turnSeconds: number } = content.rules, players = 1) {
     const e = content.encounters[encounter];
     if (!e) throw new Error(`Rencontre inconnue : ${encounter}`);
     this.content = content;
     this.turnMs = pace.turnSeconds * 1000;
     this.encounter = encounter;
-    this.state = createCombat(content, { arena: e.arena, monsters: e.monsters, level: e.level, seed });
+    // En donjon : un monstre de plus par joueur, à partir du cinquième.
+    const more = e.extra ? Array.from({ length: Math.max(0, players - e.monsters.length) }, (_, i) => e.extra![i % e.extra!.length]!) : [];
+    this.state = createCombat(content, { arena: e.arena, monsters: [...e.monsters, ...more].slice(0, content.rules.maxMonsters), level: e.level, seed, players });
     this.deadline = now + pace.prepSeconds * 1000;
   }
 

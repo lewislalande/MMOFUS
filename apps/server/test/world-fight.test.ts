@@ -144,7 +144,7 @@ test("rejoindre de trop loin, se soigner de trop loin ou tricher sur les sorts e
   await touch(a);
   await until(() => view(b).fights.size === 1, "aura");
   b.room.send("joinFight", [...view(b).fights.keys()][0]);
-  b.room.send("heal", null);
+  b.room.send("enter", "soin");
   await until(() => b.refused.length === 2, "refus");
   expect(b.refused).toEqual(["too-far", "too-far"]);
   const before = b.hero.spells;

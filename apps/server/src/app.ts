@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineRoom, defineServer } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { loadContent, loadWorld } from "@mmo/content";
+import { loadContent, loadInteriors, loadWorld } from "@mmo/content";
 import { WORLD_ROOM } from "@mmo/protocol";
 import compression from "compression";
 import express from "express";
@@ -19,9 +19,9 @@ export function servedVersion(): string | null {
 }
 
 /** Un seul programme sert la page du jeu et le monde : une seule adresse à partager. */
-export function createGameServer(content = loadContent(), world = loadWorld(content), version: string | null = null, store: Store = new MemoryStore()) {
+export function createGameServer(content = loadContent(), world = loadWorld(content), version: string | null = null, store: Store = new MemoryStore(), interiors = loadInteriors(content, world)) {
   return defineServer({
-    rooms: { [WORLD_ROOM]: defineRoom(WorldRoom, { content, world, version, store }) },
+    rooms: { [WORLD_ROOM]: defineRoom(WorldRoom, { content, world, interiors, version, store }) },
     transport: new WebSocketTransport({ maxPayload: 4096 }),
     auth: false,
     greet: false,

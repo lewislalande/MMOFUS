@@ -23,6 +23,10 @@ export function chooseMonsterAction(s: CombatState, content: Content): Action {
   const guard = me.spells.find((id) => content.spells[id]!.effects.some((e) => e.type === "shield") && castRefusal(s, content, me, id, me.pos) === null);
   if (guard && nearest(me.pos) <= me.mp + 1) return { type: "cast", spell: guard, target: { ...me.pos } };
 
+  // Une grande frappe annoncée passe avant le reste, si quelqu'un est dans la zone.
+  const windup = me.spells.find((id) => { const spell = content.spells[id]!; return spell.windup && castRefusal(s, content, me, id, me.pos) === null && nearest(me.pos) <= spell.radius; });
+  if (windup) return { type: "cast", spell: windup, target: { ...me.pos } };
+
   // Soigner l'allié le plus mal en point, puis attaquer la cible prioritaire.
   const wounded = [me, ...others.filter((u) => u.side === me.side)]
     .filter((u) => u.maxHp - u.hp >= 6)
@@ -31,7 +35,7 @@ export function chooseMonsterAction(s: CombatState, content: Content): Action {
     let best: Option | null = null;
     for (const id of me.spells) {
       const spell = content.spells[id]!;
-      if (me.ap < spell.ap || spell.effects.some((e) => e.type === "heal") !== (goal.side === me.side)) continue;
+      if (spell.windup || me.ap < spell.ap || spell.effects.some((e) => e.type === "heal") !== (goal.side === me.side)) continue;
       for (const cell of cells) {
         for (const target of affectedCells(spell, goal.pos)) {
           if (castRefusal(s, content, me, id, target, cell.pos) !== null) continue;
