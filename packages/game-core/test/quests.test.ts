@@ -1,6 +1,6 @@
 import {
   acceptQuest, characterStats, clearRoom, createCharacter, currentQuest, equipSpells, finishQuest, improveSpell, learnSpell, nextRoom,
-  previewCast, canTravel, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints,
+  previewCast, canTravel, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints,
 } from "@mmo/game-core";
 import type { Character } from "@mmo/game-core";
 import { expect, test } from "vitest";
@@ -115,7 +115,30 @@ test("la suite de la forêt : centre, capsule, espèces, gardien", () => {
   expect(currentQuest(c, content)!.status).toBe("active");
   recordWin(c, "gardien-foret", content);
   expect(finishQuest(c, "gardien", content)).toBe(true);
-  expect(currentQuest(c, content)).toBeNull();
+  expect(currentQuest(c, content)!.quest.id).toBe("lac");
   // Une fois apprises, les capsules restent utilisables.
   expect(canTravel(c, content)).toBe(true);
+});
+
+test("la suite du lac : centre, écrin volé, bracelet, écailles, première gemme", () => {
+  const c = fresh();
+  for (const id of ["batisse", "points", "foret", "capsule", "especes", "gardien"]) c.quests[id] = { step: 0, done: true };
+  acceptQuest(c, "lac", content);
+  c.centers.push("soin-lac");
+  expect(finishQuest(c, "lac", content)).toBe(true);
+  acceptQuest(c, "vol", content);
+  expect(questLoot(c, content)).toEqual([]);
+  recordWin(c, "voleur-lac", content);
+  expect(questLoot(c, content)).toEqual(["Écrin volé"]);
+  expect(c.bracelet).toBeNull();
+  expect(finishQuest(c, "vol", content)).toBe(true);
+  expect(c.bracelet).toEqual([]);
+  expect(questLoot(c, content)).toEqual([]);
+  acceptQuest(c, "ecailles", content);
+  recordWin(c, "lac-joncs", content);
+  expect(questLoot(c, content).sort()).toEqual(["Écaille de Joncaille", "Écaille de Vasille"]);
+  recordWin(c, "clapotin-seul", content);
+  expect(finishQuest(c, "ecailles", content)).toBe(true);
+  expect(c.gems).toEqual({ vitalite: 1, puissance: 1 });
+  expect(currentQuest(c, content)).toBeNull();
 });

@@ -5,18 +5,20 @@ import raw from "../data/world.json" with { type: "json" };
 
 const LEGEND: Record<string, Terrain> = {
   ".": "grass", ":": "path", ",": "blight", ";": "road", T: "tree", x: "deadTree", r: "ruin", o: "rubble", "~": "acid", f: "forest", P: "pine", s: "stump", "#": "rock", c: "cave",
+  l: "shore", a: "sand", w: "water", W: "willow", e: "reed", V: "fog",
 };
 const int = z.int().min(0);
 const schema = z.strictObject({
   name: z.string().min(1),
   spawn: z.strictObject({ x: z.number(), y: z.number() }),
   zones: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), x: int, y: int, w: int, h: int, safe: z.boolean() })).min(1),
+  tracks: z.array(z.strictObject({ x: z.number(), y: z.number() })).default([]),
   buildings: z.array(z.strictObject({
     id: z.string(), kind: z.enum(["temple", "care", "shop", "abandoned", "house", "capsule"]), name: z.string(), x: int, y: int, w: int, h: int, open: z.boolean().optional(), center: z.string().optional(),
   })),
   npcs: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), sprite: z.string(), role: z.string().optional(), place: z.string().optional(), x: z.number(), y: z.number(), sells: z.array(z.string()).optional(), idle: z.array(z.string()).min(1) })),
   groups: z.array(z.strictObject({ id: z.string(), encounter: z.string(), x: z.number(), y: z.number(), radius: z.number().min(0) })),
-  rows: z.array(z.string().regex(/^[.:,;Txro~fPs#c]+$/)).min(1),
+  rows: z.array(z.string().regex(/^[.:,;Txro~fPs#clawWeV]+$/)).min(1),
 });
 
 /** Vérifie la carte : dimensions, rencontres connues, et tout ce qui compte est accessible à pied. */
@@ -49,6 +51,7 @@ export function loadWorld(content: Content, input: unknown = raw): World {
   for (const b of world.buildings) if (b.kind === "capsule" && !world.buildings.some((c) => c.kind === "care" && c.id === b.center)) fail(`la capsule « ${b.id} » ne dessert aucun centre`);
   for (const n of world.npcs) if (!isFree(world, n) || !near(n.x, n.y)) fail(`« ${n.name} » est inaccessible`);
   for (const n of world.npcs) for (const i of n.sells ?? []) if (!Object.hasOwn(content.items, i)) fail(`« ${n.name} » vend un objet inconnu « ${i} »`);
+  for (const p of world.tracks) if (!near(p.x, p.y)) fail(`les traces de pas passent par un endroit bloqué : ${p.x}, ${p.y}`);
   for (const q of content.quests) {
     for (const who of [q.giver, q.to ?? q.giver]) if (!world.npcs.some((n) => n.id === who)) fail(`la quête « ${q.name} » cherche un habitant absent : ${who}`);
     const { goal } = q;

@@ -28,6 +28,8 @@ export type Rules = {
   statValue: Stats;
   maxSpellRank: number;
   spellRankBonus: number;
+  /** Emplacements du bracelet. */
+  braceletSlots: number;
   berryHeal: number;
   berryStart: number;
   berryMax: number;
@@ -99,7 +101,7 @@ export type Arena = {
   id: string;
   width: number;
   height: number;
-  theme: "blight" | "house" | "forest" | "cave";
+  theme: "blight" | "house" | "forest" | "cave" | "lake";
   tiles: Tile[][];
   playerStarts: Pos[];
   monsterStarts: Pos[];
@@ -107,6 +109,8 @@ export type Arena = {
 
 /** Potion : rend des PV hors combat. `max` : quantité portée au plus. */
 export type Item = { id: string; name: string; heal: number; price: number; max: number };
+/** Gemme à sertir sur le bracelet : autant de points de caractéristique gagnés. */
+export type Gem = { id: string; name: string; stat: Stat; points: number };
 export type Quest = {
   id: string;
   name: string;
@@ -123,10 +127,12 @@ export type Quest = {
     /** Voyager une fois avec une capsule. Accepter cette quête apprend à s'en servir. */
     | { type: "travel" }
     /** Battre au moins un monstre de chaque espèce. */
-    | { type: "hunt"; monsters: string[] }
+    /** `loot` : objet de quête laissé à coup sûr par chaque espèce. */
+    | { type: "hunt"; monsters: string[]; loot?: Record<string, string> | undefined }
     /** Gagner ce combat, seul ou à plusieurs. */
-    | { type: "boss"; encounter: string };
-  reward: { xp: number; berries: number; coins: number };
+    /** `hidden` : l'endroit n'est pas indiqué, il faut le trouver. */
+    | { type: "boss"; encounter: string; loot?: string | undefined; hidden?: boolean | undefined };
+  reward: { xp: number; berries: number; coins: number; bracelet?: boolean | undefined; gems?: string[] | undefined };
   /** Ce qu'il faut faire, puis où revenir. */
   objective: string;
   back: string;
@@ -139,6 +145,8 @@ export type Quest = {
 export type Encounter = {
   id: string; name: string; arena: string; level: number; monsters: string[];
   difficulty: "facile" | "moyenne" | "difficile" | "extrême";
+  /** Gemmes que ce gardien laisse parfois. */
+  gems?: { ids: string[]; chance: number } | undefined;
   /** Réservé à une quête : absent du monde et de l'entraînement. */
   quest?: boolean | undefined;
 };
@@ -154,6 +162,7 @@ export type Content = {
   /** Dans l'ordre où elles se débloquent. */
   quests: Quest[];
   items: Record<string, Item>;
+  gems: Record<string, Gem>;
 };
 
 export type Unit = {
@@ -247,6 +256,9 @@ export type Character = {
   coins: number;
   /** Objets du sac : identifiant et quantité. */
   items: Record<string, number>;
+  /** Gemmes du sac, et gemmes serties. Pas de bracelet avant la quête du lac. */
+  gems: Record<string, number>;
+  bracelet: string[] | null;
   /** Sorts équipés, parmi ceux connus. */
   spells: string[];
   known: string[];

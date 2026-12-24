@@ -11,7 +11,7 @@ export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandon
 export type Zone = { id: string; name: string; x: number; y: number; w: number; h: number; /** Les monstres n'y entrent pas. */ safe: boolean };
 export type Npc = { id: string; name: string; sprite: string; /** Métier, puis où le trouver, pour les textes d'aide. */ role?: string | undefined; place?: string | undefined; x: number; y: number; /** Objets vendus. */ sells?: string[]; idle: string[] };
 export type GroupSpawn = { id: string; encounter: string; x: number; y: number; radius: number };
-export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave";
+export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave" | "shore" | "sand" | "water" | "willow" | "reed" | "fog";
 
 /** Coordonnées en tuiles ; une position est le point au sol d'un personnage. */
 export type World = {
@@ -22,6 +22,8 @@ export type World = {
   solid: boolean[][];
   spawn: Pos;
   zones: Zone[];
+  /** Traces de pas à suivre, de point en point. */
+  tracks: Pos[];
   buildings: Building[];
   groups: GroupSpawn[];
   npcs: Npc[];
@@ -33,7 +35,7 @@ export const GROUP_SPEED = 1.2;
 /** Demi-largeur du corps au sol. */
 export const BODY = 0.3;
 
-const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave"]);
+const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave", "shore", "sand"]);
 export const isSolidTerrain = (t: Terrain) => !WALKABLE.has(t);
 
 /** Devant la porte d'un bâtiment. */

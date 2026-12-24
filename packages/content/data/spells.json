@@ -31,5 +31,12 @@
   { "id": "cire-brulante", "name": "Cire brûlante", "element": "feu", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}] },
   { "id": "patte-lourde", "name": "Patte lourde", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}, {"type": "push", "cells": 1}] },
   { "id": "volee-epines", "name": "Volée d'épines", "element": "plante", "ap": 3, "minRange": 2, "maxRange": 5, "perTurn": 1, "effects": [{"type": "damage", "min": 3, "max": 5}] },
-  { "id": "fureur-ronces", "name": "Fureur des ronces", "element": "plante", "ap": 4, "minRange": 0, "maxRange": 0, "area": "around", "radius": 2, "everyTurns": 2, "effects": [{"type": "damage", "min": 6, "max": 8, "who": "foes"}, {"type": "slow", "who": "foes"}] }
+  { "id": "fureur-ronces", "name": "Fureur des ronces", "element": "plante", "ap": 4, "minRange": 0, "maxRange": 0, "area": "around", "radius": 2, "everyTurns": 2, "effects": [{"type": "damage", "min": 6, "max": 8, "who": "foes"}, {"type": "slow", "who": "foes"}] },
+  { "id": "gifle-eau", "name": "Gifle d'eau", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}, {"type": "push", "cells": 1}] },
+  { "id": "jet-vase", "name": "Jet de vase", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 3, "effects": [{"type": "damage", "min": 4, "max": 5}] },
+  { "id": "vase-tiede", "name": "Vase tiède", "element": "eau", "ap": 3, "minRange": 0, "maxRange": 3, "perTurn": 1, "effects": [{"type": "heal", "min": 5, "max": 6, "who": "allies"}] },
+  { "id": "fouet-jonc", "name": "Fouet de jonc", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}] },
+  { "id": "coup-bec", "name": "Coup de bec", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}] },
+  { "id": "rafale-ailes", "name": "Rafale d'ailes", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 4, "straightLine": true, "perTurn": 1, "effects": [{"type": "damage", "min": 3, "max": 4}, {"type": "push", "cells": 3}] },
+  { "id": "plumes-ombre", "name": "Plumes d'ombre", "element": "eau", "ap": 4, "minRange": 2, "maxRange": 5, "area": "cross", "everyTurns": 2, "effects": [{"type": "damage", "min": 5, "max": 7}, {"type": "slow"}] }
 ]

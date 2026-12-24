@@ -8,6 +8,8 @@ import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
 
 const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
 const LEVELS: Record<string, string> = { facile: "#a6e88c", moyenne: "#ffd35c", difficile: "#ff9a7a", "extrême": "#ff6f94" };
+/** Côté d'un morceau de carte, en tuiles : seuls ceux autour de l'écran sont peints et affichés. */
+const CHUNK = 16;
 type Body = { box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image[]; label: Phaser.GameObjects.Text; phase: number; x: number; y: number };
 export type Spot = { kind: "npc" | "building"; id: string };
 export type Link = { me: string; view: () => WorldView; send: (input: MoveInput) => void };
@@ -25,6 +27,7 @@ export class WorldScene extends Phaser.Scene {
   private content: Content;
   private ready: () => void;
   private link: Link | null = null;
+  private chunks = new Map<string, { x: number; y: number; props: Phaser.GameObjects.Image[]; ground: Phaser.GameObjects.Image | null; shown: boolean }>();
   private bodies = new Map<string, Body>();
   private auras = new Map<string, { ring: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; open: boolean }>();
   private aura: string | null | undefined;
@@ -64,10 +67,7 @@ export class WorldScene extends Phaser.Scene {
       this.textures.addImage(id, img);
     }));
     const { width, height } = this.world;
-    const canvas = this.textures.createCanvas("sol", width * TILE, height * TILE)!;
-    paintGround(canvas.getContext(), this.world);
-    canvas.refresh();
-    this.add.image(0, 0, "sol").setOrigin(0);
+    for (let y = 0; y < height; y += CHUNK) for (let x = 0; x < width; x += CHUNK) this.chunks.set(`${x / CHUNK},${y / CHUNK}`, { x, y, props: [], ground: null, shown: true });
     this.addProps();
     this.addNpcs();
     this.cameras.main.setBounds(0, 0, width * TILE, height * TILE).setBackgroundColor("#3a2f45");
@@ -97,17 +97,42 @@ export class WorldScene extends Phaser.Scene {
     this.world.terrain.forEach((row, y) => row.forEach((t, x) => {
       const key = t === "tree" ? `tree-${variant(x, y, 2)}` : t === "deadTree" ? `dead-${variant(x, y, 2)}`
         : t === "ruin" ? `ruin-${variant(x, y, 3)}` : t === "rubble" ? "rubble" : t === "pine" ? `pine-${variant(x, y, 2)}`
-          : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : null;
+          : t === "willow" ? `willow-${variant(x, y, 2)}` : t === "reed" ? `reed-${variant(x, y, 2)}` : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : null;
       if (!key) return;
       const p = PROPS[key]!;
       const flip = t !== "ruin" && variant(y, x, 2) === 1;
-      place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" ? 0 : 4), p.w, p.h).setFlipX(flip);
+      const image = place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" ? 0 : 4), p.w, p.h).setFlipX(flip);
+      this.chunks.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)!.props.push(image);
     }));
     for (const b of this.world.buildings) {
       const art = buildingArt(b);
       const bottom = (b.y + b.h) * TILE;
       place(`b-${b.id}`, (b.x + b.w / 2) * TILE, bottom, art.w, art.h);
       if (b.name) this.text((b.x + b.w / 2) * TILE, bottom - art.h - 4, b.name, "#fff6dc", 17).setDepth(9000);
+    }
+  }
+
+  /** Peint et montre les morceaux autour de l'écran, cache les autres. Au plus un morceau hors écran peint par image. */
+  private showChunks(center: Pos) {
+    const cam = this.cameras.main, halfW = cam.width / cam.zoom / 2 / TILE, halfH = cam.height / cam.zoom / 2 / TILE;
+    // La caméra s'arrête aux bords de la carte.
+    const cx = Math.max(halfW, Math.min(this.world.width - halfW, center.x)), cy = Math.max(halfH, Math.min(this.world.height - halfH, center.y));
+    let spare = 1;
+    for (const [id, k] of this.chunks) {
+      const near = (margin: number) => k.x < cx + halfW + margin && k.x + CHUNK > cx - halfW - margin && k.y < cy + halfH + margin && k.y + CHUNK > cy - halfH - margin;
+      const shown = near(3);
+      if (!k.ground && (shown || (spare > 0 && near(CHUNK)))) {
+        if (!shown) spare--;
+        const side = CHUNK * TILE + 8;
+        const canvas = this.textures.createCanvas(`sol-${id}`, side, side)!;
+        paintGround(canvas.getContext(), this.world, k.x, k.y, CHUNK);
+        canvas.refresh();
+        k.ground = this.add.image(k.x * TILE, k.y * TILE, `sol-${id}`).setOrigin(0).setDepth(-1);
+      }
+      k.ground?.setVisible(shown);
+      if (k.shown === shown) continue;
+      k.shown = shown;
+      for (const p of k.props) p.setVisible(shown);
     }
   }
 
@@ -135,6 +160,7 @@ export class WorldScene extends Phaser.Scene {
     if (mine) {
       this.now = this.before = { x: mine.x, y: mine.y };
       this.cameras.main.centerOn(mine.x * TILE, mine.y * TILE);
+      this.showChunks(mine);
     }
   }
   /** Éclair blanc d'un voyage en capsule. */
@@ -215,6 +241,7 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, b] of this.bodies) if (!seen.has(id)) { this.drop(b); this.bodies.delete(id); }
     const me = this.bodies.get(`p-${link.me}`)!;
     this.cameras.main.centerOn(me.box.x, me.box.y - 20);
+    this.showChunks(this.now);
     if (near !== this.near) { this.near = near; this.onNear(near); }
     const zone = zoneAt(this.world, this.now);
     if ((zone?.id ?? "") !== this.zone) { this.zone = zone?.id ?? ""; this.onZone(zone); }

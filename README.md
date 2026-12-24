@@ -35,11 +35,11 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Le sage Ormeau, première quête qui sert de tutoriel, points et sorts à apprendre | Fait |
 | Pièces, marchande de potions, sac | Fait |
 | Forêt corrompue : centre de soin, capsules de voyage, quatre espèces, gardien | Fait |
-| Équipement : anneau et gemmes | À faire |
+| Lac sans reflet : trois espèces, un voleur à retrouver en suivant ses traces | Fait |
+| Bracelet de pouvoir à six gemmes | Fait |
+| Montagne : gemmes plus fortes | À faire |
 | Quatre créatures jouables, avec 5 sorts propres à chacune | Fait |
 | Donjon avec un gardien | À faire |
-
-Le centre de soin fonctionne ; le temple, le marchand et le bâtiment abandonné n'ont pas encore de fonction.
 
 ## Sauvegarde
 
@@ -54,9 +54,11 @@ La table se crée avec `supabase/mmofus_accounts.sql`. Sans ces variables, les p
 
 Tout est dans `packages/content/data` :
 
-- `world.json` : carte, bâtiments et groupes de monstres. `.` herbe, `:` chemin, `,` terre corrompue, `;` route, `T` arbre, `x` arbre mort, `r` ruine, `o` gravats, `~` acide
+- `world.json` : carte, bâtiments et groupes de monstres. `.` herbe, `:` chemin, `,` terre corrompue, `;` route, `T` arbre, `x` arbre mort, `r` ruine, `o` gravats, `~` acide. Forêt : `f` sol, `P` sapin, `s` souche, `#` rocher, `c` grotte. Lac : `l` sol, `a` sable, `w` eau, `W` saule, `e` roseaux, `V` brume. `tracks` : traces de pas, de point en point
 - `rules.json` : PA, PM, durée des tours, brûlure, expérience, baies
 - `spells.json`, `creatures.json`, `monsters.json`, `elements.json`
+- `gems.json` : gemmes et points de caractéristique qu'elles donnent
+- `quests.json` : quêtes, dialogues et récompenses
 - `encounters.json` : composition et difficulté des groupes
 - `arenas.json` : `.` sol, `#` rocher, `o` trou, `P` départ joueur, `M` départ monstre
 

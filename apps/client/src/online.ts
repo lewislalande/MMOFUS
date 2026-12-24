@@ -1,13 +1,13 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
-import { canTravel, characterStats, currentQuest, doorOf, hasRanks, nextRoom, openCenters, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import { canTravel, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
 import type { Character, Stat } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
 import { ownSpells, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
-import { berryArt, coinArt, itemArt, spriteUrl } from "./sprites.ts";
+import { berryArt, coinArt, gemArt, itemArt, lootArt, spriteUrl } from "./sprites.ts";
 import { describeSpell, rangeText } from "./text.ts";
 import { startWorld } from "./world-scene.ts";
 import type { Spot } from "./world-scene.ts";
@@ -199,6 +199,8 @@ function questPlace(): { x: number; y: number } | null {
   const { quest: { giver, to, goal }, status } = now;
   if (status !== "active") return npc(status === "available" ? giver : to ?? giver);
   if (goal.type === "center" || goal.type === "rooms") return doorOf(world.buildings.find((b) => b.id === goal.building)!);
+  // Un gardien caché se trouve en cherchant, pas sur la carte.
+  if (goal.type === "boss" && goal.hidden) return null;
   if (goal.type === "boss") return world.groups.find((g) => g.encounter === goal.encounter)!;
   if (goal.type === "travel") return world.buildings.filter((b) => b.kind === "capsule").map(doorOf).sort((a, b) => far(a) - far(b))[0]!;
   return null;
@@ -278,9 +280,10 @@ function talk(id: string) {
   const { quest, status } = now;
   if (status === "available") return say(n, quest.offer, [{ label: "J'y vais", run: () => send("quest", { id: quest.id, action: "accept" }) }, { label: "Plus tard" }]);
   if (status === "active" || waiting(now) !== id) return say(n, status === "active" ? quest.reminder : [`${quest.back}.`], [{ label: "D'accord" }]);
-  const { xp, berries, coins } = quest.reward;
+  const { xp, berries, coins, bracelet, gems = [] } = quest.reward;
+  const parts = [`${xp} XP`, amount(coins), ...(berries ? [`${berries} baie${berries > 1 ? "s" : ""}`] : []), ...(bracelet ? ["le bracelet"] : []), ...(gems.length ? [`${gems.length} gemmes`] : [])];
   say(n, quest.thanks, [{
-    label: `Recevoir ${xp} XP${berries ? "," : " et"} ${amount(coins)}${berries ? ` et ${berries} baie${berries > 1 ? "s" : ""}` : ""}`,
+    label: `Recevoir ${parts.slice(0, -1).join(", ")} et ${parts.at(-1)}`,
     run: () => {
       const level = hero!.level;
       send("quest", { id: quest.id, action: "finish" });
@@ -318,6 +321,8 @@ function redraw(id: string, html: string) {
 const good = (art: string, name: string, text: string, button: string) =>
   `<div class="good"><img src="${picture(art)}" alt=""><span><b>${name}</b><small>${text}</small></span>${button}</div>`;
 const items = Object.values(content.items);
+const gemsOwned = (h: Character) => Object.entries(h.gems).map(([id, n]) => [content.gems[id]!, n] as const);
+const gemEffect = (stat: Stat, points: number) => STAT_TEXT[stat](content.rules.statValue[stat] * points)[1];
 const potionArt = (id: string) => itemArt(content.items[id]!.heal === Math.max(...items.map((i) => i.heal)));
 
 function drawBag() {
@@ -327,7 +332,9 @@ function drawBag() {
   $("bagtext").textContent = full ? `${h.hp} / ${maxHp} PV. Tu es en pleine forme.` : `${h.hp} / ${maxHp} PV`;
   const use = (id: string, name: string, n: number) => `<button id="use-${id}" data-use="${id}" class="go" aria-label="Utiliser : ${name}" ${full || n === 0 ? "disabled" : ""}>Utiliser</button>`;
   redraw("bagitems", good(berryArt, `Baie de soin × ${h.berries}`, `Rend ${content.rules.berryHeal} PV`, use("baie", "Baie de soin", h.berries))
-    + items.filter((i) => h.items[i.id]).map((i) => good(potionArt(i.id), `${i.name} × ${h.items[i.id]}`, `Rend ${i.heal} PV`, use(i.id, i.name, h.items[i.id]!))).join(""));
+    + items.filter((i) => h.items[i.id]).map((i) => good(potionArt(i.id), `${i.name} × ${h.items[i.id]}`, `Rend ${i.heal} PV`, use(i.id, i.name, h.items[i.id]!))).join("")
+    + questLoot(h, content).map((name) => good(lootArt(name), name, "Objet de quête", "<span></span>")).join("")
+    + gemsOwned(h).map(([g, n]) => good(gemArt(g.stat), `${g.name} × ${n}`, "À sertir depuis « Personnage »", "<span></span>")).join(""));
 }
 $("openbag").addEventListener("click", () => { if (!hero) return; scene.halt(); $<HTMLDialogElement>("bag").showModal(); drawBag(); });
 $("closebag").addEventListener("click", () => $<HTMLDialogElement>("bag").close());
@@ -375,8 +382,9 @@ function drawHero() {
   const heals = hero.berries + Object.values(hero.items).reduce((a, b) => a + b, 0);
   $("openbag").textContent = `Sac (${heals})`;
   const free = statPoints(hero, content) + skillPoints(hero, content);
-  $("openbook").textContent = free > 0 ? `Personnage (${free})` : "Personnage";
-  $("openbook").classList.toggle("go", free > 0);
+  const gem = hero.bracelet !== null && hero.bracelet.length < rules.braceletSlots && gemsOwned(hero).length > 0;
+  $("openbook").textContent = free > 0 ? `Personnage (${free})` : gem ? "Personnage (gemme)" : "Personnage";
+  $("openbook").classList.toggle("go", free > 0 || gem);
   const now = currentQuest(hero, content);
   $("goal").textContent = !now ? "" : now.status === "available" ? `Va voir ${npc(now.quest.giver).name}${npc(now.quest.giver).place ? `, ${npc(now.quest.giver).place}` : ""}.`
     : now.status === "ready" ? `${now.quest.back}.` : `${now.quest.objective}${progress()}.`;
@@ -395,11 +403,21 @@ function drawBook() {
   const h = hero, stats = characterStats(h, content), free = statPoints(h, content), skill = skillPoints(h, content);
   $("bookname").textContent = `${h.name}, niveau ${h.level}`;
   $("stattitle").textContent = `Caractéristiques : ${plural(free)} à dépenser`;
-  const value: Record<Stat, string> = { vitality: `${stats.maxHp} PV`, power: `${stats.power}`, initiative: `${stats.initiative}`, resistance: `${h.stats.resistance * rules.statValue.resistance} %` };
+  const value: Record<Stat, string> = { vitality: `${stats.maxHp} PV`, power: `${stats.power}`, initiative: `${stats.initiative}`, resistance: `${(h.stats.resistance + gemPoints(h, "resistance", content)) * rules.statValue.resistance} %` };
   $("stats4").innerHTML = (Object.keys(STAT_TEXT) as Stat[]).map((s) => {
     const [name, effect] = STAT_TEXT[s](rules.statValue[s]);
-    return `<button id="stat-${s}" data-stat="${s}" class="${free > 0 ? "can" : ""}" ${free > 0 ? "" : "disabled"}><span>${name} : ${value[s]}</span><small>${effect} par point (${h.stats[s]})</small></button>`;
+    return `<button id="stat-${s}" data-stat="${s}" class="${free > 0 ? "can" : ""}" ${free > 0 ? "" : "disabled"}><span>${name} : ${value[s]}</span><small>${effect} par point (${h.stats[s]}${gemPoints(h, s, content) ? ` + ${gemPoints(h, s, content)} en gemmes` : ""})</small></button>`;
   }).join("");
+  $("bracelet").hidden = h.bracelet === null;
+  if (h.bracelet) {
+    const full = h.bracelet.length >= rules.braceletSlots, owned = gemsOwned(h);
+    $("gemtext").textContent = `${h.bracelet.length} gemme${h.bracelet.length > 1 ? "s" : ""} sur ${rules.braceletSlots}. ${h.bracelet.length ? "Touche une gemme pour la retirer." : owned.length ? "Choisis une gemme à sertir." : "Les gardiens en laissent parfois tomber."}`;
+    redraw("slots", Array.from({ length: rules.braceletSlots }, (_, i) => {
+      const g = h.bracelet![i] && content.gems[h.bracelet![i]!];
+      return g ? `<button id="slot-${i}" data-slot="${i}" title="${g.name}" aria-label="Retirer : ${g.name}, ${gemEffect(g.stat, g.points)}"><img src="${picture(gemArt(g.stat))}" alt=""></button>` : "<span></span>";
+    }).join(""));
+    redraw("gembag", owned.map(([g, n]) => good(gemArt(g.stat), `${g.name} × ${n}`, gemEffect(g.stat, g.points), `<button id="gem-${g.id}" data-gem="${g.id}" class="go" aria-label="Sertir : ${g.name}" ${full ? "disabled" : ""}>Sertir</button>`)).join(""));
+  }
   $("booktitle").textContent = `Sorts équipés : ${draft.length} sur ${rules.equippedSpells}`;
   $("booktext").textContent = `Points de sort à dépenser : ${skill}. Un point apprend un sort ou en améliore un.`;
   redraw("cards", ownSpells(content, h.creature).map(({ spell: d, level }) => {
@@ -417,7 +435,9 @@ $("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").clos
 $("book").addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>("button");
   if (!b || !hero) return;
-  const { stat, equip, improve, learn } = b.dataset;
+  const { stat, equip, improve, learn, gem, slot } = b.dataset;
+  if (gem) send("setGem", gem);
+  if (slot) send("takeGem", Number(slot));
   if (stat) send("spend", stat);
   if (improve) send("improve", improve);
   if (learn) { send("learn", learn); if (draft.length < content.rules.equippedSpells) draft = [...draft, learn]; }
@@ -436,7 +456,7 @@ const base = document.createElement("canvas");
 base.width = world.width;
 base.height = world.height;
 const paint = base.getContext("2d")!;
-const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4" };
+const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4", shore: "#5f9474", sand: "#d3c293", water: "#3f7088", willow: "#3f6f6a", reed: "#87a75c", fog: "#8d84a3" };
 world.terrain.forEach((row, y) => row.forEach((t, x) => { paint.fillStyle = TINTS[t]!; paint.fillRect(x, y, 1, 1); }));
 for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b.x, b.y, b.w, b.h); }
 
@@ -513,21 +533,21 @@ setInterval(() => {
   if (!room || !view().players) return;
   drawAura();
   const c = mini.getContext("2d")!;
-  const k = mini.width / world.width;
-  // La carte est plus haute que le cadre : elle défile avec le joueur.
-  const rows = mini.height / k, top = Math.min(world.height - rows, Math.max(0, scene.position.y - rows / 2));
+  // Le cadre montre 60 tuiles de large et défile avec le joueur.
+  const cols = 60, k = mini.width / cols, rows = mini.height / k;
+  const left = Math.min(world.width - cols, Math.max(0, scene.position.x - cols / 2)), top = Math.min(world.height - rows, Math.max(0, scene.position.y - rows / 2));
   c.imageSmoothingEnabled = false;
-  c.drawImage(base, 0, top, world.width, rows, 0, 0, mini.width, mini.height);
-  const dot = (x: number, wy: number, color: string, r: number) => {
-    const y = wy - top;
-    if (y < -1 || y > rows + 1) return; c.fillStyle = color; c.strokeStyle = "#241a30"; c.lineWidth = 2; c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fill(); c.stroke(); };
+  c.drawImage(base, left, top, cols, rows, 0, 0, mini.width, mini.height);
+  const dot = (wx: number, wy: number, color: string, r: number) => {
+    const x = wx - left, y = wy - top;
+    if (x < -1 || x > cols + 1 || y < -1 || y > rows + 1) return; c.fillStyle = color; c.strokeStyle = "#241a30"; c.lineWidth = 2; c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fill(); c.stroke(); };
   for (const g of view().groups.values()) dot(g.x, g.y, "#ff5a5f", 5);
   const party = view().players.get(room.sessionId)?.party;
   for (const [id, p] of view().players) if (id !== room.sessionId) dot(p.x, p.y, party && p.party === party ? "#8df08a" : "#7fd8f5", 6);
   const goal = questPlace();
   if (goal) {
     // Hors du cadre, le repère reste au bord, dans la bonne direction.
-    const x = goal.x * k, y = Math.min(mini.height - 14, Math.max(14, (goal.y - top) * k));
+    const x = Math.min(mini.width - 14, Math.max(14, (goal.x - left) * k)), y = Math.min(mini.height - 14, Math.max(14, (goal.y - top) * k));
     c.strokeStyle = "#241a30"; c.lineWidth = 7; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke();
     c.strokeStyle = "#ffd35c"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke();
   }

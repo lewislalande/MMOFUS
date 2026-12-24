@@ -106,8 +106,8 @@ export class Board extends Phaser.Scene {
   }
 
   private paintBar(v: View) {
-    // Au-dessus des grands gardiens aussi.
-    const top = -44 - Math.max(0, v.tall - 92) * 0.85;
+    // Au-dessus des grands gardiens aussi, sans sortir du plateau.
+    const top = v.tall > 92 ? Math.max(4 - v.box.y, 14 - v.tall * 0.92) : -44;
     const g = v.bar.clear();
     const ratio = Math.max(0, v.hp / v.maxHp);
     g.fillStyle(0x10201d, 0.9).fillRoundedRect(-25, top, 50, 9, 4);
@@ -420,7 +420,27 @@ function paintCave(c: Paint, arena: Arena) {
     }
   });
 }
-const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave };
+/** Rives du lac : sable mouillé, roseaux et flaques troubles. */
+function paintLake(c: Paint, arena: Arena) {
+  eachTile(arena, (tile, px, py, n) => {
+    c.fillStyle = (px / CELL + py / CELL) % 2 ? "#c9b98e" : "#d3c49b";
+    c.fillRect(px, py, CELL, CELL);
+    if (tile === "floor" && n > 0.72) { c.fillStyle = "#b3a175"; c.beginPath(); c.ellipse(px + 32, py + 36, 5 + n * 11, 5, 0.2, 0, 7); c.fill(); }
+    if (tile === "floor" && n < 0.12) { c.strokeStyle = "#7fa65a"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath(); for (const d of [-8, 0, 8]) { c.moveTo(px + 32 + d / 2, py + 48); c.lineTo(px + 32 + d * 1.4, py + 32); } c.stroke(); }
+    if (tile === "hole") {
+      c.fillStyle = "#43708a"; c.fillRect(px, py, CELL, CELL);
+      c.strokeStyle = "rgba(190,220,228,.6)"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath(); c.moveTo(px + 10, py + 22 + n * 14); c.quadraticCurveTo(px + 22, py + 12 + n * 14, px + 32, py + 22 + n * 14); c.quadraticCurveTo(px + 42, py + 32 + n * 14, px + 54, py + 22 + n * 14); c.stroke();
+      if (n > 0.8) { c.fillStyle = "rgba(196,92,190,.5)"; c.beginPath(); c.ellipse(px + 32, py + 40, 16, 8, 0.2, 0, 7); c.fill(); }
+    }
+    if (tile !== "rock") return;
+    c.fillStyle = "rgba(40,48,40,.35)"; c.beginPath(); c.ellipse(px + 32, py + 55, 26, 8, 0, 0, 7); c.fill();
+    c.lineCap = "round";
+    const stems = [[4, 26], [18, 6], [32, 22], [46, 2], [60, 24]] as const;
+    for (const [color, width] of [["#2c3a2a", 8], ["#7fa65a", 4]] as const) { c.strokeStyle = color; c.lineWidth = width; c.beginPath(); for (const [x, y] of stems) { c.moveTo(px + 14 + x * 0.56, py + 55); c.quadraticCurveTo(px + 14 + x * 0.56, py + 34, px + x, py + y); } c.stroke(); }
+    for (const [color, width] of [["#2c2118", 12], ["#8a5a34", 7]] as const) { c.strokeStyle = color; c.lineWidth = width; c.beginPath(); for (const i of [1, 3]) { const [x, y] = stems[i]!; c.moveTo(px + x, py + y); c.lineTo(px + x + 1, py + y + 13); } c.stroke(); }
+  });
+}
+const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake };
 
 export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {
   return new Promise((resolve) => {

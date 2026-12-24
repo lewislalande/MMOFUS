@@ -44,6 +44,9 @@ export type ToServer = {
   buy: string;
   /** Utiliser un objet du sac, hors combat. */
   use: string;
+  /** Sertir une gemme du sac, ou retirer celle d'un emplacement. */
+  setGem: string;
+  takeGem: number;
   heal: null;
   /** Depuis une capsule, vers celle d'un autre centre de soin débloqué. */
   travel: string;
@@ -66,7 +69,7 @@ export type ToServer = {
 
 /** Le terrain est déjà connu du navigateur, et le tirage au sort reste secret. */
 export type SharedState = Omit<CombatState, "arena" | "rng"> & { arena: string };
-export type FightOutcome = { won: boolean; xp: number; coins: number; hp: number; berry: boolean; level: number; levelUp: boolean };
+export type FightOutcome = { won: boolean; xp: number; coins: number; hp: number; berry: boolean; /** Objets de quête et gemmes trouvés. */ loot: string[]; level: number; levelUp: boolean };
 export type FightUpdate = {
   /** Vrai à l'ouverture ou au retour dans un combat : repartir de zéro. */
   fresh: boolean;

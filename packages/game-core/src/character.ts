@@ -1,4 +1,5 @@
 import { hasRanks, validSpells } from "./combat.ts";
+import { gemPoints } from "./gems.ts";
 import { nextRandom } from "./rng.ts";
 import { STATS } from "./types.ts";
 import type { Character, CombatState, Content, Stats } from "./types.ts";
@@ -12,7 +13,7 @@ export function createCharacter(
   if (!creature) throw new Error(`Créature inconnue : ${input.creature}`);
   const spells = [...(input.spells ?? creature.starters)];
   return {
-    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart, coins: 0, items: {},
+    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart, coins: 0, items: {}, gems: {}, bracelet: null,
     spells, known: [...spells], ranks: {}, stats: noStats(), quests: {}, centers: [],
   };
 }
@@ -31,6 +32,8 @@ export function repairCharacter(c: Character, content: Content) {
   c.centers ??= [];
   c.coins ??= 0;
   c.items = Object.fromEntries(Object.entries(c.items ?? {}).filter(([id, n]) => Object.hasOwn(content.items, id) && n > 0));
+  c.gems = Object.fromEntries(Object.entries(c.gems ?? {}).filter(([id, n]) => Object.hasOwn(content.gems, id) && n > 0));
+  c.bracelet = c.bracelet?.filter((id) => Object.hasOwn(content.gems, id)).slice(0, rules.braceletSlots) ?? null;
   // Trop dépensé (règles modifiées) : on rend tout plutôt que de garder un personnage impossible.
   if (statPoints(c, content) < 0) c.stats = noStats();
   if (skillPoints(c, content) < 0) { c.ranks = {}; c.known = [...starters]; }
@@ -45,7 +48,7 @@ export function characterStats(c: Character, content: Content) {
   const base = content.creatures[c.creature];
   if (!base) throw new Error(`Créature inconnue : ${c.creature}`);
   const { rules } = content;
-  const bonus = (s: keyof Stats) => c.stats[s] * rules.statValue[s];
+  const bonus = (s: keyof Stats) => (c.stats[s] + gemPoints(c, s, content)) * rules.statValue[s];
   const resistance = bonus("resistance");
   return {
     element: base.element,

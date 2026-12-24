@@ -39,6 +39,7 @@ button{cursor:pointer;color:var(--ink);background:var(--panel)}button:disabled{o
 .sheet{background:#0e2f2a;border-radius:18px;padding:12px 14px;display:grid;gap:4px;align-content:start}.sheet.on{background:#1d544b;box-shadow:inset 0 0 0 3px var(--e)}.sheet.off{background:#2c2338}
 .sheet small{color:var(--soft);font:500 14.5px/1.4 Nunito,sans-serif}.sheet .row{display:flex;justify-content:space-between;gap:8px;align-items:center}.sheet .do{display:flex;gap:8px;margin-top:6px}#cards .sheet button{flex:1;width:auto;min-height:44px;font-size:15px;padding:6px 10px;background:#5b4470}#cards .sheet button.go{background:var(--gold);color:#2b2205}
 .purse{display:flex;align-items:center;gap:8px;margin:12px 0!important;font:600 20px Fredoka,sans-serif;color:var(--gold)!important}.purse img{width:28px}
+#slots{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:440px;margin:10px 0}#slots button,#slots span{display:grid;place-items:center;aspect-ratio:1;width:100%;padding:0;border-radius:50%;background:#1a1224;box-shadow:inset 0 0 0 3px #8a6d2c}#slots button{box-shadow:inset 0 0 0 3px var(--gold)}#slots img{width:62%}
 .goods{display:grid;gap:10px}.good{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;background:#33254a;border-radius:18px;padding:10px 14px}.good img{width:56px}.good b{font-size:18px}.good small{display:block;color:var(--soft);font:500 15px Nunito,sans-serif}.good button{min-height:48px;font-size:16px}.good button:disabled{opacity:.45}
 #shop header{justify-content:flex-start;gap:14px}#shop header img{width:96px;flex:none}#shop header p{margin:4px 0 0}#closeshop{width:100%;margin-top:14px}
 #talk{border:0;border-radius:26px;background:#fff8ea;color:#2b2438;width:min(640px,calc(100% - 24px));padding:20px;margin-bottom:24px}#talk[open]{display:flex;gap:18px;align-items:center}#talk::backdrop{background:#0d081488}
@@ -84,6 +85,7 @@ form a{color:var(--soft);text-align:center;padding:8px}
   <ul id="list"></ul><button id="quitparty" hidden>Quitter le groupe</button><button id="logout">Se déconnecter</button></dialog>
 <dialog id="book"><header><h2 id="bookname"></h2><button id="closebook" class="go">Fermer</button></header>
   <h3 id="stattitle"></h3><div id="stats4"></div>
+  <section id="bracelet" hidden><h3>Bracelet de pouvoir</h3><p id="gemtext"></p><div id="slots"></div><div id="gembag" class="goods"></div></section>
   <h3 id="booktitle"></h3><p id="booktext"></p><div id="cards"></div></dialog>
 <dialog id="talk" aria-labelledby="talkname"><img id="talkface" alt=""><div><b id="talkname"></b><p id="talktext"></p><div id="talkgo"></div></div></dialog>
 <dialog id="bag"><header><h2>Ton sac</h2><button id="closebag" class="go">Fermer</button></header><p class="purse" id="bagcoins"></p><p id="bagtext"></p><div id="bagitems" class="goods"></div></dialog>

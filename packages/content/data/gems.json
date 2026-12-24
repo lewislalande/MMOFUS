@@ -1,0 +1,6 @@
+[
+  { "id": "vitalite", "name": "Gemme de vitalité", "stat": "vitality", "points": 1 },
+  { "id": "puissance", "name": "Gemme de puissance", "stat": "power", "points": 1 },
+  { "id": "initiative", "name": "Gemme d'initiative", "stat": "initiative", "points": 1 },
+  { "id": "resistance", "name": "Gemme de résistance", "stat": "resistance", "points": 1 }
+]

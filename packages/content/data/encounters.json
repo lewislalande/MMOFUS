@@ -13,5 +13,12 @@
   {"id": "foret-duo", "name": "Essaim des fougères", "arena": "mare", "level": 2, "monsters": ["bourdouce", "epineux"], "difficulty": "moyenne"},
   {"id": "foret-braises", "name": "Lueurs du sous-bois", "arena": "sous-bois", "level": 2, "monsters": ["suiflore", "galetor"], "difficulty": "moyenne"},
   {"id": "foret-bande", "name": "Peuple des racines", "arena": "mare", "level": 3, "monsters": ["epineux", "galetor", "bourdouce", "suiflore"], "difficulty": "difficile"},
-  {"id": "gardien-foret", "name": "Ronçours, le corrupteur", "arena": "antre", "level": 3, "monsters": ["roncours", "jeune-epineux"], "difficulty": "difficile"}
+  {"id": "gardien-foret", "name": "Ronçours, le corrupteur", "arena": "antre", "level": 3, "monsters": ["roncours", "jeune-epineux"], "difficulty": "difficile", "gems": {"ids": ["puissance", "vitalite"], "chance": 0.3}},
+  {"id": "clapotin-seul", "name": "Clapotin des berges", "arena": "berge", "level": 3, "monsters": ["clapotin"], "difficulty": "facile"},
+  {"id": "vasille-seule", "name": "Vasille paresseuse", "arena": "roseliere", "level": 3, "monsters": ["vasille"], "difficulty": "facile"},
+  {"id": "joncaille-seule", "name": "Joncaille à l'affût", "arena": "roseliere", "level": 3, "monsters": ["joncaille"], "difficulty": "facile"},
+  {"id": "lac-duo", "name": "Maîtres de la vase", "arena": "berge", "level": 3, "monsters": ["clapotin", "vasille"], "difficulty": "moyenne"},
+  {"id": "lac-joncs", "name": "Chasseurs des roseaux", "arena": "roseliere", "level": 3, "monsters": ["joncaille", "vasille"], "difficulty": "moyenne"},
+  {"id": "lac-trio", "name": "Peuple de l'eau trouble", "arena": "berge", "level": 4, "monsters": ["clapotin", "joncaille", "vasille"], "difficulty": "difficile"},
+  {"id": "voleur-lac", "name": "Hérombre, le voleur", "arena": "nid", "level": 4, "monsters": ["herombre"], "difficulty": "difficile", "gems": {"ids": ["initiative", "resistance"], "chance": 0.3}}
 ]

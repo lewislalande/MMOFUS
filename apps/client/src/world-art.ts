@@ -20,6 +20,10 @@ export const PROPS: Record<string, { w: number; h: number; src: string }> = Obje
   "stump-1": [56, 48, `<path d="M16 44V28h9v16zM34 44V22h11v22z" fill="#efe0c8" stroke="${INK}" stroke-width="3"/><path d="M8 30c0-9 6-14 13-14s12 5 12 14z" fill="#b84fb0" stroke="${INK}" stroke-width="3"/><path d="M26 24C26 11 32 5 40 5s14 7 13 19z" fill="#d873ca" stroke="${INK}" stroke-width="3"/><circle cx="38" cy="14" r="3" fill="#ffe3fb"/><circle cx="46" cy="18" r="2.4" fill="#ffe3fb"/><circle cx="19" cy="23" r="2.4" fill="#ffe3fb"/>`],
   "rock-0": [54, 72, `<path d="M2 70V30l10-16 14-8 16 5 10 18v41z" fill="#4a4252" stroke="${INK}" stroke-width="3"/><path d="M12 14l14-8 16 5-6 14-18 5z" fill="#6b6276"/><path d="M36 25l16 4v41H40z" fill="#383140"/><path d="M12 42l9 8-3 12" stroke="${INK}" stroke-width="2.5" fill="none"/>`],
   "rock-1": [54, 72, `<path d="M2 70V24l13-12 12 6 12-10 13 20v42z" fill="#443c4c" stroke="${INK}" stroke-width="3"/><path d="M15 12l12 6 12-10 5 8-14 12-16-4z" fill="#62596c"/><path d="M34 70l3-26 7 8 5-12 3 30z" fill="#a05ac4" stroke="${INK}" stroke-width="2.5"/>`],
+  "willow-0": [104, 122, `<path d="M46 74c2 14 0 30-6 45h26c-6-14-7-30-4-45z" fill="#6a5442" stroke="${INK}" stroke-width="3"/><path d="M52 4c20-2 34 10 36 24 12 10 14 34 6 60-4 6-8 2-8-4 0 10-6 16-12 10-2-6-2-12-2-18-2 8-10 12-14 4-4 8-14 8-16-2-4 8-12 8-14 0 0 10-10 14-13 4-6 6-12 2-12-6C0 54 4 36 18 28 20 14 32 5 52 4z" fill="#4d7f78" stroke="${INK}" stroke-width="3"/><path d="M46 12c-14 2-20 10-20 20-10 6-14 18-13 32 6-14 12-20 22-24 2-12 8-20 20-25z" fill="#79ab9c"/><path d="M46 46c-4 12-5 24-3 36M62 42c4 14 5 26 3 38M80 46c4 12 5 22 4 32" stroke="#79ab9c" stroke-width="4" fill="none"/>`],
+  "willow-1": [104, 122, `<path d="M48 70c-2 16-4 34-12 49h32c-8-16-9-32-8-49z" fill="#5d4a3d" stroke="${INK}" stroke-width="3"/><path d="M54 6c24 0 40 16 40 36 6 14 4 32-4 46-6 4-8-2-8-8-2 10-10 12-14 2-2 10-14 12-16 0-4 10-14 8-16-2-4 8-14 8-16-4-8 6-14 0-14-10C4 26 26 6 54 6z" fill="#456f74" stroke="${INK}" stroke-width="3"/><path d="M50 13C32 14 18 26 14 46c10-12 20-16 32-17 0-6 2-11 8-16z" fill="#6f9fa0"/><path d="M34 44c-4 10-6 20-5 30M52 42c0 12 0 24 1 34M72 42c4 10 6 20 6 32" stroke="#6f9fa0" stroke-width="4" fill="none"/><path d="M84 40l5 9" stroke="#d45fc4" stroke-width="4"/>`],
+  "reed-0": [54, 78, `<path d="M12 76C10 54 8 40 3 28M20 76c0-26 0-42 3-58M28 76c1-24 4-40 9-52M36 76c2-20 6-32 14-42M16 76C15 60 14 52 12 44" stroke="${INK}" stroke-width="8" fill="none"/><path d="M12 76C10 54 8 40 3 28M20 76c0-26 0-42 3-58M28 76c1-24 4-40 9-52M36 76c2-20 6-32 14-42M16 76C15 60 14 52 12 44" stroke="#7fa65a" stroke-width="4" fill="none"/><path d="M23 6v18M37 14l-2 16" stroke="${INK}" stroke-width="11"/><path d="M23 7v16M37 15l-2 14" stroke="#8a5a34" stroke-width="6"/>`],
+  "reed-1": [54, 78, `<path d="M10 76c0-18-2-30-7-38M18 76c-1-24-2-40-5-54M26 76c0-22 1-36 3-48M34 76c1-26 3-42 8-56M42 76c1-16 4-26 9-32" stroke="${INK}" stroke-width="8" fill="none"/><path d="M10 76c0-18-2-30-7-38M18 76c-1-24-2-40-5-54M26 76c0-22 1-36 3-48M34 76c1-26 3-42 8-56M42 76c1-16 4-26 9-32" stroke="#96b86a" stroke-width="4" fill="none"/><path d="M13 12l1 18M42 8l-3 18" stroke="${INK}" stroke-width="11"/><path d="M13 13l1 16M42 9l-3 16" stroke="#7a4d2c" stroke-width="6"/>`],
   "rubble": [56, 44, `<path d="M4 40l6-16 13-8 11 6 10-4 9 13-1 9z" fill="#8a8494" stroke="${INK}" stroke-width="3"/><path d="M23 16l-5 13 8 11M34 22l4 9" stroke="${INK}" stroke-width="2" fill="none"/><path d="M10 24l13-8 11 6-14 6z" fill="#b3adbd"/>`],
 } satisfies Record<string, [number, number, string]>).map(([id, [w, h, body]]) => [id, { w, h, src: url(w, h, body) }]));
 
@@ -63,25 +67,28 @@ function noise(x: number, y: number) {
   return top + (low - top) * s(fy);
 }
 
-const COLORS: Record<"grass" | "path" | "blight" | "road" | "acid" | "forest" | "cave", [number[], number[]]> = {
+const COLORS: Record<"grass" | "path" | "blight" | "road" | "acid" | "forest" | "cave" | "shore" | "sand" | "water" | "fog", [number[], number[]]> = {
   grass: [[118, 176, 88], [146, 200, 104]], path: [[205, 172, 122], [222, 193, 145]],
   blight: [[82, 66, 88], [110, 87, 104]], road: [[72, 70, 82], [88, 86, 98]], acid: [[118, 42, 132], [172, 66, 172]],
   forest: [[52, 88, 68], [74, 116, 80]], cave: [[66, 59, 78], [86, 78, 98]],
+  shore: [[84, 128, 104], [116, 158, 122]], sand: [[190, 172, 134], [214, 197, 158]], water: [[48, 82, 104], [66, 104, 124]], fog: [[126, 118, 148], [176, 168, 194]],
 };
 const ground = (t: Terrain | undefined): keyof typeof COLORS =>
-  t === "tree" ? "grass" : t === "pine" || t === "stump" ? "forest" : t === "rock" ? "cave" : t === "forest" || t === "cave" || t === "path" || t === "grass" || t === "road" || t === "acid" ? t : "blight";
+  t === "tree" ? "grass" : t === "pine" || t === "stump" ? "forest" : t === "rock" ? "cave" : t === "willow" || t === "reed" ? "shore" : t === "shore" || t === "sand" || t === "water" || t === "fog" || t === "forest" || t === "cave" || t === "path" || t === "grass" || t === "road" || t === "acid" ? t : "blight";
 
-/** Peint le sol une fois. Les limites entre terrains sont irrégulières pour ne pas voir la grille. */
-export function paintGround(c: CanvasRenderingContext2D, w: World) {
+/** Peint un morceau du sol, coin (`x0`, `y0`), côté `size` tuiles. Les limites entre terrains sont irrégulières pour ne pas voir la grille. */
+export function paintGround(c: CanvasRenderingContext2D, w: World, x0: number, y0: number, size: number) {
   const B = 8;
-  const border = w.terrain.map((row, y) => row.map((t, x) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => {
-    const near = w.terrain[y + dy]?.[x + dx];
+  const border = w.terrain.slice(y0, y0 + size + 1).map((row, j) => row.slice(x0, x0 + size + 1).map((t, i) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => {
+    const near = w.terrain[y0 + j + dy]?.[x0 + i + dx];
     return near !== undefined && ground(near) !== ground(t);
   }))));
-  for (let py = 0; py < w.height * TILE; py += B) {
-    for (let px = 0; px < w.width * TILE; px += B) {
+  c.translate(-x0 * TILE, -y0 * TILE);
+  // Une bande de plus à droite et en bas : aucun filet visible entre deux morceaux.
+  for (let py = y0 * TILE; py < Math.min(w.height, y0 + size) * TILE + B; py += B) {
+    for (let px = x0 * TILE; px < Math.min(w.width, x0 + size) * TILE + B; px += B) {
       // Loin d'une limite, inutile de calculer l'irrégularité.
-      const edge = border[Math.floor(py / TILE)]![Math.floor(px / TILE)];
+      const edge = border[Math.floor(py / TILE) - y0]?.[Math.floor(px / TILE) - x0];
       const jx = edge ? (noise(px / 26, py / 26) - 0.5) * 26 : 0, jy = edge ? (noise(px / 26 + 40, py / 26 + 9) - 0.5) * 26 : 0;
       const tx = Math.min(w.width - 1, Math.max(0, Math.floor((px + jx) / TILE)));
       const ty = Math.min(w.height - 1, Math.max(0, Math.floor((py + jy) / TILE)));
@@ -93,7 +100,9 @@ export function paintGround(c: CanvasRenderingContext2D, w: World) {
   }
   c.lineCap = c.lineJoin = "round";
   const free = (x: number, y: number, t: Terrain) => w.terrain[y]?.[x] === t && !w.solid[y]![x];
-  for (let y = 0; y < w.height; y++) for (let x = 0; x < w.width; x++) {
+  // Les détails des tuiles voisines débordent sur ce morceau.
+  const [left, top] = [Math.max(0, x0 - 3), Math.max(0, y0 - 2)];
+  for (let y = top; y < Math.min(w.height, y0 + size + 2); y++) for (let x = left; x < Math.min(w.width, x0 + size + 2); x++) {
     const r = hash(x, y), px = x * TILE, py = y * TILE;
     if (free(x, y, "grass")) {
       if (r > 0.55) {
@@ -115,6 +124,28 @@ export function paintGround(c: CanvasRenderingContext2D, w: World) {
         c.fillStyle = "#e9d9c0"; c.fillRect(px + 21, py + 24, 6, 9);
         c.fillStyle = r < 0.03 ? "#d45fc4" : "#e8b04a"; c.beginPath(); c.ellipse(px + 24, py + 25, 9, 7, 0, Math.PI, 0); c.fill();
       }
+    }
+    if (free(x, y, "shore")) {
+      if (r > 0.6) {
+        c.strokeStyle = "#a9d09a"; c.lineWidth = 3; c.beginPath();
+        for (const d of [-7, 0, 7]) { c.moveTo(px + 14 + r * 20 + d / 2, py + 36); c.lineTo(px + 14 + r * 20 + d * 1.5, py + 22); }
+        c.stroke();
+      } else if (r < 0.08) {
+        c.fillStyle = "#cfe3ff";
+        for (const [dx, dy] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) { c.beginPath(); c.arc(px + 24 + dx!, py + 22 + dy!, 3, 0, 7); c.fill(); }
+        c.fillStyle = "#6a7fd0"; c.beginPath(); c.arc(px + 24, py + 22, 2.6, 0, 7); c.fill();
+      }
+    }
+    if (free(x, y, "sand") && r > 0.7) {
+      c.fillStyle = r > 0.9 ? "#8f9aa0" : "#a8946a"; c.beginPath(); c.ellipse(px + 10 + r * 26, py + 28, 3 + (r - 0.7) * 16, 3, 0, 0, 7); c.fill();
+    }
+    // Une eau trouble : quelques rides, et la corruption qui affleure.
+    if (w.terrain[y]![x] === "water") {
+      if (r > 0.62) { c.strokeStyle = "rgba(170,205,214,.55)"; c.lineWidth = 3; c.beginPath(); c.moveTo(px + 6, py + 26); c.quadraticCurveTo(px + 15, py + 19, px + 24, py + 26); c.quadraticCurveTo(px + 33, py + 33, px + 42, py + 26); c.stroke(); }
+      else if (r < 0.1) { c.fillStyle = "rgba(196,92,190,.38)"; c.beginPath(); c.ellipse(px + 24, py + 24, 14 + r * 90, 7 + r * 40, 0.3, 0, 7); c.fill(); }
+    }
+    if (w.terrain[y]![x] === "fog" && r > 0.55) {
+      c.fillStyle = `rgba(226,220,240,${0.08 + (r - 0.55) * 0.3})`; c.beginPath(); c.ellipse(px + 24, py + 24, 50 + r * 40, 20 + r * 18, 0, 0, 7); c.fill();
     }
     if (free(x, y, "cave") && r > 0.8) {
       c.fillStyle = r > 0.93 ? "#c06ad8" : "#3d3648"; c.beginPath(); c.moveTo(px + 14, py + 34); c.lineTo(px + 20, py + 34 - r * 16); c.lineTo(px + 27, py + 34); c.closePath(); c.fill();
@@ -140,6 +171,29 @@ export function paintGround(c: CanvasRenderingContext2D, w: World) {
     }
     if (w.terrain[y]![x] === "acid" && r > 0.5) {
       c.strokeStyle = "#f0a5ea"; c.lineWidth = 3; c.beginPath(); c.arc(px + 24, py + 24, 4 + r * 7, 0.3, 5); c.stroke();
+    }
+  }
+  paintTracks(c, w);
+}
+
+/** Traces du voleur : trois doigts, un pas à gauche, un pas à droite. */
+function paintTracks(c: CanvasRenderingContext2D, w: World) {
+  let foot = 1, left = 0;
+  for (let i = 1; i < w.tracks.length; i++) {
+    const a = w.tracks[i - 1]!, b = w.tracks[i]!, length = Math.hypot(b.x - a.x, b.y - a.y), angle = Math.atan2(b.y - a.y, b.x - a.x);
+    for (let d = left; d < length; d += 0.85) {
+      c.save();
+      c.translate((a.x + ((b.x - a.x) * d) / length) * TILE, (a.y + ((b.y - a.y) * d) / length) * TILE);
+      c.rotate(angle);
+      c.translate(0, foot * 11);
+      for (const [color, width] of [["rgba(232,240,214,.5)", 8], ["#33303f", 4.5]] as const) {
+        c.strokeStyle = color; c.lineWidth = width; c.beginPath();
+        for (const [x, y] of [[13, 0], [10, -9], [10, 9], [-8, 0]] as const) { c.moveTo(0, 0); c.lineTo(x, y); }
+        c.stroke();
+      }
+      c.restore();
+      foot = -foot;
+      left = d + 0.85 - length;
     }
   }
 }

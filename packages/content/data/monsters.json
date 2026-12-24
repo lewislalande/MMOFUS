@@ -7,5 +7,9 @@
   { "id": "bourdouce", "name": "Bourdouce", "element": "plante", "hp": 26, "initiative": 11, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["poudre-moussue"], "xp": 28, "coins": 5 },
   { "id": "galetor", "name": "Galetor", "element": "roche", "hp": 36, "initiative": 4, "power": 0, "resistances": {}, "ai": "melee", "spells": ["pince-galet", "repli"], "xp": 35, "coins": 6 },
   { "id": "suiflore", "name": "Suiflore", "element": "feu", "hp": 26, "initiative": 14, "power": 0, "mp": 4, "resistances": {}, "ai": "hunter", "spells": ["cire-brulante"], "xp": 32, "coins": 6 },
-  { "id": "roncours", "name": "Ronçours", "element": "plante", "hp": 115, "initiative": 8, "power": 0, "resistances": { "feu": 15 }, "ai": "melee", "spells": ["patte-lourde", "volee-epines", "fureur-ronces"], "xp": 150, "coins": 40 }
+  { "id": "roncours", "name": "Ronçours", "element": "plante", "hp": 115, "initiative": 8, "power": 0, "resistances": { "feu": 15 }, "ai": "melee", "spells": ["patte-lourde", "volee-epines", "fureur-ronces"], "xp": 150, "coins": 40 },
+  { "id": "clapotin", "name": "Clapotin", "element": "eau", "hp": 34, "initiative": 8, "power": 0, "resistances": {}, "ai": "melee", "spells": ["gifle-eau"], "xp": 38, "coins": 7 },
+  { "id": "vasille", "name": "Vasille", "element": "eau", "hp": 28, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-vase", "vase-tiede"], "xp": 38, "coins": 7 },
+  { "id": "joncaille", "name": "Joncaille", "element": "plante", "hp": 28, "initiative": 13, "power": 0, "mp": 5, "resistances": {}, "ai": "hunter", "spells": ["fouet-jonc"], "xp": 38, "coins": 7 },
+  { "id": "herombre", "name": "Hérombre", "element": "eau", "hp": 130, "initiative": 12, "power": 0, "mp": 4, "resistances": { "plante": 25, "roche": -50 }, "ai": "melee", "spells": ["coup-bec", "rafale-ailes", "plumes-ombre"], "xp": 180, "coins": 50 }
 ]

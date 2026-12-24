@@ -5,6 +5,7 @@ import arenas from "../data/arenas.json" with { type: "json" };
 import creatures from "../data/creatures.json" with { type: "json" };
 import elements from "../data/elements.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
+import gems from "../data/gems.json" with { type: "json" };
 import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import quests from "../data/quests.json" with { type: "json" };
@@ -22,7 +23,7 @@ const rulesSchema = z.strictObject({
   maxResistance: z.number().min(0).max(100), burnDamage: count, burnTurns: positive, slowMp: count,
   collisionDamage: count, xpBonusPerExtraPlayer: ratio, maxLevel: positive, xpPerLevel: positive, hpPerLevel: count,
   statPointsPerLevel: count, skillPointsPerLevel: count,
-  statValue: z.strictObject({ vitality: count, power: count, initiative: count, resistance: count }), maxSpellRank: positive, spellRankBonus: ratio, berryHeal: positive, berryStart: count, berryMax: count, berryDropChance: ratio,
+  statValue: z.strictObject({ vitality: count, power: count, initiative: count, resistance: count }), maxSpellRank: positive, spellRankBonus: ratio, braceletSlots: positive, berryHeal: positive, berryStart: count, berryMax: count, berryDropChance: ratio,
   monsterHpPerLevel: ratio, monsterPowerPerLevel: count, monsterXpPerLevel: ratio,
 });
 
@@ -58,9 +59,10 @@ const monsterSchema = z.strictObject({
 });
 const encounterSchema = z.strictObject({
   id, name: z.string().min(1), arena: id, level: positive, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile", "extrême"]),
-  quest: z.boolean().optional(),
+  gems: z.strictObject({ ids: z.array(id).min(1), chance: ratio }).optional(), quest: z.boolean().optional(),
 });
 const itemSchema = z.strictObject({ id, name: z.string().min(1), heal: positive, price: positive, max: positive });
+const gemSchema = z.strictObject({ id, name: z.string().min(1), stat: z.enum(["vitality", "power", "initiative", "resistance"]), points: positive });
 const elementSchema = z.strictObject({ id, name: z.string().min(1), beats: z.array(id) });
 const lines = z.array(z.string().min(1)).min(1);
 const questSchema = z.strictObject({
@@ -68,11 +70,12 @@ const questSchema = z.strictObject({
   goal: z.union([
     z.strictObject({ type: z.literal("rooms"), building: id, encounters: z.array(id).min(1) }), z.strictObject({ type: z.literal("points") }),
     z.strictObject({ type: z.literal("center"), building: id }), z.strictObject({ type: z.literal("travel") }),
-    z.strictObject({ type: z.literal("hunt"), monsters: z.array(id).min(1) }), z.strictObject({ type: z.literal("boss"), encounter: id }),
+    z.strictObject({ type: z.literal("hunt"), monsters: z.array(id).min(1), loot: z.record(id, z.string().min(1)).optional() }),
+    z.strictObject({ type: z.literal("boss"), encounter: id, loot: z.string().min(1).optional(), hidden: z.boolean().optional() }),
   ]),
-  reward: z.strictObject({ xp: count, berries: count, coins: count }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
+  reward: z.strictObject({ xp: count, berries: count, coins: count, bracelet: z.boolean().optional(), gems: z.array(id).optional() }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
 });
-const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house", "forest", "cave"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
+const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house", "forest", "cave", "lake"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
 
 function index<T extends { id: string }>(kind: string, items: T[]): Record<string, T> {
   const out: Record<string, T> = {};
@@ -103,8 +106,8 @@ function parseArena(input: z.infer<typeof arenaSchema>, players: number, foes: n
   return arena;
 }
 
-export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas" | "encounters" | "quests" | "items", unknown>;
-export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas, encounters, quests, items };
+export type RawContent = Record<"rules" | "elements" | "spells" | "creatures" | "monsters" | "arenas" | "encounters" | "quests" | "items" | "gems", unknown>;
+export const rawContent: RawContent = { rules, elements, spells, creatures, monsters, arenas, encounters, quests, items, gems };
 
 /** Vérifie tout le contenu. Une erreur empêche le démarrage au lieu de casser une partie. */
 export function loadContent(raw: RawContent = rawContent): Content {
@@ -117,6 +120,7 @@ export function loadContent(raw: RawContent = rawContent): Content {
     monsters: index("Monstres", z.array(monsterSchema).parse(raw.monsters)),
     encounters: index("Rencontres", z.array(encounterSchema).parse(raw.encounters)),
     items: index("Objets", z.array(itemSchema).parse(raw.items)),
+    gems: index("Gemmes", z.array(gemSchema).parse(raw.gems)),
     quests: z.array(questSchema).parse(raw.quests),
     arenas: index("Arènes", z.array(arenaSchema).parse(raw.arenas).map((a) => parseArena(a, r.maxPlayers, r.maxMonsters))),
   };
@@ -140,11 +144,13 @@ export function loadContent(raw: RawContent = rawContent): Content {
   index("Quêtes", content.quests);
   for (const q of content.quests) {
     if (q.goal.type === "rooms") q.goal.encounters.forEach((e) => known(content.encounters, e, q.name));
-    if (q.goal.type === "hunt") q.goal.monsters.forEach((m) => known(content.monsters, m, q.name));
+    if (q.goal.type === "hunt") for (const m of [...q.goal.monsters, ...Object.keys(q.goal.loot ?? {})]) known(content.monsters, m, q.name);
+    q.reward.gems?.forEach((g) => known(content.gems, g, q.name));
     if (q.goal.type === "boss") known(content.encounters, q.goal.encounter, q.name);
   }
   for (const e of Object.values(content.encounters)) {
     known(content.arenas, e.arena, e.name);
+    e.gems?.ids.forEach((g) => known(content.gems, g, e.name));
     e.monsters.forEach((m) => known(content.monsters, m, e.name));
     if (e.monsters.length > r.maxMonsters) throw new Error(`${e.name} : trop de monstres`);
   }

@@ -44,7 +44,8 @@ test("une carte invalide est refusée", () => {
   expect(broken((w) => { w.buildings.find((b: any) => b.kind === "capsule").center = "lune"; })).toThrow(/capsule/);
   expect(broken((w) => { w.groups = w.groups.filter((g: any) => g.id !== "gardien"); })).toThrow(/gardien absent/);
   expect(broken((w) => { w.rows[3] = "x"; })).toThrow(/longueurs/);
-  expect(broken((w) => { w.rows = w.rows.map((r: string) => r.slice(0, 26) + "x" + r.slice(27)); w.rows[31] = "x".repeat(60); })).toThrow(/inaccessible/);
+  expect(broken((w) => { w.tracks[2] = { x: 80.5, y: 65.5 }; })).toThrow(/traces/);
+  expect(broken((w) => { w.rows = w.rows.map((r: string) => r.slice(0, 26) + "x" + r.slice(27)); w.rows[31] = "x".repeat(w.rows[0].length); })).toThrow(/inaccessible/);
 });
 
 test("lieux nommés, et réveil au centre débloqué le plus proche", () => {

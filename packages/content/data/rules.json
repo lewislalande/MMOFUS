@@ -6,6 +6,7 @@
   "xpBonusPerExtraPlayer": 0.2, "maxLevel": 10, "xpPerLevel": 100, "hpPerLevel": 5, "statPointsPerLevel": 3, "skillPointsPerLevel": 1,
   "statValue": { "vitality": 3, "power": 2, "initiative": 2, "resistance": 1 },
   "maxSpellRank": 3, "spellRankBonus": 0.15,
+  "braceletSlots": 6,
   "berryHeal": 20, "berryStart": 3, "berryMax": 10, "berryDropChance": 0.5,
   "monsterHpPerLevel": 0.12, "monsterPowerPerLevel": 6, "monsterXpPerLevel": 0.25
 }

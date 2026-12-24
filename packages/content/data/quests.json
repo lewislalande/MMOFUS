@@ -182,7 +182,113 @@
     "thanks": [
       "Je l'ai senti d'ici. La terre a respiré.",
       "Tu as fait ce qu'aucun de nous n'osait plus faire. Repose-toi, maintenant.",
-      "Ce mal vient de plus loin que la forêt. On me parle d'un lac, à l'est, où l'eau ne reflète plus rien… Mais chaque chose en son temps."
+      "Ce mal vient de plus loin que la forêt. On me parle d'un lac, à l'est, où l'eau ne reflète plus rien…"
+    ]
+  },
+  {
+    "id": "lac",
+    "name": "Le lac sans reflet",
+    "giver": "ormeau",
+    "to": "leuchatteu",
+    "goal": {
+      "type": "center",
+      "building": "soin-lac"
+    },
+    "reward": {
+      "xp": 120,
+      "berries": 2,
+      "coins": 20
+    },
+    "objective": "Traverse la forêt vers l'est et débloque le centre de soin du lac",
+    "back": "Parle à Leuchatteu, à côté du centre du lac",
+    "offer": [
+      "La forêt guérit, mais l'eau, elle, reste malade. Ce lac à l'est ne reflète plus le ciel. Je veux savoir pourquoi.",
+      "Là-bas, un centre de soin dort encore. Leuchatteu le surveille : c'est le frère de Leuchanceu. Il aime les belles choses, un peu trop peut-être.",
+      "Traverse la forêt, puis prends le sentier de l'est. Débloque le centre, et parle-lui."
+    ],
+    "reminder": [
+      "Dans la forêt, au carrefour sous la vieille route, un sentier part vers l'est. Il mène au lac.",
+      "Prends la capsule jusqu'au centre de la forêt, tu gagneras du temps."
+    ],
+    "thanks": [
+      "Oh. Quelqu'un. Et quelqu'un qui tient debout, en plus. C'est Ormeau qui t'envoie ?",
+      "Le centre est à toi, la capsule aussi. Pardonne-moi si je ne souris pas. On vient de me voler ce que j'avais de plus précieux."
+    ]
+  },
+  {
+    "id": "vol",
+    "name": "Des traces dans la vase",
+    "giver": "leuchatteu",
+    "goal": {
+      "type": "boss",
+      "encounter": "voleur-lac",
+      "loot": "Écrin volé",
+      "hidden": true
+    },
+    "reward": {
+      "xp": 200,
+      "berries": 2,
+      "coins": 40,
+      "bracelet": true
+    },
+    "objective": "Suis les traces de pas derrière le centre du lac et reprends l'objet volé",
+    "back": "Rapporte l'écrin à Leuchatteu, à côté du centre du lac",
+    "offer": [
+      "C'était un cadeau. J'ai mis des saisons à le fabriquer, et je comptais l'offrir à quelqu'un qui le mérite.",
+      "Cette nuit, une ombre est passée. Ce matin, plus d'écrin. Mais j'ai vu des traces de pas derrière le centre, dans la vase.",
+      "Moi, je n'ai jamais su me battre. Suis-les, trouve qui m'a fait ça, et rapporte-moi mon écrin. S'il te plaît."
+    ],
+    "reminder": [
+      "Les traces commencent juste derrière le centre. Elles sortent du refuge par le coin, là-haut, à l'est.",
+      "Trois doigts, de longues foulées… Un oiseau, et un grand. Méfie-toi de ses ailes : elles repoussent loin. Soigne-toi avant de partir."
+    ],
+    "thanks": [
+      "Mon écrin ! Et pas une rayure. Tu sais quoi ? Ouvre-le.",
+      "C'est un bracelet de pouvoir. Six emplacements, pour six gemmes. Je cherchais quelqu'un qui le mérite. Ne cherche plus : il est à toi."
+    ]
+  },
+  {
+    "id": "ecailles",
+    "name": "La première gemme",
+    "giver": "leuchatteu",
+    "goal": {
+      "type": "hunt",
+      "monsters": [
+        "clapotin",
+        "vasille",
+        "joncaille"
+      ],
+      "loot": {
+        "clapotin": "Écaille de Clapotin",
+        "vasille": "Écaille de Vasille",
+        "joncaille": "Écaille de Joncaille"
+      }
+    },
+    "reward": {
+      "xp": 150,
+      "berries": 2,
+      "coins": 30,
+      "gems": [
+        "vitalite",
+        "puissance"
+      ]
+    },
+    "objective": "Bats chaque espèce du lac et rapporte une écaille de chacune",
+    "back": "Rapporte les écailles à Leuchatteu, à côté du centre du lac",
+    "offer": [
+      "Un bracelet vide, c'est triste comme un lac sans reflet. Il te faut une gemme.",
+      "Je sais en tailler une, mais il me faut de la matière : une écaille de chaque espèce du lac. Clapotin, Vasille et Joncaille.",
+      "Elles en perdent toujours une quand elles sont battues. Rapporte-moi les trois."
+    ],
+    "reminder": [
+      "Trois écailles : Clapotin, Vasille, Joncaille. Tu verras dans ton sac celles que tu as déjà.",
+      "Les Joncailles se cachent près des roseaux et sautent sur les plus faibles. Les Vasilles se soignent entre elles : commence par elles."
+    ],
+    "thanks": [
+      "Parfait. Regarde bien… Voilà. Une gemme de vitalité. Avec elle, tu tiendras plus longtemps.",
+      "Et cette pierre qui brille dans tes affaires, elle est là depuis la grotte de Ronçours, non ? C'en est une aussi : une gemme de puissance. Je te l'ai nettoyée.",
+      "Ouvre « Personnage » et glisse-les dans ton bracelet. Tu peux les retirer quand tu veux.",
+      "Pour les rendre plus fortes, il faudra monter. Un ami à moi, Leucocu, connaît la montagne… mais le chemin est encore sous la brume."
     ]
   }
 ]

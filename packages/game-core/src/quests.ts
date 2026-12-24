@@ -1,4 +1,5 @@
 import { gainXp, skillPoints, statPoints } from "./character.ts";
+import { giveGem } from "./gems.ts";
 import type { Character, Content, Quest } from "./types.ts";
 
 export type QuestStatus = "available" | "active" | "ready";
@@ -36,6 +37,17 @@ export function questProgress(c: Character, content: Content): { done: number; t
   return null;
 }
 
+/** Objets de quête dans le sac : ils s'en vont quand la quête est rendue. */
+export function questLoot(c: Character, content: Content): string[] {
+  const current = currentQuest(c, content);
+  const state = current && c.quests[current.quest.id];
+  if (!state) return [];
+  const { goal } = current.quest;
+  if (goal.type === "boss") return goal.loot && state.step >= 1 ? [goal.loot] : [];
+  if (goal.type === "hunt") return (state.seen ?? []).flatMap((m) => goal.loot?.[m] ?? []);
+  return [];
+}
+
 /** Combat du monde gagné : compte pour une chasse ou un gardien, pour chaque vainqueur. */
 export function recordWin(c: Character, encounter: string, content: Content) {
   const current = currentQuest(c, content);
@@ -63,9 +75,12 @@ export function finishQuest(c: Character, id: string, content: Content): boolean
   const current = currentQuest(c, content);
   if (current?.quest.id !== id || current.status !== "ready") return false;
   c.quests[id]!.done = true;
-  c.coins += current.quest.reward.coins;
-  c.berries = Math.min(content.rules.berryMax, c.berries + current.quest.reward.berries);
-  gainXp(c, current.quest.reward.xp, content);
+  const { reward } = current.quest;
+  c.coins += reward.coins;
+  if (reward.bracelet) c.bracelet ??= [];
+  for (const gem of reward.gems ?? []) giveGem(c, gem);
+  c.berries = Math.min(content.rules.berryMax, c.berries + reward.berries);
+  gainXp(c, reward.xp, content);
   return true;
 }
 
