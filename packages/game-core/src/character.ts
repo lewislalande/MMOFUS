@@ -83,6 +83,16 @@ export function spendStat(c: Character, stat: string, content: Content): boolean
   if (stat === "vitality") c.hp += content.rules.statValue.vitality;
   return true;
 }
+/** Place plusieurs points d'un coup : tous, ou aucun si la demande est impossible. */
+export function spendStats(c: Character, plan: unknown, content: Content): boolean {
+  if (typeof plan !== "object" || plan === null) return false;
+  const wanted = Object.entries(plan);
+  if (!wanted.every(([s, n]) => (STATS as readonly string[]).includes(s) && Number.isInteger(n) && n >= 0)) return false;
+  const total = wanted.reduce((sum, [, n]) => sum + n, 0);
+  if (total < 1 || total > statPoints(c, content)) return false;
+  for (const [s, n] of wanted) for (let i = 0; i < n; i++) spendStat(c, s, content);
+  return true;
+}
 /** Tous les sorts d'une créature, dans l'ordre, avec le niveau demandé. */
 export function creatureSpells(content: Content, creature: string): { id: string; level: number }[] {
   const { starters, learns } = content.creatures[creature]!;

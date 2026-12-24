@@ -34,8 +34,12 @@ button{cursor:pointer;color:var(--ink);background:var(--panel)}button:disabled{o
 .go{background:var(--gold);color:#2b2205}
 #people ul{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}#people li{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:14px;padding:8px 12px}#people li img{width:44px}#people li button{background:var(--gold);color:#2b2205;min-height:44px;font-size:16px}#people>button{display:block;margin-top:8px}#people li span{flex:1}#people li small{display:block;color:var(--soft);font:500 14px Nunito,sans-serif}
 #auto{display:flex;gap:10px;align-items:center;margin-top:12px;font:500 16px/1.35 Nunito,sans-serif;cursor:pointer}#auto input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--gold)}
-#book h3{margin:18px 0 8px;font:600 20px Fredoka,sans-serif}#stats4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-#stats4 button{display:grid;gap:2px;text-align:left;border-radius:16px;padding:10px 14px;font-size:17px}#stats4 small{font:500 14px Nunito,sans-serif;color:var(--soft)}#stats4 .can{box-shadow:inset 0 0 0 3px var(--gold)}
+#book h3{margin:18px 0 8px;font:600 20px Fredoka,sans-serif}#statfree{display:flex;align-items:center;gap:12px;margin:0 0 10px}#statleft{flex:none;display:grid;place-items:center;min-width:46px;height:46px;padding:0 8px;border-radius:23px;background:var(--gold);color:#2b2205;font:600 24px Fredoka,sans-serif}#statleft.none{background:#33254a;color:var(--soft)}
+#stats4{display:grid;gap:8px}.stat{display:grid;grid-template-columns:44px minmax(0,1fr) 124px auto;gap:4px 12px;align-items:center;background:#33254a;border-radius:18px;padding:8px 12px}.stat.up{box-shadow:inset 0 0 0 3px var(--gold)}
+.stat img{width:44px}.stat .what b{font-size:19px}.stat small{display:block;font:500 14.5px/1.3 Nunito,sans-serif;color:var(--soft)}.stat .per{color:var(--gold)}.stat .val{text-align:right}.stat .val b{display:block;font-size:20px}.stat .val i{font:700 14.5px/1.2 Nunito,sans-serif;color:var(--soft)}.stat.up .val i{font:600 19px/1.2 Fredoka,sans-serif;color:var(--gold)}
+.stat .step{display:flex;align-items:center;gap:6px;touch-action:manipulation;user-select:none}.stat .step b{min-width:38px;text-align:center;font-size:20px}.stat.up .step b{color:var(--gold)}.stat .step button{width:48px;padding:0;font:600 26px/1 Fredoka,sans-serif}.stat .step button:not(.go){background:#5b4470}.stat .step button:disabled{opacity:.3;cursor:not-allowed}#stats4.done .step button{display:none}
+#statbar{position:sticky;bottom:-20px;display:flex;gap:10px;margin:0 -20px;padding:14px 20px 16px;background:linear-gradient(#241a3000,#241a30 22%)}#statbar[hidden]{display:none}#statbar button{flex:1}
+@media(max-width:560px){.stat{grid-template-columns:36px minmax(0,1fr) auto}.stat img{width:36px;align-self:start}.stat .what{grid-column:2/4}.stat .val{grid-column:1/3;text-align:left;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}}
 .sheet{background:#0e2f2a;border-radius:18px;padding:12px 14px;display:grid;gap:4px;align-content:start}.sheet.on{background:#1d544b;box-shadow:inset 0 0 0 3px var(--e)}.sheet.off{background:#2c2338}
 .sheet small{color:var(--soft);font:500 14.5px/1.4 Nunito,sans-serif}.sheet .row{display:flex;justify-content:space-between;gap:8px;align-items:center}.sheet .do{display:flex;gap:8px;margin-top:6px}#cards .sheet button{flex:1;width:auto;min-height:44px;font-size:15px;padding:6px 10px;background:#5b4470}#cards .sheet button.go{background:var(--gold);color:#2b2205}
 .purse{display:flex;align-items:center;gap:8px;margin:12px 0!important;font:600 20px Fredoka,sans-serif;color:var(--gold)!important}.purse img{width:28px}
@@ -85,7 +89,8 @@ form a{color:var(--soft);text-align:center;padding:8px}
   <label id="auto"><input type="checkbox" id="autojoin"> Rejoindre automatiquement les combats du groupe quand je suis dans l'aura</label>
   <ul id="list"></ul><button id="quitparty" hidden>Quitter le groupe</button><button id="logout">Se déconnecter</button></dialog>
 <dialog id="book"><header><h2 id="bookname"></h2><button id="closebook" class="go">Fermer</button></header>
-  <h3 id="stattitle"></h3><div id="stats4"></div>
+  <h3>Caractéristiques</h3><p id="statfree"><b id="statleft"></b><span id="stattext" role="status"></span></p><div id="stats4"></div>
+  <div id="statbar" hidden><button id="statno">Annuler</button><button id="statok" class="go"></button></div>
   <section id="gift" hidden><h3>Talent</h3><div id="gifttalent" class="goods"></div></section>
   <section id="bracelet" hidden><h3>Bracelet de pouvoir</h3><p id="gemtext"></p><div id="slots"></div><div id="gembag" class="goods"></div></section>
   <h3 id="booktitle"></h3><p id="booktext"></p><div id="cards"></div></dialog>

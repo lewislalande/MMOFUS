@@ -1,7 +1,7 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadInteriors, loadWorld } from "@mmo/content";
-import { canPay, canPray, canTravel, canUpgrade, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import { canPay, canPray, canTravel, canUpgrade, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, spendStats, statPoints, STATS, validSpells } from "@mmo/game-core";
 import type { Building, Character, Stat, World } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
@@ -128,24 +128,44 @@ function enter(r: Room) {
   drawHero();
   // Entré directement dans un combat : le monde attend.
   if (ui.open) scene.sleep();
-  r.onDrop(() => { $("lost").hidden = false; });
-  r.onReconnect(() => { $("lost").hidden = true; scene.resync(); });
+  r.onDrop(() => { asked = 0; $("lost").hidden = false; });
+  r.onReconnect(() => { asked = 0; $("lost").hidden = true; scene.resync(); });
   r.onError((code, message) => console.warn("Erreur du serveur", code, message));
-  r.onLeave((code) => {
-    if (room !== r) return;
-    room = null;
-    if (ui.open) ui.close();
-    scene.connect(null);
-    for (const id of ["where", "map", "dock", "foe", "aura", "lost", "invite", "act"]) $(id).hidden = true;
-    $("gate").hidden = false;
-    for (const id of DIALOGS) $<HTMLDialogElement>(id).close();
-    const name = memory.get("nom");
-    if (name) $<HTMLInputElement>("name").value = name;
-    // Coupure ou mise à jour du serveur : on retente seul avec le jeton.
-    if (code !== 4001 && code !== 1000 && code !== 4000) { if (memory.get("jeton")) $("gate").classList.add("back"); setTimeout(() => { if (!room) resume(); }, 3000); }
-    $("oops").textContent = code === 1000 || code === 4000 ? "" : code === 4001 ? "Ton personnage est connecté ailleurs." : "La connexion au serveur est coupée.";
-  });
+  r.onLeave((code) => goHome(r, code));
 }
+/** Code d'une sortie voulue par le joueur. */
+const BYE = 4000;
+/** Quitte le monde et revient à l'accueil. N'attend jamais le serveur : il peut répondre tard, ou plus du tout. */
+function goHome(r: Room, code: number) {
+  if (room !== r) return;
+  room = null;
+  asked = 0;
+  if (ui.open) ui.close();
+  scene.connect(null);
+  for (const id of ["where", "map", "dock", "foe", "aura", "lost", "invite", "act"]) $(id).hidden = true;
+  $("gate").hidden = false;
+  for (const id of DIALOGS) $<HTMLDialogElement>(id).close();
+  const name = memory.get("nom");
+  if (name) $<HTMLInputElement>("name").value = name;
+  // Coupure ou mise à jour du serveur : on retente seul avec le jeton.
+  if (code !== 4001 && code !== 1000 && code !== BYE) { if (memory.get("jeton")) $("gate").classList.add("back"); setTimeout(() => { if (!room) resume(); }, 3000); }
+  $("oops").textContent = code === 1000 || code === BYE ? "" : code === 4001 ? "Ton personnage est connecté ailleurs." : "La connexion au serveur est coupée.";
+}
+
+/** Un serveur devenu muet (Wi-Fi coupé, ordinateur réveillé) ne ferme pas toujours la connexion : on lui demande s'il est là. */
+const PING_EVERY = 3000, PING_LATE = 9000;
+/** Moment de la question restée sans réponse, ou 0. */
+let asked = 0;
+setInterval(() => {
+  const r = room;
+  if (!r || !$("lost").hidden || !r.connection?.isOpen) return;
+  if (!asked) { asked = performance.now(); r.ping(() => { asked = 0; }); return; }
+  if (performance.now() - asked < PING_LATE) return;
+  asked = 0;
+  $("lost").hidden = false;
+  // Compte comme une coupure : le jeu se reconnecte tout seul.
+  r.connection.close();
+}, PING_EVERY);
 
 scene.onZone = (zone) => {
   $("where").classList.toggle("wild", !zone?.safe);
@@ -490,18 +510,90 @@ const STAT_TEXT: Record<Stat, (n: number) => [string, string]> = {
   initiative: (n) => ["Initiative", `+${n}, pour jouer plus tôt`], resistance: (n) => ["Résistance", `+${n} % contre tout`],
 };
 const plural = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
+const STAT_HELP: Record<Stat, string> = {
+  vitality: "Tu encaisses plus de coups avant de tomber.", power: "Tes attaques font plus de dégâts. Les soins ne changent pas.",
+  initiative: "Tu joues avant ceux qui en ont moins.", resistance: "Tous les coups te font moins mal.",
+};
+/** Points placés avec + et −, pas encore validés. */
+let plan: Record<Stat, number> = { vitality: 0, power: 0, initiative: 0, resistance: 0 };
+const planned = () => STATS.reduce((n, s) => n + plan[s], 0);
+const clearPlan = () => { plan = { vitality: 0, power: 0, initiative: 0, resistance: 0 }; };
+function statValues(h: Character): Record<Stat, string> {
+  const v = characterStats(h, content);
+  return { vitality: `${v.maxHp} PV`, power: `+${v.power} %`, initiative: `${v.initiative}`, resistance: `${(h.stats.resistance + gemPoints(h, "resistance", content)) * content.rules.statValue.resistance} %` };
+}
+$("stats4").innerHTML = STATS.map((s) => {
+  const [name, effect] = STAT_TEXT[s](content.rules.statValue[s]);
+  return `<div class="stat" id="stat-${s}"><img src="${picture(gemArt(s, 1))}" alt=""><div class="what"><b>${name}</b><small>${STAT_HELP[s]}</small><small class="per">1 point : ${effect}</small></div>
+    <div class="val"><b></b><i></i></div>
+    <div class="step"><button data-less="${s}" aria-label="Retirer un point de ${name}">−</button><b aria-live="polite"></b><button data-more="${s}" class="go" aria-label="Ajouter un point de ${name}">+</button></div></div>`;
+}).join("");
+/** Les boutons restent en place : on peut appuyer plusieurs fois de suite, ou maintenir. */
+function drawStats() {
+  if (!hero) return;
+  const h = hero, total = statPoints(h, content);
+  // Des points ont été repris ou dépensés ailleurs : on repart de zéro.
+  if (planned() > total) clearPlan();
+  const left = total - planned(), before = statValues(h);
+  const after = statValues({ ...h, stats: Object.fromEntries(STATS.map((s) => [s, h.stats[s] + plan[s]])) as Character["stats"] });
+  $("statleft").textContent = String(left);
+  $("statleft").classList.toggle("none", left === 0);
+  $("stattext").textContent = left > 0 ? `${left > 1 ? "points" : "point"} à répartir. Appuie sur + pour renforcer ta créature.`
+    : planned() > 0 ? "Tout est placé. Il reste à valider." : `point à répartir. Tu en gagnes ${content.rules.statPointsPerLevel} à chaque niveau.`;
+  for (const s of STATS) {
+    const row = $(`stat-${s}`), [now, next] = row.querySelectorAll<HTMLElement>(".val b,.val i"), gems = gemPoints(h, s, content);
+    row.classList.toggle("up", plan[s] > 0);
+    now!.textContent = before[s];
+    next!.textContent = plan[s] > 0 ? `→ ${after[s]}` : gems ? `dont ${gems} en gemme${gems > 1 ? "s" : ""}` : "";
+    row.querySelector(".step b")!.textContent = plan[s] > 0 ? `+${plan[s]}` : String(h.stats[s]);
+    row.querySelector<HTMLButtonElement>("[data-less]")!.disabled = plan[s] === 0;
+    row.querySelector<HTMLButtonElement>("[data-more]")!.disabled = left === 0;
+  }
+  $("stats4").classList.toggle("done", total === 0);
+  $("statbar").hidden = planned() === 0;
+  $("statok").textContent = `Valider ${plural(planned())}`;
+}
+function step(s: Stat, by: 1 | -1) {
+  if (!hero || (by > 0 ? planned() >= statPoints(hero, content) : plan[s] === 0)) return;
+  plan[s] += by;
+  drawStats();
+}
+{
+  // Un appui place un point ; maintenir continue.
+  let hold = 0;
+  const stop = () => { clearTimeout(hold); hold = 0; };
+  const act = (b: HTMLButtonElement) => { if (b.dataset.more) step(b.dataset.more as Stat, 1); else step(b.dataset.less as Stat, -1); };
+  const button = (e: Event) => (e.target as Element).closest<HTMLButtonElement>("[data-more],[data-less]");
+  let held = false;
+  $("stats4").addEventListener("pointerdown", (e) => {
+    const b = button(e);
+    if (!b || e.button !== 0) return;
+    held = false;
+    const again = () => { held = true; act(b); hold = window.setTimeout(again, 90); };
+    hold = window.setTimeout(again, 420);
+  });
+  for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, stop);
+  $("stats4").addEventListener("pointerleave", stop);
+  // Le clic couvre aussi le clavier ; il ne compte pas s'il termine un appui long.
+  $("stats4").addEventListener("click", (e) => { const b = button(e); if (b && !held) act(b); held = false; });
+}
+$("statno").addEventListener("click", () => { clearPlan(); drawStats(); });
+$("statok").addEventListener("click", () => {
+  if (!hero || planned() === 0) return;
+  const n = planned(), wanted = { ...plan };
+  clearPlan();
+  // Affiché tout de suite ; le serveur confirme juste après.
+  if (spendStats(hero, wanted, content)) { send("spend", wanted); toast(`${plural(n)} placé${n > 1 ? "s" : ""} !`); }
+  drawBook();
+  drawHero();
+});
 let draft: string[] = [];
 function drawBook() {
   if (!hero) return;
   const { rules } = content;
-  const h = hero, stats = characterStats(h, content), free = statPoints(h, content), skill = skillPoints(h, content);
+  const h = hero, skill = skillPoints(h, content);
   $("bookname").textContent = `${h.name}, niveau ${h.level}${h.title ? `, ${h.title}` : ""}`;
-  $("stattitle").textContent = `Caractéristiques : ${plural(free)} à dépenser`;
-  const value: Record<Stat, string> = { vitality: `${stats.maxHp} PV`, power: `${stats.power}`, initiative: `${stats.initiative}`, resistance: `${(h.stats.resistance + gemPoints(h, "resistance", content)) * rules.statValue.resistance} %` };
-  $("stats4").innerHTML = (Object.keys(STAT_TEXT) as Stat[]).map((s) => {
-    const [name, effect] = STAT_TEXT[s](rules.statValue[s]);
-    return `<button id="stat-${s}" data-stat="${s}" class="${free > 0 ? "can" : ""}" ${free > 0 ? "" : "disabled"}><span>${name} : ${value[s]}</span><small>${effect} par point (${h.stats[s]}${gemPoints(h, s, content) ? ` + ${gemPoints(h, s, content)} en gemmes` : ""})</small></button>`;
-  }).join("");
+  drawStats();
   $("gift").hidden = h.talent === null;
   if (h.talent) $("gifttalent").innerHTML = talentCard(h.talent, "<span></span>");
   $("bracelet").hidden = h.bracelet === null;
@@ -528,13 +620,13 @@ function drawBook() {
 }
 $("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); scene.halt(); $<HTMLDialogElement>("book").showModal(); });
 $("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").close());
+$("book").addEventListener("close", () => { if (planned() > 0) { clearPlan(); if (room && !ui.open) toast("Tes points n'ont pas été validés : ils sont toujours à répartir."); } });
 $("book").addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>("button");
   if (!b || !hero) return;
-  const { stat, equip, improve, learn, gem, slot } = b.dataset;
+  const { equip, improve, learn, gem, slot } = b.dataset;
   if (gem) send("setGem", gem);
   if (slot) send("takeGem", Number(slot));
-  if (stat) send("spend", stat);
   if (improve) send("improve", improve);
   if (learn) { send("learn", learn); if (draft.length < content.rules.equippedSpells) draft = [...draft, learn]; }
   if (!equip) return;
@@ -586,7 +678,15 @@ $("openpeople").addEventListener("click", () => { drawPeople(); scene.halt(); $<
 $("closepeople").addEventListener("click", () => $<HTMLDialogElement>("people").close());
 $("autojoin").addEventListener("change", (e) => send("autoJoin", (e.target as HTMLInputElement).checked));
 $("quitparty").addEventListener("click", () => send("leaveParty", null));
-$("logout").addEventListener("click", () => { memory.drop("jeton"); void room?.leave(); });
+$("logout").addEventListener("click", () => {
+  const r = room;
+  memory.drop("jeton");
+  if (!r) return;
+  goHome(r, BYE);
+  void r.leave().catch(() => {});
+  // Sans réponse, on raccroche quand même.
+  setTimeout(() => r.connection?.close(), 3000);
+});
 $("list").addEventListener("click", (e) => { const id = (e.target as Element).closest<HTMLElement>("[data-invite]")?.dataset.invite; if (id) send("invite", id); });
 
 function mates(): string[] {

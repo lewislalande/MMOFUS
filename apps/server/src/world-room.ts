@@ -9,7 +9,7 @@ import type { BuildingKind, Character, CombatEvent, Content, Interior, Pos, Roam
 import {
   acceptQuest, animationMs, canTravel, chooseTalent, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, doorOf,
   buyItem, eatBerry, equipSpells, Fight, finishQuest, gatherOres, healAtCenter, improveSpell, isFree, learnSpell, nextRandom, questLoot, repairCharacter, resetPoints, roam,
-  setGem, spendStat, takeGem, upgradeGem, useItem, walk, WALK_SPEED, winGem, WORLD_TICK_MS,
+  setGem, spendStats, takeGem, upgradeGem, useItem, walk, WALK_SPEED, winGem, WORLD_TICK_MS,
 } from "@mmo/game-core";
 import { AURA, CARE_REACH, cleanName, CONTACT, EXPIRED, NAME, OUTDATED, PARTY_MAX, PASSWORD, TALK_REACH, validName } from "@mmo/protocol";
 import { clearedRooms, Place, placeFor } from "./places.ts";
@@ -159,7 +159,7 @@ export class WorldRoom extends Room {
       this.move(p, this.outside, this.near(this.world, doorOf(there)));
       this.change(client, (h) => { recordTravel(h, this.content); return true; });
     },
-    spend: (client: Client, stat: unknown) => this.change(client, (h) => typeof stat === "string" && spendStat(h, stat, this.content)),
+    spend: (client: Client, plan: unknown) => this.change(client, (h) => spendStats(h, plan, this.content)),
     learn: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && learnSpell(h, id, this.content)),
     setGem: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && setGem(h, id, this.content)),
     takeGem: (client: Client, slot: unknown) => this.change(client, (h) => typeof slot === "number" && takeGem(h, slot, this.content)),

@@ -1,6 +1,6 @@
 import {
   acceptQuest, characterStats, clearRoom, createCharacter, currentQuest, equipSpells, finishQuest, improveSpell, learnSpell, nextRoom,
-  previewCast, canPray, canTravel, canUpgrade, chooseTalent, gatherOres, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints, upgradeGem,
+  previewCast, canPray, canTravel, canUpgrade, chooseTalent, gatherOres, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, spendStats, statPoints, upgradeGem,
 } from "@mmo/game-core";
 import type { Character } from "@mmo/game-core";
 import { expect, test } from "vitest";
@@ -39,6 +39,9 @@ test("on ne dépense pas plus de points qu'on n'en a, et le temple rend tout", (
   const c = { ...fresh(), level: 3 };
   expect([statPoints(c, content), skillPoints(c, content)]).toEqual([6, 2]);
   expect(spendStat(c, "constructor", content)).toBe(false);
+  const before = structuredClone(c);
+  for (const bad of [{ vitality: 99 }, { power: -1 }, { power: 1.5 }, { constructor: 1 }, {}, null, "power"]) expect(spendStats(c, bad, content)).toBe(false);
+  expect(c).toEqual(before);
   for (let i = 0; i < 4; i++) spendStat(c, "vitality", content);
   spendStat(c, "resistance", content);
   expect(characterStats(c, content)).toMatchObject({ maxHp: 72, resistances: { feu: 11, eau: 1 } });

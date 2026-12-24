@@ -1,4 +1,4 @@
-import type { Character, CombatEvent, CombatState, FightCommand, Refusal } from "@mmo/game-core";
+import type { Character, CombatEvent, CombatState, FightCommand, Refusal, Stat } from "@mmo/game-core";
 
 /** Ce que le navigateur et le serveur s'envoient. */
 export const WORLD_ROOM = "monde";
@@ -70,7 +70,8 @@ export type ToServer = {
   /** Entrer dans un bâtiment, puis en sortir. */
   enter: string;
   exit: null;
-  spend: string;
+  /** Points de caractéristique à placer, validés ensemble. */
+  spend: Partial<Record<Stat, number>>;
   learn: string;
   improve: string;
   /** À l'autel du temple : reprendre tous ses points. */

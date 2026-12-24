@@ -107,7 +107,9 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   expect(hero.level).toBe(2);
 
   room.send("quest", { id: "points", action: "accept" });
-  for (let i = 0; i < 5; i++) room.send("spend", "vitality");
+  // Trop de points d'un coup, ou une demande étrange : rien ne bouge.
+  for (const bad of [{ vitality: 5 }, { vitality: -1, power: 2 }, { toString: 1 }, { power: 0.5 }, "vitality", null]) room.send("spend", bad as never);
+  room.send("spend", { vitality: 3 });
   room.send("learn", "ronces");
   room.send("learn", "voile-cendre");
   room.send("improve", "tison");
@@ -141,7 +143,7 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   await walk(altar, near(altar));
   room.send("respec", null);
   await until(() => hero.stats.vitality === 0, "points repris");
-  room.send("spend", "power");
+  room.send("spend", { power: 1 });
   await until(() => hero.stats.power === 1, "point redépensé");
   await room.leave();
   await wait(100);
