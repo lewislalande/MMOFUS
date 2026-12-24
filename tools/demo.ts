@@ -6,7 +6,7 @@ const content = loadContent();
 const seed = Number(process.argv[2] ?? 7);
 if (!Number.isInteger(seed)) throw new Error("La graine doit être un nombre entier");
 const { state, log } = runCombat(content, {
-  creature: "cendrel", spells: ["tison", "brasier", "ressac", "rempart"], monsters: ["epineux", "crapierre"], seed, bot: tactician,
+  creature: "cendrel", spells: content.creatures.cendrel!.starters, monsters: ["epineux", "crapierre"], seed, bot: tactician,
 });
 const name = (id: string) => { const u = state.units.find((x) => x.id === id)!; return u.side === "players" ? "Kelly" : u.name; };
 const text = (e: CombatEvent): string => {
@@ -20,7 +20,9 @@ const text = (e: CombatEvent): string => {
     case "healed": return `  ${name(e.unit)} récupère ${e.amount} PV`;
     case "shielded": return `  ${name(e.unit)} a un bouclier de ${e.amount}`;
     case "pushed": return `  ${name(e.unit)} est poussé`;
-    case "status": return `  ${name(e.unit)} : ${e.status === "burn" ? "Brûlure" : "Ralenti"}`;
+    case "status": return `  ${name(e.unit)} : ${{ burn: "Brûlure", slow: "Ralenti", haste: "PM gagnés" }[e.status]}`;
+    case "stone": return "  un rocher sort du sol";
+    case "stoneGone": return "  le rocher s'effondre";
     case "knockedOut": return `  ${name(e.unit)} est K.-O.`;
     case "left": return `  ${name(e.unit)} quitte le combat`;
     case "ended": return `\n${e.winner === "players" ? "VICTOIRE" : "DÉFAITE"}`;

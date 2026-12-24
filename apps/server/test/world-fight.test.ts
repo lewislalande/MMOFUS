@@ -99,7 +99,7 @@ test("toucher un groupe ouvre un combat, un allié rejoint par l'aura, et la vic
     const o = p.fights.find((f) => f.outcome)!.outcome!;
     expect(o).toMatchObject({ won: true, xp: 15, coins: 2, berry: true });
     expect(p.hero).toMatchObject({ xp: 15, coins: 2, hp: o.hp, berries: 4 });
-    expect(p.hero.spells).toHaveLength(4);
+    expect(p.hero.spells).toHaveLength(3);
   }
   await until(() => view(a).fights.size === 0 && me(a).fight === "", "retour au monde");
   expect(view(a).groups.size).toBe(0);
@@ -154,9 +154,9 @@ test("rejoindre de trop loin, se soigner de trop loin ou tricher sur les sorts e
   await wait(150);
   expect(b.hero.spells).toEqual(before);
   b.room.send("spells", ["ronces"]);
-  b.room.send("spells", ["rempart", "tison"]);
+  b.room.send("spells", ["souffle-ardent", "tison"]);
   await until(() => b.hero.spells.length === 2, "sorts changés");
-  expect(b.hero.spells).toEqual(["rempart", "tison"]);
+  expect(b.hero.spells).toEqual(["souffle-ardent", "tison"]);
   command(a, { type: "leave" });
   await until(() => a.left === 1, "sortie");
 }, 30_000);

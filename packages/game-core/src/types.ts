@@ -41,13 +41,21 @@ export const STATS = ["vitality", "power", "initiative", "resistance"] as const;
 export type Stat = (typeof STATS)[number];
 export type Stats = Record<Stat, number>;
 
-export type Effect =
+/** Qui subit l'effet parmi les cibles touchées : tous par défaut, « others » pour tous sauf le lanceur. */
+export type Who = "foes" | "allies" | "others";
+export type Effect = (
   | { type: "damage"; min: number; max: number; lifesteal?: number | undefined }
   | { type: "heal"; min: number; max: number }
   | { type: "shield"; amount: number }
   | { type: "push"; cells: number }
   | { type: "burn" }
-  | { type: "slow" };
+  /** PM retirés au prochain tour, sinon la valeur des règles. */
+  | { type: "slow"; mp?: number | undefined }
+  /** PM gagnés : tout de suite pour le lanceur, à son prochain tour pour un allié. */
+  | { type: "haste"; mp: number }
+  /** Pose un rocher sur une case libre, pour quelques tours de table. */
+  | { type: "stone"; rounds: number }
+) & { who?: Who | undefined };
 
 export type Spell = {
   id: string;
@@ -58,7 +66,9 @@ export type Spell = {
   maxRange: number;
   /** Le sort ne part que dans l'axe du lanceur. */
   straightLine: boolean;
-  area: "single" | "cross";
+  /** « around » : toutes les cases à `radius` ou moins du lanceur. */
+  area: "single" | "cross" | "around";
+  radius: number;
   /** Lancers maximum par tour. */
   perTurn?: number | undefined;
   /** 2 = une fois tous les 2 tours. */
@@ -80,8 +90,8 @@ export type Creature = {
   resistances: Record<string, number>;
 };
 
-/** Créature jouable, avec ses sorts de départ. */
-export type Playable = Creature & { starters: string[] };
+/** Créature jouable : ses sorts de départ, puis ceux à apprendre et le niveau demandé. */
+export type Playable = Creature & { starters: string[]; learns: Record<string, number> };
 export type Monster = Creature & { ai: "melee" | "ranged"; spells: string[]; xp: number; coins: number };
 
 /** `tiles[y][x]` */
@@ -162,7 +172,9 @@ export type Unit = {
   turns: number;
   casts: Record<string, { turn: number; count: number }>;
   burnTurns: number;
-  slowed: boolean;
+  /** PM perdus, puis gagnés, au prochain tour. */
+  slowed: number;
+  hasted: number;
   shield: number;
 };
 
@@ -170,6 +182,8 @@ export type CombatState = {
   arena: Arena;
   phase: "preparation" | "active" | "ended";
   units: Unit[];
+  /** Rochers posés par des sorts, jusqu'au tour de table `until`. */
+  stones: { x: number; y: number; until: number }[];
   order: string[];
   turnIndex: number;
   round: number;
@@ -194,7 +208,9 @@ export type CombatEvent =
   | { type: "healed"; unit: string; amount: number }
   | { type: "shielded"; unit: string; amount: number }
   | { type: "pushed"; unit: string; to: Pos }
-  | { type: "status"; unit: string; status: "burn" | "slow" }
+  | { type: "status"; unit: string; status: "burn" | "slow" | "haste" }
+  | { type: "stone"; pos: Pos }
+  | { type: "stoneGone"; pos: Pos }
   | { type: "knockedOut"; unit: string }
   | { type: "left"; unit: string }
   | { type: "ended"; winner: Side };
@@ -203,7 +219,7 @@ export type Refusal =
   | "wrong-phase" | "combat-full" | "already-joined" | "knocked-out" | "invalid-spells"
   | "unknown-unit" | "invalid-start" | "not-your-turn" | "unreachable" | "not-enough-mp"
   | "unknown-spell" | "not-enough-ap" | "out-of-range" | "not-in-line" | "no-line-of-sight"
-  | "no-target" | "invalid-cell" | "cast-limit" | "cooldown";
+  | "no-target" | "cell-taken" | "invalid-cell" | "cast-limit" | "cooldown";
 
 export type Result = { ok: true; events: CombatEvent[] } | { ok: false; reason: Refusal };
 

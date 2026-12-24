@@ -1,5 +1,5 @@
 import {
-  act, activeUnits, castRefusal, computeDamage, createCharacter, createCombat, currentUnit, distance, healAtCenter, joinCombat, playMonsters, reachable, startCombat,
+  act, activeUnits, castRefusal, computeDamage, createCharacter, createCombat, currentUnit, distance, healAtCenter, joinCombat, playMonsters, reachable, startCombat, terrain,
 } from "@mmo/game-core";
 import type { Action, CombatEvent, CombatState, Content, Pos, Unit } from "@mmo/game-core";
 
@@ -17,7 +17,7 @@ function attacks(s: CombatState, content: Content, me: Unit, from: Pos = me.pos)
   }));
 }
 const spots = (s: CombatState, me: Unit) =>
-  [...reachable(s.arena, me.pos, activeUnits(s).filter((u) => u !== me).map((u) => u.pos), me.mp).values()]
+  [...reachable(terrain(s), me.pos, activeUnits(s).filter((u) => u !== me).map((u) => u.pos), me.mp).values()]
     .map((path) => ({ pos: path.at(-1) ?? me.pos, cost: path.length }));
 const nearestFoe = (s: CombatState, me: Unit, p: Pos) =>
   Math.min(...activeUnits(s).filter((u) => u.side !== me.side).map((u) => distance(p, u.pos)));
@@ -42,12 +42,11 @@ export const tactician: Bot = (s, content) => {
   const hit = cells.filter((c) => c.cost > 0 && attacks(s, content, me, c.pos).length > 0)
     .sort((a, b) => a.cost - b.cost || nearestFoe(s, me, b.pos) - nearestFoe(s, me, a.pos))[0];
   if (hit) return { type: "move", to: hit.pos };
-  if (me.spells.includes("rempart") && !castRefusal(s, content, me, "rempart", me.pos) && nearestFoe(s, me, me.pos) <= 5) {
-    return { type: "cast", spell: "rempart", target: { ...me.pos } };
-  }
+  const guard = me.spells.find((id) => content.spells[id]!.effects.some((e) => e.type === "shield") && !castRefusal(s, content, me, id, me.pos));
+  if (guard && nearestFoe(s, me, me.pos) <= 5) return { type: "cast", spell: guard, target: { ...me.pos } };
   // Sans cible à portée, laisse venir les monstres de mêlée, avance vers les tireurs.
   const foes = activeUnits(s).filter((u) => u.side !== me.side);
-  const wait = me.ap < content.rules.ap || foes.some((f) => content.monsters[f.monsterId!]!.ai === "melee");
+  const wait = s.round < 15 && (me.ap < content.rules.ap || foes.some((f) => content.monsters[f.monsterId!]!.ai === "melee"));
   const score = (p: Pos) => (wait ? nearestFoe(s, me, p) : -nearestFoe(s, me, p));
   const go = cells.sort((a, b) => score(b.pos) - score(a.pos) || a.cost - b.cost)[0]!;
   return score(go.pos) > score(me.pos) ? { type: "move", to: go.pos } : END;

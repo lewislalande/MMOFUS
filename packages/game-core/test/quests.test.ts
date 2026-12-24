@@ -43,19 +43,21 @@ test("on ne dépense pas plus de points qu'on n'en a, et le temple rend tout", (
   spendStat(c, "resistance", content);
   expect(characterStats(c, content)).toMatchObject({ maxHp: 72, resistances: { feu: 11, eau: 1 } });
   expect(c.hp).toBe(62);
-  expect(learnSpell(c, "griffe-ronce", content)).toBe(false);
+  // Ni un sort de monstre, ni celui d'une autre créature, ni un sort de niveau 4.
+  for (const id of ["griffe-ronce", "ronces", "embrasement", "toString"]) expect(learnSpell(c, id, content)).toBe(false);
   expect(learnSpell(c, "tison", content)).toBe(false);
-  expect(learnSpell(c, "ronces", content)).toBe(true);
-  expect(improveSpell(c, "lien-seve", content)).toBe(false);
+  expect(learnSpell(c, "voile-cendre", content)).toBe(true);
+  expect(c.spells).toEqual(["tison", "brasier", "souffle-ardent", "voile-cendre"]);
+  expect(improveSpell(c, "embrasement", content)).toBe(false);
   expect(improveSpell(c, "tison", content)).toBe(true);
   expect(improveSpell(c, "tison", content)).toBe(false);
-  expect(equipSpells(c, ["ronces", "tison"], content)).toBe(true);
-  expect(equipSpells(c, ["lien-seve"], content)).toBe(false);
+  expect(equipSpells(c, ["voile-cendre", "tison"], content)).toBe(true);
+  expect(equipSpells(c, ["embrasement"], content)).toBe(false);
   resetPoints(c, content);
   expect([statPoints(c, content), skillPoints(c, content)]).toEqual([6, 2]);
   expect(c.known).toEqual(content.creatures.cendrel!.starters);
   expect(c.spells).toContain("tison");
-  expect(c.spells).toHaveLength(4);
+  expect(c.spells).toHaveLength(3);
   expect(c.hp).toBe(60);
 });
 test("un sort amélioré fait vraiment plus de dégâts", () => {
@@ -66,9 +68,21 @@ test("un sort amélioré fait vraiment plus de dégâts", () => {
   expect(damage(1)).toMatchObject({ damageMin: 13, damageMax: 16 });
   expect(damage(3)).toMatchObject({ damageMin: 17, damageMax: 21 });
 });
-test("un personnage d'avant les points est complété sans rien perdre", () => {
-  const old = { id: "x", name: "lewis", creature: "cendrel", level: 2, xp: 30, hp: 41, berries: 3, spells: ["ronces", "tison", "lien-seve", "rempart"] } as unknown as Character;
+test("un ancien personnage perd les sorts des autres créatures, et leurs points lui sont rendus", () => {
+  const old = {
+    id: "x", name: "lewis", creature: "cendrel", level: 3, xp: 13, hp: 41, berries: 3, spells: ["tison", "source-vive", "ressac", "brasier"],
+    known: ["tison", "brasier", "ressac", "rempart", "source-vive"], ranks: { "source-vive": 2, tison: 2 }, stats: { vitality: 0, power: 6, initiative: 0, resistance: 0 },
+  } as unknown as Character;
   repairCharacter(old, content);
-  expect(old).toMatchObject({ level: 2, xp: 30, hp: 41, spells: ["ronces", "tison", "lien-seve", "rempart"], known: ["ronces", "tison", "lien-seve", "rempart"], quests: {} });
-  expect([statPoints(old, content), skillPoints(old, content)]).toEqual([3, 1]);
+  expect(old).toMatchObject({ level: 3, xp: 13, hp: 41, known: ["tison", "brasier", "souffle-ardent"], spells: ["tison", "brasier", "souffle-ardent"], ranks: { tison: 2 }, stats: { power: 6 } });
+  expect([statPoints(old, content), skillPoints(old, content)]).toEqual([0, 1]);
+  const again = structuredClone(old);
+  repairCharacter(again, content);
+  expect(again).toEqual(old);
+});
+test("les sorts sans dégâts, soin ni bouclier ne s'améliorent pas", () => {
+  const c = { ...createCharacter(content, { id: "a", name: "A", creature: "ammon" }), level: 5 };
+  expect(learnSpell(c, "pierre-levee", content)).toBe(true);
+  expect(improveSpell(c, "pierre-levee", content)).toBe(false);
+  expect(improveSpell(c, "rempart", content)).toBe(true);
 });

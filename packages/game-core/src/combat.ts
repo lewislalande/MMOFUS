@@ -1,4 +1,4 @@
-import { DIRECTIONS, distance, hasLineOfSight, isWalkable, posKey, reachable, samePos } from "./grid.ts";
+import { DIRECTIONS, distance, hasLineOfSight, isWalkable, posKey, reachable, samePos, terrain } from "./grid.ts";
 import { characterStats } from "./character.ts";
 import { nextRandom, randomInt } from "./rng.ts";
 import type {
@@ -26,7 +26,7 @@ export function createCombat(content: Content, setup: { arena: string; monsters:
   const { rules } = content;
   const level = setup.level ?? 1;
   const state: CombatState = {
-    level, arena, phase: "preparation", units: [], order: [], turnIndex: 0, round: 0, rng: setup.seed >>> 0, winner: null,
+    level, arena, phase: "preparation", units: [], stones: [], order: [], turnIndex: 0, round: 0, rng: setup.seed >>> 0, winner: null,
   };
   const starts = [...arena.monsterStarts];
   setup.monsters.forEach((id, i) => {
@@ -48,7 +48,7 @@ function newUnit(id: string, name: string, side: Side, pos: Pos, content: Conten
   return {
     id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
     initiative: 0, power: 0, resistances: {}, spells: [], ranks: {}, ready: false, left: false, turns: 0, casts: {},
-    burnTurns: 0, slowed: false, shield: 0,
+    burnTurns: 0, slowed: 0, hasted: 0, shield: 0,
   };
 }
 
@@ -116,12 +116,14 @@ export function startCombat(s: CombatState, content: Content): Result {
 /** Commence le tour courant, en passant les combattants K.-O. ou partis. */
 function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
   while (s.phase === "active") {
+    for (const p of s.stones) if (p.until <= s.round) events.push({ type: "stoneGone", pos: { x: p.x, y: p.y } });
+    s.stones = s.stones.filter((p) => p.until > s.round);
     const unit = currentUnit(s)!;
     if (isActive(unit)) {
       unit.turns++;
       unit.ap = content.rules.ap;
-      unit.mp = Math.max(0, unit.maxMp - (unit.slowed ? content.rules.slowMp : 0));
-      unit.slowed = false;
+      unit.mp = Math.max(0, unit.maxMp + unit.hasted - unit.slowed);
+      unit.slowed = unit.hasted = 0;
       unit.shield = 0;
       events.push({ type: "turnStarted", unit: unit.id, round: s.round });
       if (unit.burnTurns > 0) {
@@ -174,7 +176,7 @@ export function act(s: CombatState, content: Content, unitId: string, action: Ac
 
 function pathTo(s: CombatState, unit: Unit, to: Pos) {
   const others = activeUnits(s).filter((u) => u !== unit).map((u) => u.pos);
-  return reachable(s.arena, unit.pos, others).get(posKey(to));
+  return reachable(terrain(s), unit.pos, others).get(posKey(to));
 }
 
 /** Abandon, ou joueur absent trop longtemps. Les alliés continuent. */
@@ -221,19 +223,33 @@ export function castRefusal(
     if (spell.everyTurns && unit.turns - last.turn < spell.everyTurns) return "cooldown";
     if (spell.perTurn && last.turn === unit.turns && last.count >= spell.perTurn) return "cast-limit";
   }
-  if (!isWalkable(s.arena, target)) return "invalid-cell";
+  const ground = terrain(s);
+  if (!isWalkable(ground, target)) return "invalid-cell";
   const range = distance(from, target);
   if (range < spell.minRange || range > spell.maxRange) return "out-of-range";
   if (spell.straightLine && from.x !== target.x && from.y !== target.y) return "not-in-line";
   const others = activeUnits(s).filter((u) => u !== unit);
-  if (!hasLineOfSight(s.arena, from, target, others.map((u) => u.pos))) return "no-line-of-sight";
-  const occupied = samePos(from, target) || others.some((u) => samePos(u.pos, target));
-  if (spell.area === "single" && !occupied) return "no-target";
+  if (!hasLineOfSight(ground, from, target, others.map((u) => u.pos))) return "no-line-of-sight";
+  const aimed = samePos(from, target) ? unit : others.find((u) => samePos(u.pos, target));
+  if (spell.effects.some((e) => e.type === "stone")) return aimed ? "cell-taken" : null;
+  if (spell.area === "single" && !(aimed && spell.effects.some((e) => concerns(e, unit, aimed)))) return "no-target";
   return null;
 }
 
-export const affectedCells = (spell: Spell, target: Pos): Pos[] =>
-  spell.area === "single" ? [target] : [target, ...DIRECTIONS.map((d) => ({ x: target.x + d.x, y: target.y + d.y }))];
+export function affectedCells(spell: Spell, target: Pos): Pos[] {
+  if (spell.area === "single") return [target];
+  if (spell.area === "cross") return [target, ...DIRECTIONS.map((d) => ({ x: target.x + d.x, y: target.y + d.y }))];
+  const cells: Pos[] = [];
+  for (let y = -spell.radius; y <= spell.radius; y++) {
+    const wide = spell.radius - Math.abs(y);
+    for (let x = -wide; x <= wide; x++) cells.push({ x: target.x + x, y: target.y + y });
+  }
+  return cells;
+}
+
+/** L'effet s'applique-t-il à ce combattant ? */
+const concerns = (effect: Effect, caster: Unit, unit: Unit) =>
+  effect.who === "foes" ? unit.side !== caster.side : effect.who === "allies" ? unit.side === caster.side : effect.who === "others" ? unit !== caster : true;
 
 function resolveCast(
   s: CombatState, content: Content, caster: Unit, spell: Spell, target: Pos, events: CombatEvent[],
@@ -242,11 +258,16 @@ function resolveCast(
   const last = caster.casts[spell.id];
   caster.casts[spell.id] = { turn: caster.turns, count: last?.turn === caster.turns ? last.count + 1 : 1 };
   events.push({ type: "cast", unit: caster.id, spell: spell.id, target: { x: target.x, y: target.y } });
+  for (const effect of spell.effects) {
+    if (effect.type !== "stone") continue;
+    s.stones.push({ x: target.x, y: target.y, until: s.round + effect.rounds });
+    events.push({ type: "stone", pos: { x: target.x, y: target.y } });
+  }
   // Les cibles sont fixées avant les effets : une poussée ne change pas qui est touché.
   const targets = affectedCells(spell, target).map((c) => unitAt(s, c)).filter((u) => u !== undefined);
   for (const unit of targets) {
     for (const effect of spell.effects) {
-      if (isActive(unit)) applyEffect(s, content, caster, unit, spell, effect, events);
+      if (isActive(unit) && concerns(effect, caster, unit)) applyEffect(s, content, caster, unit, spell, effect, events);
     }
   }
 }
@@ -279,12 +300,19 @@ function applyEffect(
       events.push({ type: "status", unit: target.id, status: "burn" });
       break;
     case "slow":
-      target.slowed = true;
+      // Sans cumul : seul le plus fort ralentissement compte.
+      target.slowed = Math.max(target.slowed, effect.mp ?? rules.slowMp);
       events.push({ type: "status", unit: target.id, status: "slow" });
+      break;
+    case "haste":
+      if (target === caster) target.mp += effect.mp; else target.hasted = Math.max(target.hasted, effect.mp);
+      events.push({ type: "status", unit: target.id, status: "haste" });
       break;
   }
 }
 
+/** Seuls les dégâts, soins et boucliers montent avec le rang : les autres sorts ne s'améliorent pas. */
+export const hasRanks = (spell: Spell) => spell.effects.some((e) => e.type === "damage" || e.type === "heal" || e.type === "shield");
 /** Multiplicateur d'un sort selon son rang. */
 export const rankBonus = (content: Content, rank = 1) => 1 + content.rules.spellRankBonus * (rank - 1);
 
@@ -328,10 +356,11 @@ function push(s: CombatState, content: Content, caster: Unit, target: Unit, cell
   const dy = target.pos.y - caster.pos.y;
   if (dx === 0 && dy === 0) return;
   const step = Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  const ground = terrain(s);
   let moved = 0;
   while (moved < cells) {
     const next = { x: target.pos.x + step.x, y: target.pos.y + step.y };
-    if (!isWalkable(s.arena, next) || unitAt(s, next)) break;
+    if (!isWalkable(ground, next) || unitAt(s, next)) break;
     target.pos = next;
     moved++;
   }

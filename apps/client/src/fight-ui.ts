@@ -1,5 +1,5 @@
 import {
-  activeUnits, affectedCells, castRefusal, currentUnit, findUnit, isActive, posKey, previewCast, reachable, samePos, unitAt,
+  activeUnits, affectedCells, castRefusal, currentUnit, findUnit, isActive, posKey, previewCast, reachable, samePos, terrain, unitAt,
 } from "@mmo/game-core";
 import type { CombatEvent, CombatState, Content, FightCommand, Pos, Refusal, Unit } from "@mmo/game-core";
 import type { FightOutcome, FightUpdate } from "@mmo/protocol";
@@ -159,7 +159,7 @@ export class FightUi {
       if (reach) return "Un monstre est à portée ! Choisis un sort en bas. Chaque sort coûte des PA, en jaune.";
       return me.mp > 0 ? "Trop loin pour attaquer. Avance sur une case bleue : chaque case coûte 1 PM." : "Tu n'as plus de PM. Termine ton tour : PA et PM reviennent au prochain.";
     }
-    if (me.ap >= 3) return "Bien joué ! Il te reste des PA : tu peux relancer un sort, ou te protéger.";
+    if (me.ap >= 3) return "Bien joué ! Il te reste des PA : tu peux relancer un sort.";
     if (me.mp > 0 && !done.has("end")) return "Plus assez de PA. Garde tes PM pour reculer : un monstre qui n'arrive pas jusqu'à toi ne frappe pas.";
     return done.has("end") ? "Chaque élément en bat un autre : Feu, Plante, Eau, Roche, puis Feu. Survole un monstre pour voir sa faiblesse." : "Touche « Fin du tour » quand tu as fini.";
   }
@@ -236,6 +236,7 @@ export class FightUi {
     const o: Overlay = { cells: [], path: [], area: [], cursor: this.hover, labels: [] };
     const s = this.state, me = this.mine, hover = this.hover, spell = this.spell;
     if (!s || !me || this.busy) return { ...o, cursor: null };
+    const ground = terrain(s);
     if (s.phase === "preparation") {
       if (!me.ready) o.cells = s.arena.playerStarts.map((pos) => ({ pos, color: 0xffd35c, alpha: 0.75 }));
     } else if (this.myTurn && spell) {
@@ -247,7 +248,7 @@ export class FightUi {
       }));
       const preview = hover && previewCast(s, this.content, this.me, spell, hover);
       if (hover && preview) {
-        o.area = affectedCells(def, hover).filter((p) => s.arena.tiles[p.y]?.[p.x] === "floor");
+        o.area = affectedCells(def, hover).filter((p) => ground.tiles[p.y]?.[p.x] === "floor");
         o.labels = preview.map((p) => {
           const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
           if (p.damageMax) return { unit: p.unit, text: p.knockout === "yes" ? "K.-O." : `${span(p.damageMin, p.damageMax)}${p.knockout === "maybe" ? " K.-O. ?" : ""}`, color: "#ffb3a6" };
@@ -256,7 +257,7 @@ export class FightUi {
         });
       }
     } else if (this.myTurn) {
-      const steps = reachable(s.arena, me.pos, activeUnits(s).filter((u) => u !== me).map((u) => u.pos), me.mp);
+      const steps = reachable(ground, me.pos, activeUnits(s).filter((u) => u !== me).map((u) => u.pos), me.mp);
       for (const path of steps.values()) if (path.length) o.cells.push({ pos: path.at(-1)!, color: 0x3fb4f2, alpha: 0.7 });
       o.path = (hover && steps.get(posKey(hover))) || [];
     }

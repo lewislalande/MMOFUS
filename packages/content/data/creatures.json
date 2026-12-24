@@ -1,6 +1,6 @@
 [
-  { "id": "cendrel", "name": "Kelly", "element": "feu", "hp": 50, "initiative": 12, "power": 10, "resistances": { "feu": 10 }, "starters": ["tison", "brasier", "ressac", "rempart"] },
-  { "id": "ondil", "name": "Ondil", "element": "eau", "hp": 60, "initiative": 8, "power": 5, "resistances": { "eau": 10 }, "starters": ["ressac", "source-vive", "ronces", "tison"] },
-  { "id": "frondin", "name": "Frondin", "element": "plante", "hp": 55, "initiative": 10, "power": 5, "resistances": { "plante": 10 }, "starters": ["ronces", "lien-seve", "source-vive", "tison"] },
-  { "id": "ammon", "name": "Ammon", "element": "roche", "hp": 65, "initiative": 5, "power": 5, "resistances": { "roche": 10 }, "starters": ["eclat-silex", "rempart", "ronces", "tison"] }
+  { "id": "cendrel", "name": "Kelly", "element": "feu", "hp": 50, "initiative": 12, "power": 10, "resistances": {"feu": 10}, "starters": ["tison", "brasier", "souffle-ardent"], "learns": {"voile-cendre": 2, "embrasement": 4} },
+  { "id": "ondil", "name": "Ondil", "element": "eau", "hp": 60, "initiative": 8, "power": 5, "resistances": {"eau": 10}, "starters": ["jet-vif", "ressac", "source-vive"], "learns": {"courant": 2, "grande-maree": 4} },
+  { "id": "frondin", "name": "Frondin", "element": "plante", "hp": 55, "initiative": 10, "power": 8, "resistances": {"plante": 10}, "starters": ["ronces", "lien-seve", "fouet-liane"], "learns": {"enracinement": 2, "floraison": 4} },
+  { "id": "ammon", "name": "Ammon", "element": "roche", "hp": 70, "initiative": 5, "power": 5, "resistances": {"roche": 10}, "starters": ["eclat-silex", "coup-epaule", "rempart"], "learns": {"pierre-levee": 2, "seisme": 4} }
 ]

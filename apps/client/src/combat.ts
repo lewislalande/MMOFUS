@@ -1,5 +1,5 @@
 import { loadContent } from "@mmo/content";
-import { applyOutcome, characterStats, combatOutcomes, createCharacter, eatBerry, Fight, healAtCenter, validSpells } from "@mmo/game-core";
+import { applyOutcome, characterStats, combatOutcomes, createCharacter, creatureSpells, eatBerry, Fight, healAtCenter, repairCharacter, validSpells } from "@mmo/game-core";
 import type { Character, CombatEvent } from "@mmo/game-core";
 import type { FightOutcome } from "@mmo/protocol";
 import { spellCards, toggleSpell } from "./cards.ts";
@@ -20,6 +20,16 @@ const fresh = (): Save => ({
     [c.id, createCharacter(content, { id: ME, name: c.name, creature: c.id })])),
 });
 
+/** À l'entraînement, tout est automatique : points en Puissance, sorts débloqués à leur niveau et équipés s'il reste une place. */
+function train(h: Character) {
+  h.stats.power = (h.level - 1) * rules.statPointsPerLevel;
+  for (const { id, level } of creatureSpells(content, h.creature)) {
+    if (level > h.level || h.known.includes(id)) continue;
+    h.known.push(id);
+    if (h.spells.length < rules.equippedSpells) h.spells.push(id);
+  }
+}
+
 /** Une sauvegarde abîmée ou d'une ancienne version est ignorée plutôt que de bloquer le jeu. */
 function cleanSave(raw: unknown): Save {
   const save = fresh();
@@ -31,6 +41,10 @@ function cleanSave(raw: unknown): Save {
     if (![c.level, c.xp, c.hp, c.berries].every((n) => Number.isInteger(n) && n >= 0)) continue;
     const hero = save.heroes[id]!;
     Object.assign(hero, { level: Math.min(Math.max(1, c.level), rules.maxLevel), xp: c.xp, berries: Math.min(c.berries, rules.berryMax), spells: [...c.spells] });
+    // Les sorts d'une ancienne version du jeu laissent leur place à ceux de la créature.
+    hero.known = creatureSpells(content, id).filter((s) => s.level <= hero.level).map((s) => s.id);
+    repairCharacter(hero, content);
+    train(hero);
     hero.hp = Math.min(Math.max(1, c.hp), characterStats(hero, content).maxHp);
   }
   if (input.selected && Object.hasOwn(save.heroes, input.selected)) save.selected = input.selected;
@@ -58,6 +72,7 @@ function show(events: CombatEvent[], first: boolean) {
   const o = combatOutcomes(fight.state, content).find((x) => x.id === ME)!;
   const c = hero(), level = c.level;
   applyOutcome(c, o, content);
+  train(c);
   store();
   fight = null;
   const outcome: FightOutcome = { won: o.won, xp: o.xp, coins: 0, hp: c.hp, berry: o.berry, level: c.level, levelUp: c.level > level };
@@ -74,8 +89,6 @@ function begin(encounter: string) {
 }
 
 function drawCamp() {
-  // À l'entraînement, les points de caractéristique vont tout seuls dans la Puissance.
-  for (const h of Object.values(save.heroes)) h.stats.power = (h.level - 1) * rules.statPointsPerLevel;
   const c = hero();
   const stats = characterStats(c, content);
   $("heroes").innerHTML = Object.values(content.creatures).map((x) => {

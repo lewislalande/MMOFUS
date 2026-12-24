@@ -1,5 +1,5 @@
 import {
-  act, activeUnits, choosePlacement, computeDamage, createCombat, currentUnit, joinCombat, leaveCombat, setReady,
+  act, activeUnits, choosePlacement, computeDamage, createCombat, currentUnit, joinCombat, leaveCombat, setReady, terrain,
 } from "@mmo/game-core";
 import { describe, expect, test } from "vitest";
 import { cast, content, duel, end, hero, ok, unit } from "./helpers.ts";
@@ -176,5 +176,63 @@ describe("sorts", () => {
     ok(cast(s, "tison", { x: 7, y: 5 }));
     ok(cast(s, "tison", { x: 7, y: 3 }));
     expect(activeUnits(s)).toHaveLength(2);
+  });
+  test("Source vive ne soigne que les alliés, une fois tous les 2 tours", () => {
+    const s = duel({ hero: { ...hero("p1", "ondil", ["source-vive"]), hp: 10 }, monsters: [{ id: "epineux", pos: { x: 7, y: 5 } }] });
+    unit(s, "m1").hp = 5;
+    expect(cast(s, "source-vive", { x: 7, y: 5 })).toEqual({ ok: false, reason: "no-target" });
+    ok(cast(s, "source-vive", { x: 7, y: 7 }));
+    expect(unit(s, "p1").hp).toBeGreaterThan(10);
+    end(s); end(s);
+    expect(cast(s, "source-vive", { x: 7, y: 7 })).toEqual({ ok: false, reason: "cooldown" });
+  });
+  test("Grande marée blesse les ennemis et soigne le lanceur, à 2 cases ou moins", () => {
+    const s = duel({ hero: { ...hero("p1", "ondil", ["grande-maree"]), hp: 20 }, monsters: [{ id: "crapierre", pos: { x: 8, y: 6 } }, { id: "crapierre", pos: { x: 7, y: 4 } }] });
+    expect(cast(s, "grande-maree", { x: 8, y: 6 })).toEqual({ ok: false, reason: "out-of-range" });
+    ok(cast(s, "grande-maree", { x: 7, y: 7 }));
+    expect(unit(s, "p1").hp).toBeGreaterThan(20);
+    expect(unit(s, "m1").hp).toBeLessThan(unit(s, "m1").maxHp);
+    expect(unit(s, "m2").hp).toBe(unit(s, "m2").maxHp);
+  });
+  test("Séisme touche tout le monde sauf le lanceur", () => {
+    const s = duel({ hero: hero("p1", "ammon", ["seisme"]), monsters: [{ id: "epineux", pos: { x: 7, y: 6 } }, { id: "epineux", pos: { x: 5, y: 7 } }] });
+    unit(s, "m2").side = "players";
+    ok(cast(s, "seisme", { x: 7, y: 7 }));
+    expect(unit(s, "p1").hp).toBe(unit(s, "p1").maxHp);
+    for (const id of ["m1", "m2"]) expect(unit(s, id).hp).toBeLessThan(unit(s, id).maxHp);
+  });
+  test("Courant : 2 PM tout de suite pour soi, au prochain tour pour un allié", () => {
+    const s = duel({ hero: hero("p1", "ondil", ["courant"]), monsters: [{ id: "epineux", pos: { x: 7, y: 6 } }, { id: "epineux", pos: { x: 0, y: 0 } }] });
+    ok(cast(s, "courant", { x: 7, y: 7 }));
+    expect(unit(s, "p1").mp).toBe(5);
+    end(s); end(s); end(s);
+    unit(s, "m1").side = "players";
+    ok(cast(s, "courant", { x: 7, y: 6 }));
+    end(s);
+    while (currentUnit(s)!.id !== "m1") end(s);
+    expect(unit(s, "m1").mp).toBe(6);
+  });
+  test("Enracinement retire 2 PM, sans s'ajouter à Ronces", () => {
+    const s = duel({ hero: hero("p1", "frondin", ["ronces", "enracinement"]) });
+    ok(cast(s, "enracinement", { x: 7, y: 4 })); ok(cast(s, "ronces", { x: 7, y: 4 }));
+    end(s);
+    expect(unit(s, "m1").mp).toBe(2);
+  });
+  test("Pierre levée bloque la vue, le passage et les poussées, puis disparaît", () => {
+    const arena = structuredClone(content.arenas.clairiere);
+    const s = duel({ hero: hero("p1", "ammon", ["pierre-levee", "eclat-silex", "coup-epaule"]), monsters: [{ id: "epineux", pos: { x: 7, y: 4 } }] });
+    expect(cast(s, "pierre-levee", { x: 7, y: 4 })).toEqual({ ok: false, reason: "cell-taken" });
+    ok(cast(s, "pierre-levee", { x: 7, y: 5 }));
+    expect(terrain(s).tiles[5]![7]).toBe("rock");
+    expect(cast(s, "eclat-silex", { x: 7, y: 4 })).toEqual({ ok: false, reason: "no-line-of-sight" });
+    expect(act(s, content, "p1", { type: "move", to: { x: 7, y: 5 } })).toEqual({ ok: false, reason: "unreachable" });
+    unit(s, "m1").pos = { x: 7, y: 6 };
+    expect(ok(cast(s, "coup-epaule", { x: 7, y: 6 }))).toContainEqual({ type: "damaged", unit: "m1", amount: 10, absorbed: 0, cause: "collision" });
+    end(s); end(s);
+    expect(s.stones).toHaveLength(1);
+    end(s);
+    expect(ok(act(s, content, "m1", { type: "endTurn" }))).toContainEqual({ type: "stoneGone", pos: { x: 7, y: 5 } });
+    expect(terrain(s).tiles[5]![7]).toBe("floor");
+    expect(content.arenas.clairiere).toEqual(arena);
   });
 });

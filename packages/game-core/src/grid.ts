@@ -1,4 +1,4 @@
-import type { Arena, Pos } from "./types.ts";
+import type { Arena, CombatState, Pos } from "./types.ts";
 
 export const samePos = (a: Pos, b: Pos) => a.x === b.x && a.y === b.y;
 export const distance = (a: Pos, b: Pos) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -7,6 +7,14 @@ export const DIRECTIONS: readonly Pos[] = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x:
 
 export const tileAt = (arena: Arena, p: Pos) => arena.tiles[p.y]?.[p.x];
 export const isWalkable = (arena: Arena, p: Pos) => tileAt(arena, p) === "floor";
+
+/** Terrain du moment : celui de l'arène, plus les rochers posés par des sorts. */
+export function terrain(s: CombatState): Arena {
+  if (s.stones.length === 0) return s.arena;
+  const tiles = s.arena.tiles.map((row) => [...row]);
+  for (const p of s.stones) tiles[p.y]![p.x] = "rock";
+  return { ...s.arena, tiles };
+}
 
 /** Plus courts chemins depuis `from`. Chaque valeur est le chemin, sans la case de départ. */
 export function reachable(arena: Arena, from: Pos, blocked: Pos[], maxSteps = Infinity): Map<string, Pos[]> {

@@ -80,8 +80,9 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   room.send("quest", { id: "points", action: "accept" });
   for (let i = 0; i < 5; i++) room.send("spend", "vitality");
   room.send("learn", "ronces");
+  room.send("learn", "voile-cendre");
   room.send("improve", "tison");
-  await until(() => hero.stats.vitality === 3 && hero.known.length === 5, "points dépensés");
+  await until(() => hero.stats.vitality === 3 && hero.known.length === 4, "points dépensés");
   await wait(100);
   expect(hero.ranks).toEqual({});
   room.send("quest", { id: "points", action: "finish" });
@@ -106,5 +107,5 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   expect(hero.stats.vitality).toBe(3);
   await room.leave();
   await wait(100);
-  expect((await store.byName("Kelly"))!.hero).toMatchObject({ level: 2, known: ["tison", "brasier", "ressac", "rempart", "ronces"], quests: { points: { done: true } } });
+  expect((await store.byName("Kelly"))!.hero).toMatchObject({ level: 2, known: ["tison", "brasier", "souffle-ardent", "voile-cendre"], quests: { points: { done: true } } });
 }, 60_000);

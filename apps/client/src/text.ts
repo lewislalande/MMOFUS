@@ -9,9 +9,10 @@ export const REFUSALS: Partial<Record<Refusal, string>> = {
   "not-in-line": "Ce sort se lance en ligne droite.",
   "no-line-of-sight": "Un obstacle bloque la vue.",
   "no-target": "Il faut viser un combattant.",
+  "cell-taken": "Cette case est déjà prise.",
   "invalid-cell": "On ne peut pas viser cette case.",
   "cast-limit": "Ce sort ne peut plus être lancé ce tour.",
-  "cooldown": "Ce sort sera prêt au prochain tour.",
+  "cooldown": "Ce sort n'est pas encore prêt.",
   "invalid-start": "Choisis une case de départ libre.",
 };
 
@@ -19,12 +20,14 @@ export function describeSpell(spell: Spell, content: Content, rank = 1): string 
   const up = (n: number) => Math.floor(n * rankBonus(content, rank) + 1e-9);
   const parts = spell.effects.map((e) => {
     switch (e.type) {
-      case "damage": return `${up(e.min)}–${up(e.max)} dégâts${e.lifesteal ? ", la moitié te soigne" : ""}`;
-      case "heal": return `rend ${up(e.min)}–${up(e.max)} PV`;
+      case "damage": return `${up(e.min)}–${up(e.max)} dégâts${e.lifesteal ? ", la moitié te soigne" : ""}${e.who === "foes" ? " aux ennemis" : e.who === "others" ? " à tous les autres, alliés compris" : ""}`;
+      case "heal": return `rend ${up(e.min)}–${up(e.max)} PV${spell.area === "around" ? " aux alliés et à toi" : ""}`;
       case "shield": return `bouclier de ${up(e.amount)}`;
       case "push": return `repousse de ${e.cells} cases`;
       case "burn": return `brûle (${content.rules.burnDamage} PV pendant ${content.rules.burnTurns} tours)`;
-      case "slow": return `retire ${content.rules.slowMp} PM au prochain tour`;
+      case "slow": return `retire ${e.mp ?? content.rules.slowMp} PM au prochain tour`;
+      case "haste": return `donne ${e.mp} PM, tout de suite pour toi, au prochain tour pour un allié`;
+      case "stone": return `pose un rocher sur une case libre pendant ${e.rounds} tours`;
     }
   });
   if (spell.area === "cross") parts.push("zone en croix");
@@ -34,7 +37,7 @@ export function describeSpell(spell: Spell, content: Content, rank = 1): string 
   return parts.join(", ");
 }
 export const rangeText = (s: Spell) =>
-  s.maxRange === 0 ? "sur soi" : `portée ${s.minRange === s.maxRange ? s.minRange : `${s.minRange}–${s.maxRange}`}`;
+  s.area === "around" ? `jusqu'à ${s.radius} cases autour de soi` : s.maxRange === 0 ? "sur soi" : `portée ${s.minRange === s.maxRange ? s.minRange : `${s.minRange}–${s.maxRange}`}`;
 
 export function describeEvent(e: CombatEvent, s: CombatState, content: Content): string | null {
   const n = (id: string) => s.units.find((u) => u.id === id)?.name ?? id;
@@ -47,7 +50,9 @@ export function describeEvent(e: CombatEvent, s: CombatState, content: Content):
     }
     case "healed": return `${n(e.unit)} récupère ${e.amount} PV.`;
     case "shielded": return `${n(e.unit)} se protège : bouclier de ${e.amount}.`;
-    case "status": return `${n(e.unit)} est ${e.status === "burn" ? "en feu" : "ralenti"}.`;
+    case "status": return `${n(e.unit)} ${e.status === "burn" ? "est en feu" : e.status === "slow" ? "est ralenti" : "gagne des PM"}.`;
+    case "stone": return "Un rocher sort du sol.";
+    case "stoneGone": return "Le rocher s'effondre.";
     case "knockedOut": return `${n(e.unit)} est K.-O. !`;
     case "left": return `${n(e.unit)} quitte le combat.`;
     default: return null;

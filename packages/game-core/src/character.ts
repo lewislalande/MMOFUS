@@ -1,4 +1,4 @@
-import { validSpells } from "./combat.ts";
+import { hasRanks, validSpells } from "./combat.ts";
 import { nextRandom } from "./rng.ts";
 import { STATS } from "./types.ts";
 import type { Character, CombatState, Content, Stats } from "./types.ts";
@@ -20,20 +20,23 @@ export function createCharacter(
 /** Remet d'aplomb un personnage enregistré par une version plus ancienne du jeu, ou après un changement de contenu. */
 export function repairCharacter(c: Character, content: Content) {
   const { rules } = content;
-  const real = (id: string) => Object.hasOwn(content.spells, id);
+  const { starters } = content.creatures[c.creature]!;
   c.level = Math.min(Math.max(1, c.level), rules.maxLevel);
-  c.known = [...new Set((c.known ?? c.spells).filter(real))];
-  if (c.known.length === 0) c.known = [...content.creatures[c.creature]!.starters];
-  c.ranks ??= {};
+  // Une créature garde seulement ses propres sorts ; les points d'un sort retiré reviennent au joueur.
+  const own = new Set(creatureSpells(content, c.creature).filter((s) => s.level <= c.level).map((s) => s.id));
+  c.known = [...new Set([...starters, ...(c.known ?? c.spells).filter((id) => own.has(id))])];
+  c.ranks = Object.fromEntries(Object.entries(c.ranks ?? {}).filter(([id]) => c.known.includes(id)));
   c.stats = { ...noStats(), ...c.stats };
   c.quests ??= {};
   c.coins ??= 0;
   c.items = Object.fromEntries(Object.entries(c.items ?? {}).filter(([id, n]) => Object.hasOwn(content.items, id) && n > 0));
   // Trop dépensé (règles modifiées) : on rend tout plutôt que de garder un personnage impossible.
   if (statPoints(c, content) < 0) c.stats = noStats();
-  if (skillPoints(c, content) < 0) { c.ranks = {}; c.known = [...content.creatures[c.creature]!.starters]; }
-  c.spells = c.spells.filter((id) => c.known.includes(id)).slice(0, rules.equippedSpells);
-  if (c.spells.length === 0) c.spells = c.known.slice(0, rules.equippedSpells);
+  if (skillPoints(c, content) < 0) { c.ranks = {}; c.known = [...starters]; }
+  const equipped = c.spells.filter((id) => c.known.includes(id)).slice(0, rules.equippedSpells);
+  // Un sort équipé a disparu : les places libres reviennent aux autres sorts connus.
+  if (equipped.length === 0 || equipped.length < c.spells.length) for (const id of c.known) if (equipped.length < rules.equippedSpells && !equipped.includes(id)) equipped.push(id);
+  c.spells = equipped;
   c.hp = Math.min(Math.max(1, c.hp), characterStats(c, content).maxHp);
 }
 
@@ -60,9 +63,8 @@ export function characterStats(c: Character, content: Content) {
 const spentStats = (c: Character) => STATS.reduce((sum, s) => sum + c.stats[s], 0);
 /** Un sort appris coûte 1 point, comme chaque rang gagné. Les sorts de départ sont offerts. */
 const spentSkills = (c: Character, content: Content) => {
-  const starters = content.creatures[c.creature]!.starters;
-  // Les personnages d'avant les points gardent leurs 4 premiers sorts, quels qu'ils soient.
-  const learned = Math.max(0, c.known.length - starters.length);
+  const { starters } = content.creatures[c.creature]!;
+  const learned = c.known.filter((id) => !starters.includes(id)).length;
   return learned + Object.values(c.ranks).reduce((sum, r) => sum + r - 1, 0);
 };
 export const statPoints = (c: Character, content: Content) => (c.level - 1) * content.rules.statPointsPerLevel - spentStats(c);
@@ -74,19 +76,22 @@ export function spendStat(c: Character, stat: string, content: Content): boolean
   if (stat === "vitality") c.hp += content.rules.statValue.vitality;
   return true;
 }
-/** Sorts qu'un joueur peut apprendre : ceux qu'aucun monstre n'utilise. */
-export const isPlayerSpell = (content: Content, id: string) =>
-  Object.hasOwn(content.spells, id) && !Object.values(content.monsters).some((m) => m.spells.includes(id));
+/** Tous les sorts d'une créature, dans l'ordre, avec le niveau demandé. */
+export function creatureSpells(content: Content, creature: string): { id: string; level: number }[] {
+  const { starters, learns } = content.creatures[creature]!;
+  return [...starters.map((id) => ({ id, level: 1 })), ...Object.entries(learns).map(([id, level]) => ({ id, level }))];
+}
 
 export function learnSpell(c: Character, id: string, content: Content): boolean {
-  if (!isPlayerSpell(content, id) || c.known.includes(id) || skillPoints(c, content) < 1) return false;
+  const spell = creatureSpells(content, c.creature).find((s) => s.id === id);
+  if (!spell || spell.level > c.level || c.known.includes(id) || skillPoints(c, content) < 1) return false;
   c.known.push(id);
   if (c.spells.length < content.rules.equippedSpells) c.spells.push(id);
   return true;
 }
 export function improveSpell(c: Character, id: string, content: Content): boolean {
   const rank = c.ranks[id] ?? 1;
-  if (!c.known.includes(id) || rank >= content.rules.maxSpellRank || skillPoints(c, content) < 1) return false;
+  if (!c.known.includes(id) || !hasRanks(content.spells[id]!) || rank >= content.rules.maxSpellRank || skillPoints(c, content) < 1) return false;
   c.ranks[id] = rank + 1;
   return true;
 }

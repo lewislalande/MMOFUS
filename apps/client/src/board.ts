@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { isActive, posKey } from "@mmo/game-core";
+import { affectedCells, isActive, posKey } from "@mmo/game-core";
 import type { Arena, CombatEvent, CombatState, Content, Pos, Unit } from "@mmo/game-core";
 import { SPRITE_IDS, boardSpriteUrl } from "./sprites.ts";
 
@@ -15,7 +15,7 @@ const SIZES: Record<string, number> = { cendrel: 92, "jeune-epineux": 58, "jeune
 
 type View = {
   box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
-  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; mine: boolean; idle: Phaser.Tweens.Tween | undefined;
+  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; haste: boolean; mine: boolean; idle: Phaser.Tweens.Tween | undefined;
 };
 
 export class Board extends Phaser.Scene {
@@ -24,6 +24,7 @@ export class Board extends Phaser.Scene {
   private views = new Map<string, View>();
   private marks!: Phaser.GameObjects.Graphics;
   private front!: Phaser.GameObjects.Graphics;
+  private stones = new Map<string, Phaser.GameObjects.Graphics>();
   private tags = new Map<string, Phaser.GameObjects.Text>();
   private me = "";
   private labels: Phaser.GameObjects.Text[] = [];
@@ -67,7 +68,27 @@ export class Board extends Phaser.Scene {
     for (const t of this.tags.values()) t.destroy();
     this.tags.clear();
     for (const u of s.units) if (isActive(u)) this.addView(u);
+    this.syncStones(s);
     this.placeTags();
+  }
+
+  private syncStones(s: CombatState) {
+    const here = new Set(s.stones.map(posKey));
+    for (const [key, g] of this.stones) if (!here.has(key)) { g.destroy(); this.stones.delete(key); }
+    for (const p of s.stones) this.addStone(p);
+  }
+  private addStone(p: Pos): Phaser.GameObjects.Graphics {
+    const old = this.stones.get(posKey(p));
+    if (old) return old;
+    const { x, y } = center(p);
+    const g = this.add.graphics({ x, y }).setDepth(10 + y);
+    const shape = (points: number[][], fill: number) => g.fillStyle(fill, 1).fillPoints(points.map(([a, b]) => new Phaser.Math.Vector2(a! - 32, b! - 32)), true);
+    g.fillStyle(0x0b141f, 0.4).fillEllipse(3, 22, 58, 18);
+    shape([[5, 54], [9, 22], [26, -8], [44, -4], [58, 26], [60, 54], [44, 60], [18, 60]], 0xb8a48d);
+    shape([[9, 22], [26, -8], [44, -4], [38, 18], [22, 28]], 0xe2d5c0);
+    shape([[38, 18], [44, -4], [58, 26], [60, 54], [44, 60]], 0x8d7a68);
+    this.stones.set(posKey(p), g);
+    return g;
   }
 
   private addView(u: Unit) {
@@ -80,7 +101,7 @@ export class Board extends Phaser.Scene {
     const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(SIZES[key] ?? 76, SIZES[key] ?? 76).setFlipX(!mine);
     const bar = this.add.graphics();
     const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);
-    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed, mine, idle: undefined };
+    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, mine, idle: undefined };
     if (!this.still) v.idle = this.tweens.add({ targets: art, scaleY: art.scaleY * 1.045, duration: 700 + 90 * this.views.size, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.views.set(u.id, v);
     if (mine && u.id !== this.me) this.tags.set(u.id, this.text(x, y, u.name, "#d6f3ff", 19));
@@ -95,6 +116,7 @@ export class Board extends Phaser.Scene {
     if (v.shield > 0) g.lineStyle(3, 0xe9dcc4, 1).strokeRoundedRect(-27, -46, 54, 13, 6);
     if (v.burn) g.fillStyle(0xff7a3c, 1).fillTriangle(20, 6, 26, -8, 32, 6);
     if (v.slow) g.lineStyle(4, 0x7ccf4f, 1).lineBetween(-32, 4, -20, 4).lineBetween(-32, -3, -20, -3);
+    if (v.haste) g.lineStyle(4, 0x7fd8f5, 1).lineBetween(-32, 14, -26, 8).lineBetween(-26, 8, -20, 14);
   }
 
   /** Remet l'affichage exactement en accord avec l'état du combat. */
@@ -107,11 +129,12 @@ export class Board extends Phaser.Scene {
       if (isActive(u) && !this.views.has(u.id)) this.addView(u);
       const v = this.views.get(u.id);
       if (!v) continue;
-      Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed });
+      Object.assign(v, { hp: u.hp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0 });
       const { x, y } = center(u.pos);
       v.box.setPosition(x, y).setDepth(10 + y);
       this.paintBar(v);
     }
+    this.syncStones(s);
     this.placeTags();
   }
 
@@ -162,11 +185,21 @@ export class Board extends Phaser.Scene {
   }
 
   async play(e: CombatEvent) {
+    if (e.type === "stone") {
+      const g = this.addStone(e.pos), { y } = g;
+      g.setY(y + 26).setAlpha(0);
+      return this.tween({ targets: g, y, alpha: 1, duration: 260, ease: "Back.out" });
+    }
+    if (e.type === "stoneGone") {
+      const g = this.stones.get(posKey(e.pos));
+      if (g) { this.stones.delete(posKey(e.pos)); await this.tween({ targets: g, alpha: 0, scaleY: 0.2, duration: 200 }); g.destroy(); }
+      return;
+    }
     const v = "unit" in e ? this.views.get(e.unit) : undefined;
     if (!v) return;
     switch (e.type) {
       case "turnStarted":
-        v.shield = 0; v.slow = false;
+        v.shield = 0; v.slow = v.haste = false;
         this.paintBar(v);
         await this.wait(this.still ? 60 : 180);
         break;
@@ -195,7 +228,7 @@ export class Board extends Phaser.Scene {
         break;
       case "healed": v.hp += e.amount; this.paintBar(v); this.float(v, `+${e.amount}`, "#a6f08c"); await this.wait(220); break;
       case "shielded": v.shield = e.amount; this.paintBar(v); this.float(v, `Bouclier ${e.amount}`, "#f3e6cd"); await this.wait(280); break;
-      case "status": if (e.status === "burn") v.burn = true; else v.slow = true; this.paintBar(v); break;
+      case "status": if (e.status === "burn") v.burn = true; else if (e.status === "slow") v.slow = true; else { v.haste = true; this.float(v, "PM +", "#7fd8f5"); } this.paintBar(v); break;
       case "knockedOut": case "left":
         await this.tween({ targets: v.box, alpha: 0, scale: 0.4, duration: 320, ease: "Back.in" });
         this.remove(e.unit, v);
@@ -217,8 +250,7 @@ export class Board extends Phaser.Scene {
       await this.tween({ targets: orb, x: to.x, y: to.y, duration: 110 + 35 * Math.hypot(to.x - v.box.x, to.y - v.box.y) / CELL });
       orb.destroy();
     }
-    const cells = spell.area === "cross" ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]];
-    for (const [dx, dy] of cells) this.burst(to.x + dx! * CELL, to.y + dy! * CELL, color);
+    for (const p of affectedCells(spell, target)) { const c = center(p); this.burst(c.x, c.y, color); }
   }
 
   private burst(x: number, y: number, color: number) {

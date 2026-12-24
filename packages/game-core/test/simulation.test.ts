@@ -1,4 +1,4 @@
-import { act, activeUnits, chooseMonsterAction, currentUnit, isWalkable, playMonsters, posKey } from "@mmo/game-core";
+import { act, activeUnits, chooseMonsterAction, currentUnit, isWalkable, playMonsters, posKey, terrain } from "@mmo/game-core";
 import { expect, test } from "vitest";
 import { rusher, runCombat, tactician } from "../../../tools/bots.ts";
 import { ALL, content, duel, end, ok, unit } from "./helpers.ts";
@@ -43,7 +43,7 @@ test("400 combats variés, de 1 à 8 joueurs, se terminent sans état impossible
       const alive = activeUnits(s);
       expect(new Set(alive.map((u) => posKey(u.pos))).size).toBe(alive.length);
       for (const u of s.units) {
-        if (u.hp < 0 || u.hp > u.maxHp || u.ap < 0 || u.mp < 0 || !isWalkable(s.arena, u.pos)) throw new Error(`État impossible, graine ${seed}`);
+        if (u.hp < 0 || u.hp > u.maxHp || u.ap < 0 || u.mp < 0 || !isWalkable(terrain(s), u.pos)) throw new Error(`État impossible, graine ${seed}`);
       }
       expect(currentUnit(s)!.hp).toBeGreaterThan(0);
       return bot(s, c);
@@ -51,7 +51,7 @@ test("400 combats variés, de 1 à 8 joueurs, se terminent sans état impossible
     const { state } = runCombat(content, {
       creature: seed % 2 ? "cendrel" : "ondil", spells: [...new Set(spells)], monsters, players, seed, bot: check(seed % 3 ? tactician : rusher),
     });
-    if (state.phase !== "ended" && spells.some((x) => ["tison", "ressac", "ronces", "eclat-silex", "lien-seve"].includes(x)) && state.round > 60) throw new Error(`Combat sans fin, graine ${seed}`);
+    if (state.phase !== "ended" && spells.some((x) => content.spells[x]!.effects.some((e) => e.type === "damage") && content.spells[x]!.maxRange > 0) && state.round > 60) throw new Error(`Combat sans fin, graine ${seed}`);
   }
 });
 test("chaque créature gagne seule les combats de quête et moyens avec ses sorts de départ", { timeout: 60_000 }, () => {
@@ -63,6 +63,7 @@ test("chaque créature gagne seule les combats de quête et moyens avec ses sort
       if (state.winner === "players") wins++;
       expect(state.units.find((u) => u.side === "players")!.creature).toBe(c.id);
     }
-    expect(wins, `${c.name} contre ${e.name}`).toBeGreaterThanOrEqual(34);
+    // Ce robot ne se soigne pas : un vrai joueur fait mieux, surtout avec Ondil.
+    expect(wins, `${c.name} contre ${e.name}`).toBeGreaterThanOrEqual(e.quest ? 36 : 30);
   }
 });

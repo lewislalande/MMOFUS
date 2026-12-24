@@ -1,11 +1,11 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
-import { characterStats, currentQuest, nextRoom, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import { characterStats, currentQuest, hasRanks, nextRoom, skillPoints, statPoints, validSpells } from "@mmo/game-core";
 import type { Character, Stat } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
-import { playerSpells, toggleSpell } from "./cards.ts";
+import { ownSpells, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
 import { berryArt, coinArt, itemArt, spriteUrl } from "./sprites.ts";
 import { describeSpell, rangeText } from "./text.ts";
@@ -372,15 +372,15 @@ function drawBook() {
   }).join("");
   $("booktitle").textContent = `Sorts équipés : ${draft.length} sur ${rules.equippedSpells}`;
   $("booktext").textContent = `Points de sort à dépenser : ${skill}. Un point apprend un sort ou en améliore un.`;
-  $("cards").innerHTML = playerSpells(content).sort((a, b) => Number(h.known.includes(b.id)) - Number(h.known.includes(a.id))).map((d) => {
+  redraw("cards", ownSpells(content, h.creature).map(({ spell: d, level }) => {
     const known = h.known.includes(d.id), on = draft.includes(d.id), rank = h.ranks[d.id] ?? 1;
     const full = !on && draft.length >= rules.equippedSpells;
     const equip = `<button data-equip="${d.id}" id="equip-${d.id}" ${full ? "disabled" : ""}>${on ? "Retirer" : "Équiper"}</button>`;
-    const up = rank >= rules.maxSpellRank ? "<small>Rang maximum</small>" : `<button data-improve="${d.id}" id="improve-${d.id}" class="${skill > 0 ? "go" : ""}" ${skill > 0 ? "" : "disabled"}>Améliorer</button>`;
-    const learn = `<button data-learn="${d.id}" id="learn-${d.id}" class="${skill > 0 ? "go" : ""}" ${skill > 0 ? "" : "disabled"}>Apprendre (1 point)</button>`;
+    const up = !hasRanks(d) ? "<small>Ne s'améliore pas</small>" : rank >= rules.maxSpellRank ? "<small>Rang maximum</small>" : `<button data-improve="${d.id}" id="improve-${d.id}" class="${skill > 0 ? "go" : ""}" ${skill > 0 ? "" : "disabled"}>Améliorer</button>`;
+    const learn = level > h.level ? `<small>Disponible au niveau ${level}</small>` : `<button data-learn="${d.id}" id="learn-${d.id}" class="${skill > 0 ? "go" : ""}" ${skill > 0 ? "" : "disabled"}>Apprendre (1 point)</button>`;
     return `<div class="sheet ${d.element} ${on ? "on" : known ? "" : "off"}"><span class="row"><b>${d.name}${known ? `, rang ${rank}` : ""}</b><span class="tag">${content.elements[d.element]!.name}</span></span>
       <small>${d.ap} PA, ${rangeText(d)}</small><small>${describeSpell(d, content, rank)}</small><div class="do">${known ? equip + up : learn}</div></div>`;
-  }).join("");
+  }).join(""));
 }
 $("openbook").addEventListener("click", () => { if (!hero) return; draft = [...hero.spells]; drawBook(); scene.halt(); $<HTMLDialogElement>("book").showModal(); });
 $("closebook").addEventListener("click", () => $<HTMLDialogElement>("book").close());

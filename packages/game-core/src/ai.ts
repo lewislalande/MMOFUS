@@ -1,5 +1,5 @@
 import { act, activeUnits, affectedCells, castRefusal, computeDamage, currentUnit } from "./combat.ts";
-import { DIRECTIONS, distance, hasLineOfSight, posKey, reachable, samePos } from "./grid.ts";
+import { DIRECTIONS, distance, hasLineOfSight, posKey, reachable, samePos, terrain } from "./grid.ts";
 import type { Action, CombatEvent, CombatState, Content, Pos, Unit } from "./types.ts";
 
 const END: Action = { type: "endTurn" };
@@ -15,7 +15,7 @@ export function chooseMonsterAction(s: CombatState, content: Content): Action {
   const targets = byPriority(s, me, others);
   if (targets.length === 0) return END;
   const ranged = monster.ai === "ranged";
-  const steps = reachable(s.arena, me.pos, others.map((u) => u.pos), me.mp);
+  const steps = reachable(terrain(s), me.pos, others.map((u) => u.pos), me.mp);
   const cells = [...steps.values()].map((path) => ({ pos: path.at(-1) ?? me.pos, cost: path.length }));
   const nearest = (p: Pos) => Math.min(...targets.map((t) => distance(p, t.pos)));
 
@@ -75,7 +75,7 @@ function takeCover(
   if (me.mp === 0) return END;
   const allies = others.filter((u) => u.side === me.side).map((u) => u.pos);
   const safety = (p: Pos) => {
-    const seen = targets.filter((t) => hasLineOfSight(s.arena, t.pos, p, allies)).length;
+    const seen = targets.filter((t) => hasLineOfSight(terrain(s), t.pos, p, allies)).length;
     return -10 * seen + Math.min(nearest(p), 7);
   };
   const best = cells.map((c) => ({ ...c, safety: safety(c.pos) })).sort((a, b) => b.safety - a.safety || a.cost - b.cost)[0]!;
@@ -84,7 +84,7 @@ function takeCover(
 
 /** Cibles accessibles d'abord, la plus proche, puis la plus affaiblie. */
 function byPriority(s: CombatState, me: Unit, others: Unit[]): Unit[] {
-  const paths = reachable(s.arena, me.pos, others.map((u) => u.pos));
+  const paths = reachable(terrain(s), me.pos, others.map((u) => u.pos));
   const walk = (t: Unit) => {
     const lengths = DIRECTIONS.map((d) => paths.get(posKey({ x: t.pos.x + d.x, y: t.pos.y + d.y }))?.length ?? Infinity);
     return Math.min(...lengths);
@@ -100,7 +100,7 @@ function byPriority(s: CombatState, me: Unit, others: Unit[]): Unit[] {
 function stepToward(s: CombatState, me: Unit, target: Unit, others: Unit[], steps: Map<string, Pos[]>): Pos | null {
   if (me.mp === 0) return null;
   for (const blocked of [others.filter((u) => u !== target), []]) {
-    const path = reachable(s.arena, me.pos, blocked.map((u) => u.pos)).get(posKey(target.pos));
+    const path = reachable(terrain(s), me.pos, blocked.map((u) => u.pos)).get(posKey(target.pos));
     if (!path) continue;
     const reachableSteps = path.slice(0, me.mp).filter((p) => steps.has(posKey(p)));
     const last = reachableSteps.at(-1);

@@ -12,7 +12,7 @@ export type FightCommand =
 export function animationMs(events: CombatEvent[]): number {
   return events.reduce((ms, e) => ms + (
     e.type === "moved" ? 140 * e.path.length + 140 : e.type === "cast" ? 700 : e.type === "damaged" ? 290
-      : e.type === "pushed" || e.type === "turnStarted" ? 220 : e.type === "healed" || e.type === "shielded" || e.type === "knockedOut" ? 330 : 0), 0);
+      : e.type === "pushed" || e.type === "turnStarted" ? 220 : e.type === "healed" || e.type === "shielded" || e.type === "knockedOut" || e.type === "stone" ? 330 : 0), 0);
 }
 
 /** Vérifie une commande venue du réseau. Renvoie null si sa forme est mauvaise. */

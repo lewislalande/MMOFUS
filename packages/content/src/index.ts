@@ -28,26 +28,31 @@ const rulesSchema = z.strictObject({
 
 const range = { min: count, max: count };
 const ordered = (v: { min: number; max: number }) => v.min <= v.max;
+const who = z.enum(["foes", "allies", "others"]).optional();
 const effectSchema = z.union([
-  z.strictObject({ type: z.literal("damage"), ...range, lifesteal: ratio.optional() }).refine(ordered, "min > max"),
-  z.strictObject({ type: z.literal("heal"), ...range }).refine(ordered, "min > max"),
-  z.strictObject({ type: z.literal("shield"), amount: positive }),
-  z.strictObject({ type: z.literal("push"), cells: positive }),
-  z.strictObject({ type: z.literal("burn") }),
-  z.strictObject({ type: z.literal("slow") }),
+  z.strictObject({ type: z.literal("damage"), ...range, lifesteal: ratio.optional(), who }).refine(ordered, "min > max"),
+  z.strictObject({ type: z.literal("heal"), ...range, who }).refine(ordered, "min > max"),
+  z.strictObject({ type: z.literal("shield"), amount: positive, who }),
+  z.strictObject({ type: z.literal("push"), cells: positive, who }),
+  z.strictObject({ type: z.literal("burn"), who }),
+  z.strictObject({ type: z.literal("slow"), mp: positive.optional(), who }),
+  z.strictObject({ type: z.literal("haste"), mp: positive, who }),
+  z.strictObject({ type: z.literal("stone"), rounds: positive }),
 ]);
 
 const spellSchema = z.strictObject({
   id, name: z.string().min(1), element: id, ap: positive, minRange: count, maxRange: count,
-  straightLine: z.boolean().default(false), area: z.enum(["single", "cross"]).default("single"),
+  straightLine: z.boolean().default(false), area: z.enum(["single", "cross", "around"]).default("single"), radius: positive.default(1),
   perTurn: positive.optional(), everyTurns: positive.optional(), effects: z.array(effectSchema).min(1),
-}).refine((s) => s.minRange <= s.maxRange, "minRange > maxRange");
+}).refine((s) => s.minRange <= s.maxRange, "minRange > maxRange")
+  .refine((s) => s.area !== "around" || s.maxRange === 0, "une zone autour de soi se lance sur soi")
+  .refine((s) => s.area === "single" || !s.effects.some((e) => e.type === "stone"), "un rocher vise une seule case");
 
 const creatureFields = {
   id, name: z.string().min(1), element: id, hp: positive, initiative: count, power: count, mp: positive.optional(),
   resistances: z.record(id, z.number().max(100)),
 };
-const creatureSchema = z.strictObject({ ...creatureFields, starters: z.array(id).min(1) });
+const creatureSchema = z.strictObject({ ...creatureFields, starters: z.array(id).min(1), learns: z.record(id, positive) });
 const monsterSchema = z.strictObject({
   ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count, coins: count,
 });
@@ -122,7 +127,10 @@ export function loadContent(raw: RawContent = rawContent): Content {
   }
   for (const m of Object.values(content.monsters)) m.spells.forEach((s) => known(content.spells, s, m.name));
   for (const c of Object.values(content.creatures)) {
-    c.starters.forEach((s) => known(content.spells, s, c.name));
+    const own = [...c.starters, ...Object.keys(c.learns)];
+    own.forEach((s) => known(content.spells, s, c.name));
+    if (new Set(own).size !== own.length) throw new Error(`${c.name} : sort en double`);
+    if (Object.values(c.learns).some((level) => level < 2 || level > r.maxLevel)) throw new Error(`${c.name} : niveau d'apprentissage impossible`);
     if (c.starters.length > r.equippedSpells) throw new Error(`${c.name} : trop de sorts de départ`);
   }
   index("Quêtes", content.quests);
