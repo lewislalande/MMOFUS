@@ -94,14 +94,14 @@ export type Creature = {
 
 /** Créature jouable : ses sorts de départ, puis ceux à apprendre et le niveau demandé. */
 export type Playable = Creature & { starters: string[]; learns: Record<string, number> };
-export type Monster = Creature & { /** « hunter » : mêlée, vise la cible la plus blessée qu'il peut atteindre. */ ai: "melee" | "ranged" | "hunter"; spells: string[]; xp: number; coins: number };
+export type Monster = Creature & { /** « hunter » : mêlée, vise la cible la plus blessée qu'il peut atteindre. */ ai: "melee" | "ranged" | "hunter"; spells: string[]; xp: number; coins: number; /** Minerai laissé à coup sûr. */ ore?: string | undefined };
 
 /** `tiles[y][x]` */
 export type Arena = {
   id: string;
   width: number;
   height: number;
-  theme: "blight" | "house" | "forest" | "cave" | "lake";
+  theme: "blight" | "house" | "forest" | "cave" | "lake" | "mountain";
   tiles: Tile[][];
   playerStarts: Pos[];
   monsterStarts: Pos[];
@@ -110,7 +110,11 @@ export type Arena = {
 /** Potion : rend des PV hors combat. `max` : quantité portée au plus. */
 export type Item = { id: string; name: string; heal: number; price: number; max: number };
 /** Gemme à sertir sur le bracelet : autant de points de caractéristique gagnés. */
-export type Gem = { id: string; name: string; stat: Stat; points: number };
+export type Gem = { id: string; name: string; stat: Stat; points: number;
+  /** Ce qu'elle devient à la table de sertissage, et les minerais demandés. */
+  next?: { gem: string; ores: Record<string, number> } | undefined;
+};
+export type Ore = { id: string; name: string };
 export type Quest = {
   id: string;
   name: string;
@@ -126,6 +130,8 @@ export type Quest = {
     | { type: "center"; building: string }
     /** Voyager une fois avec une capsule. Accepter cette quête apprend à s'en servir. */
     | { type: "travel" }
+    /** Améliorer une gemme. Accepter cette quête apprend à se servir de la table de sertissage. */
+    | { type: "upgrade" }
     /** Battre au moins un monstre de chaque espèce. */
     /** `loot` : objet de quête laissé à coup sûr par chaque espèce. */
     | { type: "hunt"; monsters: string[]; loot?: Record<string, string> | undefined }
@@ -163,6 +169,7 @@ export type Content = {
   quests: Quest[];
   items: Record<string, Item>;
   gems: Record<string, Gem>;
+  ores: Record<string, Ore>;
 };
 
 export type Unit = {
@@ -259,6 +266,7 @@ export type Character = {
   /** Gemmes du sac, et gemmes serties. Pas de bracelet avant la quête du lac. */
   gems: Record<string, number>;
   bracelet: string[] | null;
+  ores: Record<string, number>;
   /** Sorts équipés, parmi ceux connus. */
   spells: string[];
   known: string[];

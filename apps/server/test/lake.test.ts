@@ -74,3 +74,25 @@ test("gemme gagnée sur un gardien, sertie, sauvegardée, puis retirée", async 
   expect(again.hero().gems).toMatchObject({ vitalite: 1 });
   await again.room.leave();
 }, 60_000);
+
+test("table de sertissage : il faut être à côté, connaître la leçon et avoir les minerais", async () => {
+  const hero = createCharacter(content, { id: "f", name: "Frondin", creature: "frondin" });
+  const ores = { fer: 1, cuivre: 1, quartz: 1, cristal: 1 };
+  Object.assign(hero, { bracelet: ["vitalite"], ores, quests: { sertir: { step: 0, done: true } } });
+  await store.create({ id: "f", name: "Frondin", passwordHash: await hashPassword(SECRET), tokenHash: null, hero, x: start.x, y: start.y, autoJoin: false });
+  const p = await enter(25710, "Frondin", content, world);
+  p.room.send("upgrade", "vitalite");
+  await wait(150);
+  expect(p.hero().bracelet).toEqual(["vitalite"]);
+  const table = world.buildings.find((b) => b.kind === "bench")!;
+  Object.assign(table, { x: start.x - table.w / 2, y: start.y - 0.5 - table.h });
+  p.room.send("upgrade", "vitalite");
+  await until(() => p.hero().bracelet![0] === "vitalite-2", "gemme améliorée");
+  expect(p.hero().ores).toEqual({});
+  p.room.send("upgrade", "vitalite-2");
+  p.room.send("upgrade", { id: "vitalite" });
+  await wait(150);
+  await p.room.leave();
+  await wait(100);
+  expect((await store.byName("Frondin"))!.hero).toMatchObject({ bracelet: ["vitalite-2"], ores: {} });
+});

@@ -8,8 +8,8 @@ import { schema, t } from "@colyseus/schema";
 import type { Character, CombatEvent, Content, Pos, Roamer, World } from "@mmo/game-core";
 import {
   acceptQuest, animationMs, canTravel, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
-  buyItem, eatBerry, equipSpells, Fight, finishQuest, healAtCenter, improveSpell, isFree, learnSpell, nextRandom, nextRoom, questLoot, repairCharacter, resetPoints, roam,
-  setGem, spendStat, takeGem, useItem, walk, WALK_SPEED, winGem, WORLD_TICK_MS,
+  buyItem, eatBerry, equipSpells, Fight, finishQuest, gatherOres, healAtCenter, improveSpell, isFree, learnSpell, nextRandom, nextRoom, questLoot, repairCharacter, resetPoints, roam,
+  setGem, spendStat, takeGem, upgradeGem, useItem, walk, WALK_SPEED, winGem, WORLD_TICK_MS,
 } from "@mmo/game-core";
 import { AURA, CARE_REACH, cleanName, CONTACT, EXPIRED, NAME, OUTDATED, PARTY_MAX, PASSWORD, TALK_REACH, validName } from "@mmo/protocol";
 import type { FightOutcome, FightUpdate, JoinOptions, MoveInput, SharedState, ToClient } from "@mmo/protocol";
@@ -160,6 +160,12 @@ export class WorldRoom extends Room {
     learn: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && learnSpell(h, id, this.content)),
     setGem: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && setGem(h, id, this.content)),
     takeGem: (client: Client, slot: unknown) => this.change(client, (h) => typeof slot === "number" && takeGem(h, slot, this.content)),
+    upgrade: (client: Client, id: unknown) => {
+      const table = nearestDoor(this.world.buildings.filter((b) => b.kind === "bench"), this.sessions.get(client.sessionId)?.profile.pos ?? this.world.spawn);
+      if (!table) return;
+      if (!this.close(client, doorOf(table), CARE_REACH)) return this.tell(client, "refused", "too-far");
+      this.change(client, (h) => typeof id === "string" && upgradeGem(h, id, this.content));
+    },
     improve: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && improveSpell(h, id, this.content)),
     respec: (client: Client) => {
       const temple = this.world.buildings.find((b) => b.kind === "temple")!;
@@ -516,6 +522,7 @@ export class WorldRoom extends Room {
       const gem = o.won ? winGem(p.hero, running.fight.encounter, this.content, nextRandom(this.dice)) : null;
       const loot = questLoot(p.hero, this.content).filter((x) => !had.includes(x));
       if (gem) loot.push(this.content.gems[gem]!.name);
+      if (o.won) for (const ore of gatherOres(p.hero, running.fight.encounter, this.content)) loot.push(this.content.ores[ore]!.name);
       out.set(o.id, { ...this.reward(p, o, animation), loot });
     }
     return out;

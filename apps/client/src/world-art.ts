@@ -14,7 +14,7 @@ export const PROPS: Record<string, { w: number; h: number; src: string }> = Obje
   "ruin-0": [48, 104, `<path d="M2 102V22l9-7 6 9 8-20 9 13 5-6 7 9v82z" fill="#8a8494" stroke="${INK}" stroke-width="3"/><path d="M36 21l8 1v78h-9z" fill="#655f70"/><path d="M10 40h11v16H10zM10 68h11v16H10z" fill="#2c2538"/><path d="M27 30l4 14-6 9 5 16" stroke="${INK}" stroke-width="2" fill="none"/><path d="M25 4v-3M34 17l3-12" stroke="#a8613f" stroke-width="3"/>`],
   "ruin-1": [48, 104, `<path d="M2 102V52l11-6 7 8 8-13 6 11 12-4v54z" fill="#97909f" stroke="${INK}" stroke-width="3"/><path d="M36 52l8-2v50h-8z" fill="#6d6678"/><path d="M12 66h14v20H12z" fill="#2c2538"/><path d="M12 76h14M19 66v20" stroke="#97909f" stroke-width="2.5"/><path d="M3 97c8-6 14-2 20-7s11 1 20-4" stroke="#6a9a4a" stroke-width="4" fill="none"/>`],
   "ruin-2": [48, 104, `<path d="M2 102V74l12-9 9 11 8-6 15 13v19z" fill="#7f788a" stroke="${INK}" stroke-width="3"/><path d="M36 76l8 8v16h-8z" fill="#5f586b"/><path d="M8 80l9 5M20 92h12" stroke="${INK}" stroke-width="2"/><path d="M23 76V60M31 70l4-13" stroke="#a8613f" stroke-width="3"/>`],
-  "pine-0": [84, 116, `<path d="M36 88h12l4 25H32z" fill="#5b4032" stroke="${INK}" stroke-width="3"/><path d="M42 3c16 0 24 11 23 21 12 3 17 15 11 26-1 16-16 26-34 26S9 66 8 50C2 39 7 27 19 24 18 14 26 3 42 3z" fill="#23573f" stroke="${INK}" stroke-width="3"/><path d="M40 10c-11 1-15 9-13 16-11 1-15 11-11 19 6-7 12-8 19-6-1-11 5-20 15-24-3-3-6-5-10-5z" fill="#3b8059"/><path d="M50 58c6-1 12-4 16-9" stroke="#3b8059" stroke-width="5" fill="none"/>`],
+  "pine-0": [84, 116, `<path d="M36 68h12l4 45H32z" fill="#5b4032" stroke="${INK}" stroke-width="3"/><path d="M42 3c16 0 24 11 23 21 12 3 17 15 11 26-1 16-16 26-34 26S9 66 8 50C2 39 7 27 19 24 18 14 26 3 42 3z" fill="#23573f" stroke="${INK}" stroke-width="3"/><path d="M40 10c-11 1-15 9-13 16-11 1-15 11-11 19 6-7 12-8 19-6-1-11 5-20 15-24-3-3-6-5-10-5z" fill="#3b8059"/><path d="M50 58c6-1 12-4 16-9" stroke="#3b8059" stroke-width="5" fill="none"/>`],
   "pine-1": [84, 116, `<path d="M37 92h10l4 21H33z" fill="#54392c" stroke="${INK}" stroke-width="3"/><path d="M42 3l19 30h-8l17 24H59l17 33H8l17-33H14l17-24h-8z" fill="#1f4d3b" stroke="${INK}" stroke-width="3"/><path d="M40 13L28 33h7L22 54h9L17 82h14l12-50z" fill="#347154"/><path d="M60 80l6-3M52 50l5-2" stroke="#d45fc4" stroke-width="4"/>`],
   "stump-0": [56, 48, `<path d="M8 42c2-8 3-16 2-24h34c0 9 1 17 5 24z" fill="#6d4d3a" stroke="${INK}" stroke-width="3"/><ellipse cx="27" cy="18" rx="17" ry="8" fill="#c79a6c" stroke="${INK}" stroke-width="3"/><path d="M20 18c2-3 12-3 14 0" stroke="#8a6244" stroke-width="2.5" fill="none"/><path d="M8 40c6-6 10 2 16-3s12 3 24 2" stroke="#4f8a4a" stroke-width="5" fill="none"/>`],
   "stump-1": [56, 48, `<path d="M16 44V28h9v16zM34 44V22h11v22z" fill="#efe0c8" stroke="${INK}" stroke-width="3"/><path d="M8 30c0-9 6-14 13-14s12 5 12 14z" fill="#b84fb0" stroke="${INK}" stroke-width="3"/><path d="M26 24C26 11 32 5 40 5s14 7 13 19z" fill="#d873ca" stroke="${INK}" stroke-width="3"/><circle cx="38" cy="14" r="3" fill="#ffe3fb"/><circle cx="46" cy="18" r="2.4" fill="#ffe3fb"/><circle cx="19" cy="23" r="2.4" fill="#ffe3fb"/>`],
@@ -24,6 +24,11 @@ export const PROPS: Record<string, { w: number; h: number; src: string }> = Obje
   "willow-1": [104, 122, `<path d="M48 70c-2 16-4 34-12 49h32c-8-16-9-32-8-49z" fill="#5d4a3d" stroke="${INK}" stroke-width="3"/><path d="M54 6c24 0 40 16 40 36 6 14 4 32-4 46-6 4-8-2-8-8-2 10-10 12-14 2-2 10-14 12-16 0-4 10-14 8-16-2-4 8-14 8-16-4-8 6-14 0-14-10C4 26 26 6 54 6z" fill="#456f74" stroke="${INK}" stroke-width="3"/><path d="M50 13C32 14 18 26 14 46c10-12 20-16 32-17 0-6 2-11 8-16z" fill="#6f9fa0"/><path d="M34 44c-4 10-6 20-5 30M52 42c0 12 0 24 1 34M72 42c4 10 6 20 6 32" stroke="#6f9fa0" stroke-width="4" fill="none"/><path d="M84 40l5 9" stroke="#d45fc4" stroke-width="4"/>`],
   "reed-0": [54, 78, `<path d="M12 76C10 54 8 40 3 28M20 76c0-26 0-42 3-58M28 76c1-24 4-40 9-52M36 76c2-20 6-32 14-42M16 76C15 60 14 52 12 44" stroke="${INK}" stroke-width="8" fill="none"/><path d="M12 76C10 54 8 40 3 28M20 76c0-26 0-42 3-58M28 76c1-24 4-40 9-52M36 76c2-20 6-32 14-42M16 76C15 60 14 52 12 44" stroke="#7fa65a" stroke-width="4" fill="none"/><path d="M23 6v18M37 14l-2 16" stroke="${INK}" stroke-width="11"/><path d="M23 7v16M37 15l-2 14" stroke="#8a5a34" stroke-width="6"/>`],
   "reed-1": [54, 78, `<path d="M10 76c0-18-2-30-7-38M18 76c-1-24-2-40-5-54M26 76c0-22 1-36 3-48M34 76c1-26 3-42 8-56M42 76c1-16 4-26 9-32" stroke="${INK}" stroke-width="8" fill="none"/><path d="M10 76c0-18-2-30-7-38M18 76c-1-24-2-40-5-54M26 76c0-22 1-36 3-48M34 76c1-26 3-42 8-56M42 76c1-16 4-26 9-32" stroke="#96b86a" stroke-width="4" fill="none"/><path d="M13 12l1 18M42 8l-3 18" stroke="${INK}" stroke-width="11"/><path d="M13 13l1 16M42 9l-3 16" stroke="#7a4d2c" stroke-width="6"/>`],
+  "cliff-0": [62, 82, `<path d="M3 80V44l9-20 16-10 18 6 12 20v40z" fill="#8b8794" stroke="${INK}" stroke-width="3"/><path d="M12 24l16-10 18 6-8 14-18 4z" fill="#c3bfca"/><path d="M38 34l8-14 12 20v40H42z" fill="#6a6675"/><path d="M14 46l9 9-4 14M44 48l5 12" stroke="${INK}" stroke-width="2.5" fill="none"/>`],
+  "cliff-1": [62, 82, `<path d="M3 80V36l13-14 14 6 14-14 14 22v44z" fill="#827e8c" stroke="${INK}" stroke-width="3"/><path d="M16 22l14 6 14-14 5 9-17 15-18-6z" fill="#bcb8c4"/><path d="M36 80l4-30 10-8 8 14v24z" fill="#666271"/><path d="M12 48l8 10-2 12" stroke="${INK}" stroke-width="2.5" fill="none"/>`],
+  "cliff-2": [62, 82, `<path d="M3 80V40l11-18 17-8 17 8 10 20v38z" fill="#7d7987" stroke="${INK}" stroke-width="3"/><path d="M14 22l17-8 17 8-10 14-16 2z" fill="#b5b1be"/><path d="M12 60l12-10 14 8 12-8" stroke="#c9785a" stroke-width="6" fill="none"/><path d="M12 60l12-10 14 8 12-8" stroke="#f0b090" stroke-width="2" fill="none"/>`],
+  "snowpine-0": [84, 116, `<path d="M37 92h10l4 21H33z" fill="#54392c" stroke="${INK}" stroke-width="3"/><path d="M42 3l19 30h-8l17 24H59l17 33H8l17-33H14l17-24h-8z" fill="#2f5a5e" stroke="${INK}" stroke-width="3"/><path d="M42 5L25 32h7l5-6 6 7 6-6 5 6h6zM31 34L16 56h9l6-7 9 8 9-8 6 7h9L53 34zM25 58L10 88h9l8-9 10 9 9-9 10 9h12L59 58z" fill="#eaf4ff"/>`],
+  "snowpine-1": [84, 116, `<path d="M38 94h9l3 19H34z" fill="#4c342a" stroke="${INK}" stroke-width="3"/><path d="M43 12l16 26h-7l16 24H57l16 30H12l16-30H18l16-24h-7z" fill="#3a666a" stroke="${INK}" stroke-width="3"/><path d="M43 14L29 37h6l6-5 7 6h10zM34 40L20 61h9l8-7 8 7 9-6 4 6h8L52 40z" fill="#f4faff"/><path d="M28 64L14 90h12l8-8 9 8 9-7 6 7h13L57 64z" fill="#dcebfa"/>`],
   "rubble": [56, 44, `<path d="M4 40l6-16 13-8 11 6 10-4 9 13-1 9z" fill="#8a8494" stroke="${INK}" stroke-width="3"/><path d="M23 16l-5 13 8 11M34 22l4 9" stroke="${INK}" stroke-width="2" fill="none"/><path d="M10 24l13-8 11 6-14 6z" fill="#b3adbd"/>`],
 } satisfies Record<string, [number, number, string]>).map(([id, [w, h, body]]) => [id, { w, h, src: url(w, h, body) }]));
 
@@ -49,6 +54,8 @@ export function buildingArt(b: Building): { w: number; h: number; src: string } 
     abandoned: () => `${house("#8f8592", "#5b4a6b", "#7a6690")}${door("#1c1426")}${win(40, "#2a1d38")}${win(w - 40, "#2a1d38")}
       <path d="M${m - 27} ${h - 38}l54 14M${m - 26} ${h - 16}l52-14M26 ${h - 52}l28 20M${w - 54} ${h - 34}l28-14" stroke="#a87b4f" stroke-width="7"/>
       <path d="M${m + 22} 26l-16 22 22 10-14 20" stroke="${INK}" stroke-width="4" fill="none"/><path d="M12 ${h - 10}c16-18 22 4 34-10M${w - 12} ${h - 8}c-14-16-22 2-32-8" stroke="#e05bd0" stroke-width="5" fill="none"/>`,
+    // Table de sertissage : établi de pierre, loupe et gemmes.
+    bench: () => `<path d="M10 ${h - 26}h${w - 20}v23H10z" fill="#6f5a4a" ${line}/><path d="M4 ${h - 44}h${w - 8}v18H4z" fill="#b08a5c" ${line}/><path d="M22 ${h - 46}l8-14h12l8 14z" fill="#8f6cf0" ${line}/><path d="M60 ${h - 46}v-26" ${line}/><circle cx="60" cy="${h - 82}" r="13" fill="#bfeaf5" ${line}/><path d="M72 ${h - 46}l4-9h8l4 9z" fill="#f0567a" stroke="${INK}" stroke-width="3"/><path d="M20 ${h - 15}h${w - 40}" stroke="#d9a441" stroke-width="4"/>`,
     // Capsule des humains : une bulle de verre qui relie les centres de soin.
     capsule: () => `<path d="M8 ${h - 12}h${w - 16}l5 10H3z" fill="#8a8494" ${line}/><path d="M18 ${h - 12}V48a30 34 0 0 1 ${w - 36} 0v${h - 60}z" fill="#8fe0e6" fill-opacity=".85" ${line}/><path d="M${m - 14} ${h - 12}V56a14 18 0 0 1 28 0v${h - 68}z" fill="#2c4a66" ${line}/>
       <path d="M18 ${h - 40}h${w - 36}v9H18z" fill="#d9a441" ${line}/><path d="M${m - 12} 6h24l-5 8h-14z" fill="#d9a441" ${line}/><path d="M26 58c0-12 4-20 11-25" stroke="#fff" stroke-width="5" fill="none"/><path d="M${m} 50c6 7 6 15 0 22-6-7-6-15 0-22z" fill="#ffd35c"/>`,
@@ -67,14 +74,15 @@ function noise(x: number, y: number) {
   return top + (low - top) * s(fy);
 }
 
-const COLORS: Record<"grass" | "path" | "blight" | "road" | "acid" | "forest" | "cave" | "shore" | "sand" | "water" | "fog", [number[], number[]]> = {
+const COLORS: Record<"grass" | "path" | "blight" | "road" | "acid" | "forest" | "cave" | "shore" | "sand" | "water" | "fog" | "scree" | "snow", [number[], number[]]> = {
   grass: [[118, 176, 88], [146, 200, 104]], path: [[205, 172, 122], [222, 193, 145]],
   blight: [[82, 66, 88], [110, 87, 104]], road: [[72, 70, 82], [88, 86, 98]], acid: [[118, 42, 132], [172, 66, 172]],
   forest: [[52, 88, 68], [74, 116, 80]], cave: [[66, 59, 78], [86, 78, 98]],
   shore: [[84, 128, 104], [116, 158, 122]], sand: [[190, 172, 134], [214, 197, 158]], water: [[48, 82, 104], [66, 104, 124]], fog: [[126, 118, 148], [176, 168, 194]],
+  scree: [[134, 126, 122], [160, 151, 142]], snow: [[214, 226, 240], [240, 246, 252]],
 };
 const ground = (t: Terrain | undefined): keyof typeof COLORS =>
-  t === "tree" ? "grass" : t === "pine" || t === "stump" ? "forest" : t === "rock" ? "cave" : t === "willow" || t === "reed" ? "shore" : t === "shore" || t === "sand" || t === "water" || t === "fog" || t === "forest" || t === "cave" || t === "path" || t === "grass" || t === "road" || t === "acid" ? t : "blight";
+  t === "tree" ? "grass" : t === "pine" || t === "stump" ? "forest" : t === "rock" ? "cave" : t === "willow" || t === "reed" ? "shore" : t === "cliff" || t === "fir" ? "scree" : t === "snowPine" ? "snow" : t === "scree" || t === "snow" || t === "shore" || t === "sand" || t === "water" || t === "fog" || t === "forest" || t === "cave" || t === "path" || t === "grass" || t === "road" || t === "acid" ? t : "blight";
 
 /** Peint un morceau du sol, coin (`x0`, `y0`), côté `size` tuiles. Les limites entre terrains sont irrégulières pour ne pas voir la grille. */
 export function paintGround(c: CanvasRenderingContext2D, w: World, x0: number, y0: number, size: number) {
@@ -135,6 +143,14 @@ export function paintGround(c: CanvasRenderingContext2D, w: World, x0: number, y
         for (const [dx, dy] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) { c.beginPath(); c.arc(px + 24 + dx!, py + 22 + dy!, 3, 0, 7); c.fill(); }
         c.fillStyle = "#6a7fd0"; c.beginPath(); c.arc(px + 24, py + 22, 2.6, 0, 7); c.fill();
       }
+    }
+    if (free(x, y, "scree")) {
+      if (r > 0.72) { c.fillStyle = r > 0.88 ? "#8f8781" : "#c4bab0"; c.beginPath(); c.ellipse(px + 10 + r * 24, py + 28, 4 + (r - 0.7) * 20, 4, 0.2, 0, 7); c.fill(); }
+      else if (r < 0.07) { c.fillStyle = "#fff8ea"; for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(px + 24 + Math.cos(i * 1.05) * 6, py + 24 + Math.sin(i * 1.05) * 6, 4, 2.4, i * 1.05, 0, 7); c.fill(); } c.fillStyle = "#e8c04a"; c.beginPath(); c.arc(px + 24, py + 24, 3, 0, 7); c.fill(); }
+      else if (r < 0.16) { c.strokeStyle = "#7d9a68"; c.lineWidth = 3; c.beginPath(); for (const d of [-5, 0, 5]) { c.moveTo(px + 24 + d / 2, py + 36); c.lineTo(px + 24 + d * 1.4, py + 26); } c.stroke(); }
+    }
+    if (free(x, y, "snow") && r > 0.75) {
+      c.strokeStyle = "rgba(150,178,214,.7)"; c.lineWidth = 3; c.beginPath(); c.moveTo(px + 8, py + 30); c.quadraticCurveTo(px + 20 + r * 6, py + 22, px + 38, py + 29); c.stroke();
     }
     if (free(x, y, "sand") && r > 0.7) {
       c.fillStyle = r > 0.9 ? "#8f9aa0" : "#a8946a"; c.beginPath(); c.ellipse(px + 10 + r * 26, py + 28, 3 + (r - 0.7) * 16, 3, 0, 0, 7); c.fill();

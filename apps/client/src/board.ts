@@ -440,7 +440,26 @@ function paintLake(c: Paint, arena: Arena) {
     for (const [color, width] of [["#2c2118", 12], ["#8a5a34", 7]] as const) { c.strokeStyle = color; c.lineWidth = width; c.beginPath(); for (const i of [1, 3]) { const [x, y] = stems[i]!; c.moveTo(px + x, py + y); c.lineTo(px + x + 1, py + y + 13); } c.stroke(); }
   });
 }
-const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake };
+/** Montagne : dalles de pierre, rochers enneigés et crevasses. */
+function paintMountain(c: Paint, arena: Arena) {
+  eachTile(arena, (tile, px, py, n) => {
+    c.fillStyle = (px / CELL + py / CELL) % 2 ? "#a39a92" : "#aea59c";
+    c.fillRect(px, py, CELL, CELL);
+    if (tile === "floor" && n > 0.7) { c.fillStyle = "#8f867f"; c.beginPath(); c.ellipse(px + 32, py + 36, 5 + n * 9, 5, 0.2, 0, 7); c.fill(); }
+    if (tile === "floor" && n < 0.16) { c.fillStyle = "rgba(240,247,255,.85)"; c.beginPath(); c.ellipse(px + 30, py + 34, 20, 9, -0.1, 0, 7); c.ellipse(px + 42, py + 29, 12, 6, 0, 0, 7); c.fill(); }
+    if (tile === "hole") {
+      c.fillStyle = "#3d3a4c"; c.fillRect(px, py, CELL, CELL);
+      if (arena.tiles[py / CELL - 1]?.[px / CELL] !== "hole") { c.fillStyle = "#6f6875"; c.fillRect(px, py, CELL, 14); c.fillStyle = "#57515f"; for (let i = 0; i < 4; i++) c.fillRect(px + 4 + i * 16, py + 10, 9, 10 + ((n * 40 + i * 7) % 12)); }
+      else if (n > 0.6) { c.fillStyle = "#4c485d"; c.beginPath(); c.ellipse(px + 32, py + 34, 14, 6, 0, 0, 7); c.fill(); }
+    }
+    if (tile !== "rock") return;
+    c.fillStyle = "rgba(30,26,36,.4)"; c.beginPath(); c.ellipse(px + 34, py + 55, 28, 8, 0, 0, 7); c.fill();
+    poly(c, px, py, [[5, 56], [10, 26], [26, 8], [46, 12], [58, 32], [59, 56]], "#6e6977");
+    poly(c, px, py, [[10, 26], [26, 8], [46, 12], [38, 30], [20, 34]], "#eef5ff");
+    poly(c, px, py, [[38, 30], [46, 12], [58, 32], [59, 56], [42, 56]], "#56515f");
+  });
+}
+const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake, mountain: paintMountain };
 
 export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {
   return new Promise((resolve) => {

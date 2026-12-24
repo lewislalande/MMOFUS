@@ -288,7 +288,127 @@
       "Parfait. Regarde bien… Voilà. Une gemme de vitalité. Avec elle, tu tiendras plus longtemps.",
       "Et cette pierre qui brille dans tes affaires, elle est là depuis la grotte de Ronçours, non ? C'en est une aussi : une gemme de puissance. Je te l'ai nettoyée.",
       "Ouvre « Personnage » et glisse-les dans ton bracelet. Tu peux les retirer quand tu veux.",
-      "Pour les rendre plus fortes, il faudra monter. Un ami à moi, Leucocu, connaît la montagne… mais le chemin est encore sous la brume."
+      "Pour les rendre plus fortes, il te faudra un vrai maître. Mon cousin Leucocu vit dans la montagne, au nord d'ici. Reste un instant, je t'explique."
+    ]
+  },
+  {
+    "id": "montagne",
+    "name": "Plus haut que la brume",
+    "giver": "leuchatteu",
+    "to": "leucocu",
+    "goal": {
+      "type": "center",
+      "building": "soin-montagne"
+    },
+    "reward": {
+      "xp": 150,
+      "berries": 2,
+      "coins": 30
+    },
+    "objective": "Prends le sentier au nord du lac et débloque le centre de soin de la montagne",
+    "back": "Parle à Leucocu, à côté du centre de la montagne",
+    "offer": [
+      "Une gemme, c'est une graine. Avec les bons minerais, elle grandit. Moi, je sais tailler. Pour le reste, il faut une table de sertissage.",
+      "Il n'en reste qu'une, là-haut, dans les Monts fendus. Mon cousin Leucocu veille dessus, et sur le vieux centre de soin.",
+      "Sors du refuge par le coin nord-est et prends le sentier qui monte. Et surtout… ne lui parle pas de ses cornes."
+    ],
+    "reminder": [
+      "Le sentier de la montagne part au nord du lac, juste après la sortie du refuge par laquelle tu as suivi les traces.",
+      "Les créatures sont plus coriaces, là-haut. Passe au centre avant de partir."
+    ],
+    "thanks": [
+      "Un visiteur ! Un vrai ! Pas un chamois, au moins ? Non. Bien. Alors entre, mets-toi au chaud.",
+      "C'est Leuchatteu qui t'envoie ? Le centre est ouvert, et la capsule ronronne. Tu dormiras ici si tu tombes dans la montagne."
+    ]
+  },
+  {
+    "id": "minerais",
+    "name": "Ce que la roche cache",
+    "giver": "leucocu",
+    "goal": {
+      "type": "hunt",
+      "monsters": [
+        "marmoroc",
+        "gypierre",
+        "givrelin"
+      ]
+    },
+    "reward": {
+      "xp": 200,
+      "berries": 2,
+      "coins": 40
+    },
+    "objective": "Bats chaque espèce de la montagne et ramasse ses minerais",
+    "back": "Rapporte les minerais à Leucocu, à côté du centre de la montagne",
+    "offer": [
+      "Montre-moi ce bracelet… Joli. Mais tes gemmes dorment encore. On peut les réveiller, à ma table de sertissage.",
+      "Il faut les nourrir avec des minerais. Du fer, du cuivre, du quartz. Les créatures d'ici en ont plein les griffes.",
+      "Bats un Marmoroc, un Gypierre et un Givrelin. Je t'apprends à reconnaître ce qui vaut la peine d'être ramassé. Garde tout."
+    ],
+    "reminder": [
+      "Du fer sur les Marmorocs, du cuivre sur les Gypierres, du quartz sur les Givrelins. Tes minerais sont dans ton sac.",
+      "Les Gypierres lâchent leurs pierres de loin : cache-toi derrière un rocher, ou va vite au contact."
+    ],
+    "thanks": [
+      "Fer, cuivre, quartz… Parfait, parfait. On peut commencer. Alors, une gemme, trois minerais, et…",
+      "Et… Oh non. J'oublie toujours quelque chose. C'est d'ailleurs comme ça que tout a commencé, avec elle…"
+    ]
+  },
+  {
+    "id": "cristal",
+    "name": "Le minerai oublié",
+    "giver": "leucocu",
+    "goal": {
+      "type": "boss",
+      "encounter": "gardien-mine"
+    },
+    "reward": {
+      "xp": 250,
+      "berries": 3,
+      "coins": 60
+    },
+    "objective": "Bats Taupinacle dans la grotte aux cristaux, tout en haut de la montagne",
+    "back": "Rapporte le cristal à Leucocu, à côté du centre de la montagne",
+    "offer": [
+      "Il manque un cristal des profondeurs. Sans lui, la gemme casse. Avec lui, elle chante.",
+      "On n'en trouve que dans la grotte aux cristaux, au nord-est, tout en haut. Et la grotte est… occupée.",
+      "Taupinacle. Une taupe, avant. Les cristaux ont poussé sur son dos, et maintenant elle prend chaque visiteur pour un voleur. Vas-y à plusieurs, si tu as des amis fidèles. Ça existe, il paraît."
+    ],
+    "reminder": [
+      "Suis le sentier vers le nord-est jusqu'à la grotte. Taupinacle est lent, mais un tour sur trois, il fait trembler tout ce qui l'entoure.",
+      "Ses cristaux n'aiment pas la chaleur : le Feu les fait éclater. Contre l'Eau et la Plante, ils tiennent bien."
+    ],
+    "thanks": [
+      "Tu l'as ! Regarde comme il chante. Garde-le bien, et garde les autres aussi : cette fois, on a tout.",
+      "Taupinacle s'en remettra. Les cristaux repoussent. Les cristaux, eux, reviennent toujours."
+    ]
+  },
+  {
+    "id": "sertir",
+    "name": "La table de sertissage",
+    "giver": "leucocu",
+    "goal": {
+      "type": "upgrade"
+    },
+    "reward": {
+      "xp": 200,
+      "berries": 2,
+      "coins": 40
+    },
+    "objective": "Améliore une gemme à la table de sertissage, à côté de Leucocu",
+    "back": "Montre ta gemme à Leucocu, à côté du centre de la montagne",
+    "offer": [
+      "Voilà ma table. Les humains s'en servaient pour des bagues. Des bagues ! Quel gâchis. N'en offre jamais, crois-moi.",
+      "Un fer, un cuivre, un quartz et un cristal : pose-les autour d'une gemme, et sa force double.",
+      "À toi. Approche-toi de la table et choisis une gemme. Peu importe qu'elle soit dans ton sac ou sur ton bracelet."
+    ],
+    "reminder": [
+      "La table est juste derrière moi, à droite du centre. Il faut un minerai de chaque sorte, cristal compris."
+    ],
+    "thanks": [
+      "Elle brille deux fois plus ! Tu as le coup de patte. Reviens quand tu veux : tant que tu auras des minerais, ma table est à toi.",
+      "Un ami à moi, Leuvernis, garde un centre près d'un volcan. Il parle d'une statue, sous la roche, qui réveille les talents endormis…",
+      "Mais la route est sous la brume, pour l'instant. Quand elle se lèvera, tu seras prêt. Et si tu croises un chamois, là-bas… non, rien."
     ]
   }
 ]

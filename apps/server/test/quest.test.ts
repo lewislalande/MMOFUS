@@ -17,7 +17,10 @@ content.monsters["jeune-epineux"]!.hp = content.monsters["jeune-crapierre"]!.hp 
 const world = loadWorld(content);
 const house = world.buildings.find((b) => b.kind === "abandoned")!;
 world.spawn = doorOf(house);
-Object.assign(world.npcs[0]!, { x: world.spawn.x + 0.5, y: world.spawn.y + 0.5 });
+// On arrive au hasard jusqu'à 2 tuiles autour et en dessous : tout est centré sur cette zone, pour rester à portée.
+house.h += 1;
+const middle = doorOf(house);
+Object.assign(world.npcs[0]!, middle);
 const shop = world.npcs.find((n) => n.sells)!;
 const store = new MemoryStore();
 const server = createGameServer(content, world, null, store);
@@ -95,7 +98,7 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   room.send("buy", "potion");
   await wait(150);
   expect(hero.coins).toBe(26);
-  Object.assign(shop, { x: world.spawn.x, y: world.spawn.y });
+  Object.assign(shop, middle);
   for (let i = 0; i < 4; i++) room.send("buy", "potion");
   await until(() => hero.items.potion === 2, "potions achetées");
   await wait(100);

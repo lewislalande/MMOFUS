@@ -37,7 +37,8 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Forêt corrompue : centre de soin, capsules de voyage, quatre espèces, gardien | Fait |
 | Lac sans reflet : trois espèces, un voleur à retrouver en suivant ses traces | Fait |
 | Bracelet de pouvoir à six gemmes | Fait |
-| Montagne : gemmes plus fortes | À faire |
+| Monts fendus : trois espèces, Taupinacle, minerais et table de sertissage (gemmes +2) | Fait |
+| Volcan : talents selon le type | À faire |
 | Quatre créatures jouables, avec 5 sorts propres à chacune | Fait |
 | Donjon avec un gardien | À faire |
 
@@ -54,10 +55,11 @@ La table se crée avec `supabase/mmofus_accounts.sql`. Sans ces variables, les p
 
 Tout est dans `packages/content/data` :
 
-- `world.json` : carte, bâtiments et groupes de monstres. `.` herbe, `:` chemin, `,` terre corrompue, `;` route, `T` arbre, `x` arbre mort, `r` ruine, `o` gravats, `~` acide. Forêt : `f` sol, `P` sapin, `s` souche, `#` rocher, `c` grotte. Lac : `l` sol, `a` sable, `w` eau, `W` saule, `e` roseaux, `V` brume. `tracks` : traces de pas, de point en point
+- `world.json` : carte, bâtiments et groupes de monstres. `.` herbe, `:` chemin, `,` terre corrompue, `;` route, `T` arbre, `x` arbre mort, `r` ruine, `o` gravats, `~` acide. Forêt : `f` sol, `P` sapin, `s` souche, `#` rocher, `c` grotte. Lac : `l` sol, `a` sable, `w` eau, `W` saule, `e` roseaux, `V` brume. Montagne : `m` pierre, `n` neige, `M` falaise, `F` sapin, `S` sapin enneigé. `tracks` : traces de pas, de point en point
 - `rules.json` : PA, PM, durée des tours, brûlure, expérience, baies
 - `spells.json`, `creatures.json`, `monsters.json`, `elements.json`
 - `gems.json` : gemmes et points de caractéristique qu'elles donnent
+- `ores.json` : minerais, et `next` dans `gems.json` pour le coût des améliorations
 - `quests.json` : quêtes, dialogues et récompenses
 - `encounters.json` : composition et difficulté des groupes
 - `arenas.json` : `.` sol, `#` rocher, `o` trou, `P` départ joueur, `M` départ monstre

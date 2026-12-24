@@ -20,5 +20,12 @@
   {"id": "lac-duo", "name": "Maîtres de la vase", "arena": "berge", "level": 3, "monsters": ["clapotin", "vasille"], "difficulty": "moyenne"},
   {"id": "lac-joncs", "name": "Chasseurs des roseaux", "arena": "roseliere", "level": 3, "monsters": ["joncaille", "vasille"], "difficulty": "moyenne"},
   {"id": "lac-trio", "name": "Peuple de l'eau trouble", "arena": "berge", "level": 4, "monsters": ["clapotin", "joncaille", "vasille"], "difficulty": "difficile"},
-  {"id": "voleur-lac", "name": "Hérombre, le voleur", "arena": "nid", "level": 4, "monsters": ["herombre"], "difficulty": "difficile", "gems": {"ids": ["initiative", "resistance"], "chance": 0.3}}
+  {"id": "voleur-lac", "name": "Hérombre, le voleur", "arena": "nid", "level": 4, "monsters": ["herombre"], "difficulty": "difficile", "gems": {"ids": ["initiative", "resistance"], "chance": 0.3}},
+  {"id": "marmoroc-seul", "name": "Marmoroc grognon", "arena": "eboulis", "level": 4, "monsters": ["marmoroc"], "difficulty": "facile"},
+  {"id": "gypierre-seul", "name": "Gypierre perché", "arena": "crevasse", "level": 4, "monsters": ["gypierre"], "difficulty": "facile"},
+  {"id": "givrelin-seul", "name": "Givrelin en chasse", "arena": "eboulis", "level": 4, "monsters": ["givrelin"], "difficulty": "facile"},
+  {"id": "mont-duo", "name": "Gardiens de l'éboulis", "arena": "eboulis", "level": 4, "monsters": ["marmoroc", "gypierre"], "difficulty": "moyenne"},
+  {"id": "mont-givre", "name": "Souffles blancs", "arena": "crevasse", "level": 4, "monsters": ["givrelin", "marmoroc"], "difficulty": "moyenne"},
+  {"id": "mont-trio", "name": "Maîtres des cimes", "arena": "crevasse", "level": 5, "monsters": ["marmoroc", "givrelin", "gypierre"], "difficulty": "difficile"},
+  {"id": "gardien-mine", "name": "Taupinacle, le fouisseur", "arena": "geode", "level": 4, "monsters": ["taupinacle"], "difficulty": "difficile", "gems": {"ids": ["puissance", "resistance"], "chance": 0.3}}
 ]

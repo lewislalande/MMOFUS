@@ -1,17 +1,18 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
-import { canTravel, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import { canPay, canTravel, canUpgrade, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
 import type { Character, Stat } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
 import { ownSpells, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
-import { berryArt, coinArt, gemArt, itemArt, lootArt, spriteUrl } from "./sprites.ts";
+import { berryArt, coinArt, gemArt, itemArt, lootArt, oreArt, spriteUrl } from "./sprites.ts";
 import { describeSpell, rangeText } from "./text.ts";
 import { startWorld } from "./world-scene.ts";
 import type { Spot } from "./world-scene.ts";
 
+const DIALOGS = ["book", "people", "talk", "bag", "shop", "bench"];
 const content = loadContent();
 const world = loadWorld(content);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -82,8 +83,8 @@ async function connect(options: JoinOptions): Promise<boolean> {
       $<HTMLInputElement>("autojoin").checked = w.autoJoin;
       if (!w.durable) toast("Attention : la progression n'est pas encore sauvegardée.");
     });
-    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); drawBag(); drawShop(); } });
-    listen(r, "fight", (u) => { if (u.fresh) { for (const id of ["book", "people", "talk", "bag", "shop"]) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
+    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); drawBag(); drawShop(); drawBench(); } });
+    listen(r, "fight", (u) => { if (u.fresh) { for (const id of DIALOGS) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
     listen(r, "fightLeft", () => ui.close());
     listen(r, "refused", (why) => { if (ui.open) ui.refused(why); else toast(why === "combat-full" ? "Ce combat est complet." : why === "too-far" ? "Tu es trop loin." : "Trop tard, le combat a commencé."); });
     listen(r, "invited", (i) => { invitation = i.from; $("invitetext").textContent = `${i.name} t'invite dans son groupe.`; $("invite").hidden = false; });
@@ -136,7 +137,7 @@ function enter(r: Room) {
     scene.connect(null);
     for (const id of ["where", "map", "dock", "foe", "aura", "lost", "invite", "act"]) $(id).hidden = true;
     $("gate").hidden = false;
-    for (const id of ["book", "people", "talk", "bag", "shop"]) $<HTMLDialogElement>(id).close();
+    for (const id of DIALOGS) $<HTMLDialogElement>(id).close();
     const name = memory.get("nom");
     if (name) $<HTMLInputElement>("name").value = name;
     // Coupure ou mise à jour du serveur : on retente seul avec le jeton.
@@ -202,6 +203,7 @@ function questPlace(): { x: number; y: number } | null {
   // Un gardien caché se trouve en cherchant, pas sur la carte.
   if (goal.type === "boss" && goal.hidden) return null;
   if (goal.type === "boss") return world.groups.find((g) => g.encounter === goal.encounter)!;
+  if (goal.type === "upgrade") return world.buildings.filter((b) => b.kind === "bench").map(doorOf)[0]!;
   if (goal.type === "travel") return world.buildings.filter((b) => b.kind === "capsule").map(doorOf).sort((a, b) => far(a) - far(b))[0]!;
   return null;
 }
@@ -231,6 +233,7 @@ function actionAt(spot: Spot): Action | null {
     return full ? null : { name: b.name, text: "Rend tous tes PV, gratuitement.", label: "Se soigner", run: () => send("heal", null) };
   }
   if (b.kind === "capsule") return { name: b.name, text: canTravel(hero, content) ? "Voyage vers un autre centre de soin." : "Une étrange bulle de verre.", label: canTravel(hero, content) ? "Voyager" : "Regarder", run: () => travel(b.center!) };
+  if (b.kind === "bench") return { name: b.name, text: canUpgrade(hero, content) ? "Améliore tes gemmes avec des minerais." : "Un établi, une loupe et des pinces minuscules.", label: canUpgrade(hero, content) ? "Améliorer" : "Regarder", run: openBench };
   if (b.kind === "temple") {
     const spent = Object.values(hero.stats).some((n) => n > 0) || Object.values(hero.ranks).some((n) => n > 1) || skillPoints(hero, content) < (hero.level - 1) * content.rules.skillPointsPerLevel;
     return spent ? { name: b.name, text: "Reprends tous tes points pour les répartir autrement.", label: "Reprendre", run: confirmRespec } : null;
@@ -334,13 +337,51 @@ function drawBag() {
   redraw("bagitems", good(berryArt, `Baie de soin × ${h.berries}`, `Rend ${content.rules.berryHeal} PV`, use("baie", "Baie de soin", h.berries))
     + items.filter((i) => h.items[i.id]).map((i) => good(potionArt(i.id), `${i.name} × ${h.items[i.id]}`, `Rend ${i.heal} PV`, use(i.id, i.name, h.items[i.id]!))).join("")
     + questLoot(h, content).map((name) => good(lootArt(name), name, "Objet de quête", "<span></span>")).join("")
-    + gemsOwned(h).map(([g, n]) => good(gemArt(g.stat), `${g.name} × ${n}`, "À sertir depuis « Personnage »", "<span></span>")).join(""));
+    + gemsOwned(h).map(([g, n]) => good(gemArt(g.stat, g.points), `${g.name} × ${n}`, "À sertir depuis « Personnage »", "<span></span>")).join("")
+    + Object.entries(h.ores).map(([id, n]) => good(oreArt(id), `${content.ores[id]!.name} × ${n}`, "Pour la table de sertissage", "<span></span>")).join(""));
 }
 $("openbag").addEventListener("click", () => { if (!hero) return; scene.halt(); $<HTMLDialogElement>("bag").showModal(); drawBag(); });
 $("closebag").addEventListener("click", () => $<HTMLDialogElement>("bag").close());
 $("bagitems").addEventListener("click", (e) => {
   const id = (e.target as Element).closest<HTMLButtonElement>("button")?.dataset.use;
   if (id === "baie") send("berry", null); else if (id) send("use", id);
+});
+
+// ---------- Table de sertissage ----------
+
+/** Dernière amélioration demandée : réussie quand on possède une gemme de plus. */
+let wish: { id: string; had: number } | null = null;
+function openBench() {
+  if (!hero) return;
+  wish = null;
+  if (!canUpgrade(hero, content)) return say({ name: "Table de sertissage", sprite: "leucocu" }, ["Une vieille table, une loupe, des pinces minuscules. Leucocu te montrera peut-être comment t'en servir."], [{ label: "D'accord" }]);
+  scene.halt();
+  $<HTMLDialogElement>("bench").showModal();
+  drawBench();
+}
+function drawBench() {
+  if (!hero || !$<HTMLDialogElement>("bench").open) return;
+  const h = hero;
+  $("benchores").innerHTML = Object.values(content.ores).map((o) => `<div class="${h.ores[o.id] ? "" : "miss"}"><img src="${picture(oreArt(o.id))}" alt=""><b>${h.ores[o.id] ?? 0}</b><span>${o.name}</span></div>`).join("");
+  // Une ligne par sorte de gemme, qu'elle soit dans le sac ou sur le bracelet.
+  const count = new Map<string, number>(Object.entries(h.gems));
+  for (const id of h.bracelet ?? []) count.set(id, (count.get(id) ?? 0) + 1);
+  const all = [...count].map(([id, n]) => [content.gems[id]!, n] as const).sort(([a], [b]) => Number(!a.next) - Number(!b.next));
+  const done = wish !== null && (count.get(wish.id) ?? 0) > wish.had;
+  $("benchtext").textContent = done ? `Réussi ! ${content.gems[wish!.id]!.name} : ${gemEffect(content.gems[wish!.id]!.stat, content.gems[wish!.id]!.points)}.` : all.some(([g]) => g.next) ? "Améliorer une gemme demande un minerai de chaque sorte. Les créatures de la montagne en laissent toujours." : "Aucune gemme à améliorer pour l'instant.";
+  redraw("benchgems", all.map(([g, n]) => {
+    const now = gemEffect(g.stat, g.points), next = g.next && content.gems[g.next.gem]!;
+    const button = next ? `<button id="up-${g.id}" data-up="${g.id}" class="go" aria-label="Améliorer : ${g.name}" ${canPay(h, g.next!.ores) ? "" : "disabled"}>Améliorer</button>` : "<span></span>";
+    return good(gemArt(g.stat, g.points), `${g.name} × ${n}`, next ? `${now}, puis ${gemEffect(next.stat, next.points)}` : `${now}. Au maximum.`, button);
+  }).join(""));
+}
+$("closebench").addEventListener("click", () => $<HTMLDialogElement>("bench").close());
+$("benchgems").addEventListener("click", (e) => {
+  const id = (e.target as Element).closest<HTMLButtonElement>("button")?.dataset.up;
+  if (!id || !hero) return;
+  const next = content.gems[id]!.next!.gem;
+  wish = { id: next, had: (hero.gems[next] ?? 0) + (hero.bracelet ?? []).filter((x) => x === next).length };
+  send("upgrade", id);
 });
 
 let seller = "";
@@ -414,9 +455,9 @@ function drawBook() {
     $("gemtext").textContent = `${h.bracelet.length} gemme${h.bracelet.length > 1 ? "s" : ""} sur ${rules.braceletSlots}. ${h.bracelet.length ? "Touche une gemme pour la retirer." : owned.length ? "Choisis une gemme à sertir." : "Les gardiens en laissent parfois tomber."}`;
     redraw("slots", Array.from({ length: rules.braceletSlots }, (_, i) => {
       const g = h.bracelet![i] && content.gems[h.bracelet![i]!];
-      return g ? `<button id="slot-${i}" data-slot="${i}" title="${g.name}" aria-label="Retirer : ${g.name}, ${gemEffect(g.stat, g.points)}"><img src="${picture(gemArt(g.stat))}" alt=""></button>` : "<span></span>";
+      return g ? `<button id="slot-${i}" data-slot="${i}" title="${g.name}" aria-label="Retirer : ${g.name}, ${gemEffect(g.stat, g.points)}"><img src="${picture(gemArt(g.stat, g.points))}" alt=""></button>` : "<span></span>";
     }).join(""));
-    redraw("gembag", owned.map(([g, n]) => good(gemArt(g.stat), `${g.name} × ${n}`, gemEffect(g.stat, g.points), `<button id="gem-${g.id}" data-gem="${g.id}" class="go" aria-label="Sertir : ${g.name}" ${full ? "disabled" : ""}>Sertir</button>`)).join(""));
+    redraw("gembag", owned.map(([g, n]) => good(gemArt(g.stat, g.points), `${g.name} × ${n}`, gemEffect(g.stat, g.points), `<button id="gem-${g.id}" data-gem="${g.id}" class="go" aria-label="Sertir : ${g.name}" ${full ? "disabled" : ""}>Sertir</button>`)).join(""));
   }
   $("booktitle").textContent = `Sorts équipés : ${draft.length} sur ${rules.equippedSpells}`;
   $("booktext").textContent = `Points de sort à dépenser : ${skill}. Un point apprend un sort ou en améliore un.`;
@@ -456,7 +497,7 @@ const base = document.createElement("canvas");
 base.width = world.width;
 base.height = world.height;
 const paint = base.getContext("2d")!;
-const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4", shore: "#5f9474", sand: "#d3c293", water: "#3f7088", willow: "#3f6f6a", reed: "#87a75c", fog: "#8d84a3" };
+const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4", shore: "#5f9474", sand: "#d3c293", water: "#3f7088", scree: "#9b928a", snow: "#eef4fb", cliff: "#5f5a68", snowPine: "#6f9499", fir: "#3f6650", willow: "#3f6f6a", reed: "#87a75c", fog: "#8d84a3" };
 world.terrain.forEach((row, y) => row.forEach((t, x) => { paint.fillStyle = TINTS[t]!; paint.fillRect(x, y, 1, 1); }));
 for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b.x, b.y, b.w, b.h); }
 

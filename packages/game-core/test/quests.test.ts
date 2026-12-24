@@ -1,6 +1,6 @@
 import {
   acceptQuest, characterStats, clearRoom, createCharacter, currentQuest, equipSpells, finishQuest, improveSpell, learnSpell, nextRoom,
-  previewCast, canTravel, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints,
+  previewCast, canTravel, canUpgrade, gatherOres, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints, upgradeGem,
 } from "@mmo/game-core";
 import type { Character } from "@mmo/game-core";
 import { expect, test } from "vitest";
@@ -140,5 +140,36 @@ test("la suite du lac : centre, écrin volé, bracelet, écailles, première gem
   recordWin(c, "clapotin-seul", content);
   expect(finishQuest(c, "ecailles", content)).toBe(true);
   expect(c.gems).toEqual({ vitalite: 1, puissance: 1 });
+  expect(currentQuest(c, content)!.quest.id).toBe("montagne");
+});
+
+test("la suite de la montagne : minerais, cristal oublié, puis une gemme améliorée", () => {
+  const c = fresh();
+  for (const id of ["batisse", "points", "foret", "capsule", "especes", "gardien", "lac", "vol", "ecailles"]) c.quests[id] = { step: 0, done: true };
+  Object.assign(c, { bracelet: ["puissance"], gems: { vitalite: 1 }, centers: ["soin-montagne"] });
+  acceptQuest(c, "montagne", content);
+  expect(finishQuest(c, "montagne", content)).toBe(true);
+  const win = (encounter: string) => { recordWin(c, encounter, content); return gatherOres(c, encounter, content); };
+  // Avant la leçon de Leucocu, on ne ramasse rien.
+  expect(win("mont-duo")).toEqual([]);
+  acceptQuest(c, "minerais", content);
+  expect(win("mont-duo")).toEqual(["fer", "cuivre"]);
+  expect(win("lac-duo")).toEqual([]);
+  expect(questProgress(c, content)).toEqual({ done: 2, total: 3 });
+  expect(win("givrelin-seul")).toEqual(["quartz"]);
+  expect(finishQuest(c, "minerais", content)).toBe(true);
+  acceptQuest(c, "cristal", content);
+  expect(win("gardien-mine")).toEqual(["cristal"]);
+  expect(finishQuest(c, "cristal", content)).toBe(true);
+  // Les minerais restent au joueur, mais la table ne sert qu'une fois la leçon donnée.
+  expect(c.ores).toEqual({ fer: 1, cuivre: 1, quartz: 1, cristal: 1 });
+  expect([canUpgrade(c, content), upgradeGem(c, "vitalite", content)]).toEqual([false, false]);
+  acceptQuest(c, "sertir", content);
+  expect(finishQuest(c, "sertir", content)).toBe(false);
+  expect(upgradeGem(c, "vitalite", content)).toBe(true);
+  expect(c).toMatchObject({ gems: { "vitalite-2": 1 }, ores: {} });
+  expect(finishQuest(c, "sertir", content)).toBe(true);
   expect(currentQuest(c, content)).toBeNull();
+  // La table reste utilisable ensuite.
+  expect(canUpgrade(c, content)).toBe(true);
 });

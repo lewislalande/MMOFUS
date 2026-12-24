@@ -1,4 +1,4 @@
-import { characterStats, createCharacter, gemPoints, giveGem, repairCharacter, setGem, takeGem, winGem } from "@mmo/game-core";
+import { characterStats, createCharacter, gemPoints, giveGem, repairCharacter, setGem, takeGem, upgradeGem, winGem } from "@mmo/game-core";
 import { expect, test } from "vitest";
 import { content } from "./helpers.ts";
 
@@ -55,4 +55,27 @@ test("un personnage d'avant les gemmes est complété, une gemme disparue du jeu
   repairCharacter(c, content);
   expect(c.gems).toEqual({ vitalite: 1 });
   expect(c.bracelet).toEqual(Array(6).fill("vitalite"));
+});
+test("améliorer une gemme : le sac d'abord, puis le bracelet sans la déplacer, jamais sans les minerais", () => {
+  const c = { ...fresh(), quests: { sertir: { step: 0, done: true } }, bracelet: ["puissance", "vitalite", "resistance"], gems: { vitalite: 1 } };
+  const ores = () => ({ fer: 1, cuivre: 1, quartz: 1, cristal: 1 });
+  c.ores = { fer: 9, cuivre: 9, quartz: 9 };
+  expect(upgradeGem(c, "vitalite", content)).toBe(false);
+  expect(c.ores).toEqual({ fer: 9, cuivre: 9, quartz: 9 });
+  c.ores = { ...ores(), fer: 3 };
+  expect(upgradeGem(c, "vitalite", content)).toBe(true);
+  expect(c.gems).toEqual({ "vitalite-2": 1 });
+  expect(c.ores).toEqual({ fer: 2 });
+  const before = characterStats(c, content).maxHp;
+  c.ores = ores();
+  expect(upgradeGem(c, "vitalite", content)).toBe(true);
+  expect(c.bracelet).toEqual(["puissance", "vitalite-2", "resistance"]);
+  expect(characterStats(c, content).maxHp).toBe(before + 3);
+  c.ores = ores();
+  // Plus de gemme de ce genre, gemme au maximum, gemme inconnue : rien n'est dépensé.
+  for (const id of ["vitalite", "vitalite-2", "initiative", "toString"]) expect(upgradeGem(c, id, content)).toBe(false);
+  expect(c.ores).toEqual(ores());
+  const old = { ...c, ores: { fer: 0, lune: 4, quartz: 2 } };
+  repairCharacter(old, content);
+  expect(old.ores).toEqual({ quartz: 2 });
 });

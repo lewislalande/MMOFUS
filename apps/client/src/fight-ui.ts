@@ -134,7 +134,7 @@ export class FightUi {
     if (me) $<HTMLImageElement>("endimg").src = spriteUrl(spriteOf(me));
     $("endtitle").textContent = o.won ? "Victoire !" : "Défaite";
     $("endtext").textContent = o.won
-      ? `+${o.xp} XP${o.coins > 0 ? `, +${o.coins} pièce${o.coins > 1 ? "s" : ""}` : ""}. Il te reste ${o.hp} PV.${o.levelUp ? ` Tu passes au niveau ${o.level} !` : ""}${o.berry ? " Tu trouves une baie de soin." : ""}${o.loot.length ? ` Tu obtiens : ${o.loot.join(", ")}.` : ""}`
+      ? `+${o.xp} XP${o.coins > 0 ? `, +${o.coins} pièce${o.coins > 1 ? "s" : ""}` : ""}. Il te reste ${o.hp} PV.${o.levelUp ? ` Tu passes au niveau ${o.level} !` : ""}${o.berry ? " Tu trouves une baie de soin." : ""}${o.loot.length ? ` Tu obtiens : ${[...new Set(o.loot)].map((x) => { const n = o.loot.filter((y) => y === x).length; return n > 1 ? `${x} × ${n}` : x; }).join(", ")}.` : ""}`
       : "Tu te réveilles au centre de soin avec tous tes PV. Rien n'est perdu.";
     $<HTMLDialogElement>("end").showModal();
   }

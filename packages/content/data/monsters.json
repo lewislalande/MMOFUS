@@ -11,5 +11,9 @@
   { "id": "clapotin", "name": "Clapotin", "element": "eau", "hp": 34, "initiative": 8, "power": 0, "resistances": {}, "ai": "melee", "spells": ["gifle-eau"], "xp": 38, "coins": 7 },
   { "id": "vasille", "name": "Vasille", "element": "eau", "hp": 28, "initiative": 7, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["jet-vase", "vase-tiede"], "xp": 38, "coins": 7 },
   { "id": "joncaille", "name": "Joncaille", "element": "plante", "hp": 28, "initiative": 13, "power": 0, "mp": 5, "resistances": {}, "ai": "hunter", "spells": ["fouet-jonc"], "xp": 38, "coins": 7 },
-  { "id": "herombre", "name": "Hérombre", "element": "eau", "hp": 130, "initiative": 12, "power": 0, "mp": 4, "resistances": { "plante": 25, "roche": -50 }, "ai": "melee", "spells": ["coup-bec", "rafale-ailes", "plumes-ombre"], "xp": 180, "coins": 50 }
+  { "id": "herombre", "name": "Hérombre", "element": "eau", "hp": 130, "initiative": 12, "power": 0, "mp": 4, "resistances": { "plante": 25, "roche": -50 }, "ai": "melee", "spells": ["coup-bec", "rafale-ailes", "plumes-ombre"], "xp": 180, "coins": 50 },
+  { "id": "marmoroc", "name": "Marmoroc", "element": "roche", "hp": 38, "initiative": 5, "power": 0, "resistances": {}, "ai": "melee", "spells": ["coup-incisives", "boule-pierre"], "xp": 48, "coins": 9, "ore": "fer" },
+  { "id": "gypierre", "name": "Gypierre", "element": "roche", "hp": 29, "initiative": 9, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["lache-pierre", "pluie-cailloux"], "xp": 48, "coins": 9, "ore": "cuivre" },
+  { "id": "givrelin", "name": "Givrelin", "element": "eau", "hp": 31, "initiative": 14, "power": 0, "mp": 5, "resistances": {}, "ai": "hunter", "spells": ["morsure-givre"], "xp": 48, "coins": 9, "ore": "quartz" },
+  { "id": "taupinacle", "name": "Taupinacle", "element": "roche", "hp": 170, "initiative": 6, "power": 0, "resistances": { "eau": 20, "plante": 25, "feu": -50, "roche": -30 }, "ai": "melee", "spells": ["griffes-pioche", "jet-cristal", "eboulement"], "xp": 240, "coins": 70, "ore": "cristal" }
 ]

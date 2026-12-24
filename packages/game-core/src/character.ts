@@ -13,7 +13,7 @@ export function createCharacter(
   if (!creature) throw new Error(`Créature inconnue : ${input.creature}`);
   const spells = [...(input.spells ?? creature.starters)];
   return {
-    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart, coins: 0, items: {}, gems: {}, bracelet: null,
+    id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart, coins: 0, items: {}, gems: {}, bracelet: null, ores: {},
     spells, known: [...spells], ranks: {}, stats: noStats(), quests: {}, centers: [],
   };
 }
@@ -34,6 +34,7 @@ export function repairCharacter(c: Character, content: Content) {
   c.items = Object.fromEntries(Object.entries(c.items ?? {}).filter(([id, n]) => Object.hasOwn(content.items, id) && n > 0));
   c.gems = Object.fromEntries(Object.entries(c.gems ?? {}).filter(([id, n]) => Object.hasOwn(content.gems, id) && n > 0));
   c.bracelet = c.bracelet?.filter((id) => Object.hasOwn(content.gems, id)).slice(0, rules.braceletSlots) ?? null;
+  c.ores = Object.fromEntries(Object.entries(c.ores ?? {}).filter(([id, n]) => Object.hasOwn(content.ores, id) && n > 0));
   // Trop dépensé (règles modifiées) : on rend tout plutôt que de garder un personnage impossible.
   if (statPoints(c, content) < 0) c.stats = noStats();
   if (skillPoints(c, content) < 0) { c.ranks = {}; c.known = [...starters]; }

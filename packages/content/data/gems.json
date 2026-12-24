@@ -1,6 +1,10 @@
 [
-  { "id": "vitalite", "name": "Gemme de vitalité", "stat": "vitality", "points": 1 },
-  { "id": "puissance", "name": "Gemme de puissance", "stat": "power", "points": 1 },
-  { "id": "initiative", "name": "Gemme d'initiative", "stat": "initiative", "points": 1 },
-  { "id": "resistance", "name": "Gemme de résistance", "stat": "resistance", "points": 1 }
+  { "id": "vitalite", "name": "Gemme de vitalité", "stat": "vitality", "points": 1, "next": { "gem": "vitalite-2", "ores": { "fer": 1, "cuivre": 1, "quartz": 1, "cristal": 1 } } },
+  { "id": "puissance", "name": "Gemme de puissance", "stat": "power", "points": 1, "next": { "gem": "puissance-2", "ores": { "fer": 1, "cuivre": 1, "quartz": 1, "cristal": 1 } } },
+  { "id": "initiative", "name": "Gemme d'initiative", "stat": "initiative", "points": 1, "next": { "gem": "initiative-2", "ores": { "fer": 1, "cuivre": 1, "quartz": 1, "cristal": 1 } } },
+  { "id": "resistance", "name": "Gemme de résistance", "stat": "resistance", "points": 1, "next": { "gem": "resistance-2", "ores": { "fer": 1, "cuivre": 1, "quartz": 1, "cristal": 1 } } },
+  { "id": "vitalite-2", "name": "Gemme de vitalité +2", "stat": "vitality", "points": 2 },
+  { "id": "puissance-2", "name": "Gemme de puissance +2", "stat": "power", "points": 2 },
+  { "id": "initiative-2", "name": "Gemme d'initiative +2", "stat": "initiative", "points": 2 },
+  { "id": "resistance-2", "name": "Gemme de résistance +2", "stat": "resistance", "points": 2 }
 ]

@@ -188,6 +188,71 @@ const SVGS: Record<string, string> = {
     <path d="M78 66c6 3 12 2 17-2" stroke="#ffd35c" stroke-width="4" fill="none"/><path d="M84 68l7 0 3 7-7 8-6-8z" fill="#5fd0e8" stroke="#15131f" stroke-width="3"/>
     <path d="M102 28l12 4" stroke="#15131f" stroke-width="2.5"/><path d="M66 52l-6-9M50 50l2-9" stroke="#e05bd0" stroke-width="3.5"/>
     <circle cx="95" cy="25" r="6" fill="#ffe9ff" stroke="#15131f" stroke-width="3"/><circle cx="97" cy="26" r="3" fill="#c42fb0"/><path d="M87 17l13 4" stroke="#15131f" stroke-width="4"/>`),
+  // Marmotte des éboulis, le dos couvert de plaques de pierre
+  marmoroc: svg(`
+    <g stroke="#2d2530" stroke-width="4">
+      <path d="M22 98C8 96 4 84 10 76c10 2 18 8 20 16z" fill="#8a6148"/>
+      <path d="M34 114c-14-10-18-34-6-52 12-18 40-24 58-12 18 10 24 36 14 56-4 10-52 16-66 8z" fill="#a9785a"/>
+      <path d="M26 80C22 54 42 34 68 38l-6 16-14 2-4 14-10 2z" fill="#8d8f9c"/><path d="M68 38l-6 16 10 10 16-10c-4-10-12-16-20-16zM34 72l10-2 4-14-14-8c-6 8-9 20-8 32z" fill="#b3b6c2"/>
+      <path d="M52 118c-6-18 2-36 20-38 18 0 28 14 24 32-10 8-34 10-44 6z" fill="#f0d8b0"/>
+      <path d="M58 60c0-14 12-22 28-22 18 0 30 10 30 24s-12 24-30 24-28-10-28-26z" fill="#c08a66"/>
+      <path d="M64 44c-6-6-4-14 4-14 6 0 8 6 6 10zM104 42c4-8 12-6 12 0 0 6-4 8-8 8z" fill="#8a6148"/>
+      <path d="M78 72c0-8 8-12 16-12s16 4 16 12-8 12-16 12-16-4-16-12z" fill="#f0d8b0"/>
+      <path d="M40 120c0-8 8-10 14-8 6 3 6 8 4 10zM76 122c0-7 6-10 13-9 7 2 8 7 7 10z" fill="#8a6148"/>
+      <path d="M88 78h13v13q-6 4-13 0z" fill="#fff"/>
+    </g>
+    <path d="M94.500 78v13" stroke="#2d2530" stroke-width="2.5"/><path d="M89 66h11l-5 6z" fill="#2d2530"/>
+    ${eye(78, 58, "#6a4a2a", 6)}${eye(104, 57, "#6a4a2a", 5.4)}<path d="M69 48l14 5M111 47l-11 5" stroke="#2d2530" stroke-width="4.5"/>
+    <path d="M44 52l6 8M36 62l8 3" stroke="#e05bd0" stroke-width="3.5"/>`),
+  // Gypaète qui lâche des pierres du haut des falaises
+  gypierre: svg(`<g transform="translate(6.4 4) scale(.9)">
+    <g stroke="#2a2028" stroke-width="4">
+      <path d="M44 100L24 122l18-3 6 6 10-20z" fill="#5a4a58"/>
+      <path d="M36 54C22 44 10 26 8 8c14 4 30 14 40 28z" fill="#6d5a6a"/><path d="M30 66C16 62 4 50 0 36c14 0 30 6 42 18z" fill="#5a4a58"/>
+      <path d="M86 50c12-12 24-28 28-44-14 4-30 14-40 28z" fill="#6d5a6a"/><path d="M94 62c14-6 26-16 32-30-14 0-32 8-44 20z" fill="#5a4a58"/>
+      <path d="M34 72c0-22 14-36 32-36s30 14 30 34-12 38-30 38-32-14-32-36z" fill="#d98a4a"/>
+      <path d="M42 82c10 6 36 6 48-2-2 16-12 28-24 28S44 98 42 82z" fill="#f2c890"/>
+      <path d="M46 40c0-14 10-24 24-24 13 0 22 9 22 22 0 12-10 20-23 20S46 52 46 40z" fill="#f4e6d0"/>
+      <path d="M88 32c10 0 16 5 16 14-1 5-3 8-6 10-2-7-7-10-14-11z" fill="#4a4450"/>
+      <path d="M80 48c2 8 1 14-4 20-4-5-5-11-4-18z" fill="#2a2028"/>
+      <path d="M52 104v8M76 104v8" fill="none"/>
+      <path d="M46 116l8-6 26 0 8 8-8 9H54z" fill="#9a9daa"/>
+    </g>
+    <path d="M56 114l8 6 12-3" stroke="#6b6e7c" stroke-width="3" fill="none"/>
+    <path d="M58 32c6-6 18-8 28-2" stroke="#2a2028" stroke-width="6" fill="none"/>${eye(74, 38, "#d9422f", 6)}<path d="M64 29l16 5" stroke="#2a2028" stroke-width="4"/>
+    <path d="M22 24l10 9M106 22l-10 10M50 72c4 3 8 3 12 0M66 76c4 3 8 3 12 0" stroke="#2a2028" stroke-width="3" fill="none"/><path d="M46 62l6 9M90 60l-5 8" stroke="#e05bd0" stroke-width="3.5"/></g>`),
+  // Hermine de givre, fine et rapide
+  givrelin: svg(`
+    <g stroke="#26344f" stroke-width="4">
+      <path d="M30 92C10 88 2 68 12 50c4 10 10 14 18 16 0-10 4-16 10-20 4 16 2 34-2 44z" fill="#e8f4ff"/><path d="M12 50c-4-8-2-16 4-22 6 8 6 16 2 26z" fill="#3a4a6e"/>
+      <path d="M40 98l-8 20h13l9-16zM84 98l4 20h13l-5-22z" fill="#c4dcf4"/>
+      <path d="M30 88c2-18 20-28 42-26 18 0 30 8 32 20 0 14-14 22-36 22-24 0-40-4-38-16z" fill="#e8f4ff"/>
+      <path d="M50 62l4-18 9 13 7-19 8 18 11-12 0 20z" fill="#8fd4f5"/>
+      <path d="M72 64c0-14 10-22 24-22s24 8 24 20-12 20-26 20-22-6-22-18z" fill="#f6fbff"/>
+      <path d="M78 48L74 30l14 10zM106 42l12-12 0 18z" fill="#c4dcf4"/>
+      <path d="M94 70c6-4 18-5 26-4-2 9-10 15-20 15-6 0-8-6-6-11z" fill="#fff"/>
+    </g>
+    <path d="M44 84c5-2 10-1 13 3M60 78c5-2 10-1 13 3M52 94c5-2 9-1 12 2" stroke="#8fb4d8" stroke-width="3.5" fill="none"/>
+    <path d="M115 65l7-1-4 5z" fill="#26344f"/><path d="M102 74c6 2 11 0 15-3M106 75l3 5 2-5" stroke="#26344f" stroke-width="3" fill="none"/>
+    ${eye(90, 58, "#3f7fd8", 5.8)}${eye(108, 57, "#3f7fd8", 5)}<path d="M82 49l13 5M114 48l-9 4" stroke="#26344f" stroke-width="4"/>
+    <path d="M56 58l2-8M71 56l1-9" stroke="#e05bd0" stroke-width="3.5"/>`),
+  // Grande taupe au dos de cristal, gardienne de la grotte
+  taupinacle: svg(`<g transform="translate(6.4 4) scale(.9)">
+    <g stroke="#1d1826" stroke-width="4">
+      <path d="M34 44L22 12l22 16zM52 38L50 2l20 30zM74 38L86 8l8 34z" fill="#8f6cf0"/><path d="M22 12l22 16-6 10zM50 2l20 30-12 4zM86 8l8 34-12-4z" fill="#cdb8ff"/>
+      <path d="M16 52L4 34l20 6zM100 46l16-16 0 24z" fill="#5fd0e8"/>
+      <path d="M12 88C8 56 30 34 62 34c34 0 54 22 52 54-2 22-20 30-52 30S16 110 12 88z" fill="#574b66"/>
+      <path d="M22 76c4-20 20-32 42-32 20 0 36 10 40 30-10-8-18-6-26-4-8-6-20-6-28 0-10-4-20-2-28 6z" fill="#6f6182"/>
+      <path d="M38 88c0-12 12-20 28-20s28 8 28 20-12 22-28 22-28-10-28-22z" fill="#d9b3a4"/>
+      <path d="M50 86c0-7 7-11 16-11s16 4 16 11-7 11-16 11-16-4-16-11z" fill="#f08a9c"/>
+      <path d="M6 84c-6 10-6 24 0 34l8-3 3 7 8-4 4 6 8-6c2-14-4-28-14-36z" fill="#b98f82"/><path d="M122 84c6 10 6 24 0 34l-8-3-3 7-8-4-4 6-8-6c-2-14 4-28 14-36z" fill="#b98f82"/>
+    </g>
+    <path d="M6 118l-2 8M17 121l-1 6M29 121l1 6M122 118l2 8M111 121l1 6M99 121l-1 6" stroke="#f4eee0" stroke-width="5"/>
+    <path d="M50 86l-7-3M50 91l-7 3M82 86l7-3M82 91l7 3M58 76l-3-6M74 76l3-6M66 75v-6" stroke="#f08a9c" stroke-width="5"/>
+    <circle cx="61" cy="86" r="2.6" fill="#1d1826"/><circle cx="71" cy="86" r="2.6" fill="#1d1826"/>
+    <circle cx="42" cy="66" r="5.5" fill="#ffe9ff" stroke="#1d1826" stroke-width="3"/><circle cx="43" cy="67" r="2.6" fill="#c42fb0"/><circle cx="90" cy="66" r="5.5" fill="#ffe9ff" stroke="#1d1826" stroke-width="3"/><circle cx="89" cy="67" r="2.6" fill="#c42fb0"/>
+    <path d="M32 58l17 5M100 58l-17 5" stroke="#1d1826" stroke-width="5"/><path d="M56 103c6 4 14 4 20 0" stroke="#1d1826" stroke-width="3.5" fill="none"/><path d="M59 104l3 7 3-6zM68 105l3 6 3-7z" fill="#fff" stroke="#1d1826" stroke-width="1.5"/>
+    <path d="M28 88l6 10M104 86l-7 9M60 50l7 9" stroke="#ec7fe0" stroke-width="3.5" fill="none"/></g>`),
   // Lièvre tailleur de gemmes, frère de Leuchanceu, une loupe sur l'œil
   leuchatteu: svg(`
     <g stroke="#3b2a24" stroke-width="4">
@@ -206,6 +271,26 @@ const SVGS: Record<string, string> = {
     <path d="M85 66l7 0-3 4z" fill="#c9677a" stroke="#3b2a24" stroke-width="2.5"/><path d="M89 71v4M82 77c3 2 5 1 7-2 2 3 4 4 7 2" stroke="#3b2a24" stroke-width="2.5" fill="none"/>
     <path d="M50 70l-10 2M51 75l-9 5" stroke="#3b2a24" stroke-width="2"/><ellipse cx="62" cy="69" rx="5" ry="3" fill="#f0a08a"/>
     <circle cx="95" cy="57" r="11" fill="#bfeaf5" fill-opacity=".35" stroke="#d9a441" stroke-width="4"/><path d="M104 64c5 8 4 18-6 24" stroke="#d9a441" stroke-width="3" fill="none"/>`),
+  // Lièvre cornu, mineur et cœur brisé, cousin de Leuchatteu
+  leucocu: svg(`
+    <g stroke="#3b2a24" stroke-width="4">
+      <path d="M50 46C36 34 26 16 32 5c12 2 25 18 29 36z" fill="#9a6b52"/><path d="M45 36c-7-8-11-17-10-24 7 4 13 13 16 22z" fill="#f6cdb8"/>
+      <path d="M66 42C62 24 68 6 80 3c8 9 5 27-3 40z" fill="#b98568"/><path d="M71 36c-1-11 2-20 8-25 3 7 1 17-3 25z" fill="#f6cdb8"/>
+      <circle cx="26" cy="98" r="11" fill="#fff3e2"/>
+      <path d="M32 114c-4-24 6-42 28-42s34 18 30 42c-12 8-46 8-58 0z" fill="#b98568"/>
+      <path d="M46 118c-3-18 3-32 16-32s18 14 14 32c-8 3-22 3-30 0z" fill="#fff3e2"/>
+      <path d="M36 62c0-15 13-25 31-25 19 0 32 11 32 26 0 14-13 23-32 23S36 77 36 62z" fill="#b98568"/>
+      <path d="M66 72c0-8 8-12 17-12 10 0 17 4 16 10-2 9-10 15-20 15-8 0-13-6-13-13z" fill="#fff3e2"/>
+      <path d="M36 84c14 9 40 10 54 1l2 9c-16 9-44 8-58-1z" fill="#c9483f"/><path d="M44 92l-12 14 11 3 9-13z" fill="#9c332d"/>
+      <path d="M36 118c0-7 7-9 13-7 5 2 6 7 4 9zM68 120c-1-7 5-10 12-9 6 1 9 6 8 9z" fill="#9a6b52"/>
+    </g>
+    <g stroke="#3b2a24" stroke-width="3.5"><path d="M46 46C34 40 28 28 32 14M37 34c-6-1-10-5-11-11M33 24c4-3 6-7 5-12" fill="none" stroke-width="9"/><path d="M46 46C34 40 28 28 32 14M37 34c-6-1-10-5-11-11M33 24c4-3 6-7 5-12" fill="none" stroke="#efe0c0" stroke-width="4.5"/>
+      <path d="M84 42c10-6 16-16 14-30M92 33c6 0 10-4 12-9M97 22c-4-3-6-8-4-12" fill="none" stroke-width="9"/><path d="M84 42c10-6 16-16 14-30M92 33c6 0 10-4 12-9M97 22c-4-3-6-8-4-12" fill="none" stroke="#efe0c0" stroke-width="4.5"/>
+      <path d="M38 50c2-14 14-22 30-22s28 8 30 22c-18-6-42-6-60 0z" fill="#e8b13a"/><circle cx="72" cy="37" r="7" fill="#fff6c8"/></g>
+    ${eye(74, 57, "#7a5a34", 6)}${eye(94, 57, "#7a5a34", 5.2)}
+    <path d="M85 66l7 0-3 4z" fill="#c9677a" stroke="#3b2a24" stroke-width="2.5"/><path d="M89 71v4M82 77c3 2 5 1 7-2 2 3 4 4 7 2" stroke="#3b2a24" stroke-width="2.5" fill="none"/>
+    <path d="M50 70l-10 2M51 75l-9 5" stroke="#3b2a24" stroke-width="2"/><ellipse cx="62" cy="69" rx="5" ry="3" fill="#f0a08a"/>
+    <path d="M66 51l12-5M101 50l-10-4" stroke="#3b2a24" stroke-width="3.5"/>`),
   // Fleur de cire, une flamme au cœur
   suiflore: svg(`
     <g stroke="#3a1f26" stroke-width="4">
@@ -315,7 +400,7 @@ export const berryArt = svg(`<path d="M64 40c-2-12 6-22 18-26" stroke="#2c5a2c" 
 export const coinArt = svg(`<circle cx="64" cy="64" r="50" fill="#ffd35c" stroke="#7a5212" stroke-width="7"/><circle cx="64" cy="64" r="34" fill="none" stroke="#c98f1f" stroke-width="6"/><path d="M64 46v36" stroke="#7a5212" stroke-width="9"/>`);
 
 /** Taille par rapport à un monstre ordinaire. */
-export const SCALE: Record<string, number> = { cendrel: 1.2, "jeune-epineux": 0.76, "jeune-crapierre": 0.76, roncours: 1.75, herombre: 1.7 };
+export const SCALE: Record<string, number> = { cendrel: 1.2, "jeune-epineux": 0.76, "jeune-crapierre": 0.76, roncours: 1.75, herombre: 1.7, taupinacle: 1.75 };
 
 export const SPRITE_IDS = [...Object.keys(DRAWINGS), ...Object.keys(SVGS)];
 const svgUrl = (id: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVGS[id] ?? SVGS.epineux!)}`;
@@ -323,8 +408,13 @@ export const spriteUrl = (id: string) => DRAWINGS[id]?.portrait ?? svgUrl(id);
 export const boardSpriteUrl = (id: string) => DRAWINGS[id]?.board ?? svgUrl(id);
 /** Gemme taillée, à la couleur de sa caractéristique. */
 const GEM: Record<Stat, [string, string, string]> = { vitality: ["#f0567a", "#ffa3b5", "#8c1f3f"], power: ["#ff8a3c", "#ffc98a", "#8a3a10"], initiative: ["#ffd35c", "#fff0b8", "#8a6410"], resistance: ["#4fb0e8", "#b5e4ff", "#1c4f7a"] };
-export const gemArt = (stat: Stat) => { const [mid, light, dark] = GEM[stat]; return svg(`<path d="M36 22h56l26 34-54 58L10 56z" fill="${mid}" stroke="${dark}" stroke-width="7"/><path d="M36 22l-6 34 34 58 34-58-6-34-28 34z" fill="${light}" fill-opacity=".55"/><path d="M10 56h108M36 22l-6 34 34 58 34-58-6-34M36 22l28 34 28-34" stroke="${dark}" stroke-width="4" fill="none"/>`); };
+export const gemArt = (stat: Stat, points = 1) => { const [mid, light, dark] = GEM[stat]; return svg(`${points > 1 ? `<path d="M64 0v14M16 12l10 12M112 12L102 24M4 34l12 5M124 34l-12 5" stroke="#fff6c8" stroke-width="7"/>` : ""}<path d="M36 22h56l26 34-54 58L10 56z" fill="${mid}" stroke="${dark}" stroke-width="7"/><path d="M36 22l-6 34 34 58 34-58-6-34-28 34z" fill="${light}" fill-opacity=".55"/><path d="M10 56h108M36 22l-6 34 34 58 34-58-6-34M36 22l28 34 28-34" stroke="${dark}" stroke-width="4" fill="none"/>`); };
 /** Objets de quête : une écaille, ou l'écrin volé. */
 export const lootArt = (name: string) => name.startsWith("Écaille")
   ? svg(`<path d="M64 12c30 12 46 32 44 58-2 24-20 40-44 46-24-6-42-22-44-46-2-26 14-46 44-58z" fill="${name.includes("Joncaille") ? "#7db356" : name.includes("Vasille") ? "#c4734a" : "#4db6b4"}" stroke="#1f2b33" stroke-width="7"/><path d="M64 30v70M44 46c-2 20 4 36 14 48M84 46c2 20-4 36-14 48" stroke="#1f2b33" stroke-opacity=".45" stroke-width="5" fill="none"/><path d="M38 50c4-10 10-17 19-22" stroke="#fff" stroke-opacity=".7" stroke-width="7" fill="none"/>`)
   : svg(`<g stroke="#2a1a33" stroke-width="6"><path d="M16 58h96v50H16z" fill="#7a4f9c"/><path d="M16 58c0-26 18-38 48-38s48 12 48 38z" fill="#9a6cc0"/><path d="M52 50h24v24H52z" fill="#ffd35c"/></g><path d="M64 57v9" stroke="#2a1a33" stroke-width="6"/><path d="M30 46c4-8 10-12 18-14" stroke="#fff" stroke-opacity=".6" stroke-width="6" fill="none"/>`);
+/** Minerais bruts. */
+const ORE: Record<string, [string, string]> = { fer: ["#c9785a", "#f0b090"], cuivre: ["#4fae94", "#a8e4cf"], quartz: ["#bfe4fa", "#ffffff"], cristal: ["#8f6cf0", "#d9c8ff"] };
+export const oreArt = (id: string) => { const [mid, light] = ORE[id] ?? ORE.fer!; return id === "quartz" || id === "cristal"
+  ? svg(`<g stroke="#241c30" stroke-width="6"><path d="M22 112L12 68l18-22 18 24 4 42z" fill="${mid}"/><path d="M44 112L42 38l24-30 24 32-4 72z" fill="${mid}"/><path d="M84 112l4-48 16-16 14 24-10 40z" fill="${mid}"/><path d="M42 38l24-30-2 104H44z" fill="${light}"/></g><path d="M30 60l-4 30M100 62l-2 30" stroke="${light}" stroke-width="6"/>`)
+  : svg(`<g stroke="#241c30" stroke-width="6"><path d="M10 84l16-42 34-24 40 14 20 42-20 34-60 6z" fill="#77727f"/><path d="M26 42l34-24 40 14-30 22z" fill="#9a95a3"/></g><path d="M34 74l14-14 12 12-10 16zM72 66l18-8 10 16-16 10zM60 98l12-8 12 8-10 10z" fill="${mid}" stroke="#241c30" stroke-width="4"/><path d="M42 72l6-6M82 68l8-4M66 97l6-3" stroke="${light}" stroke-width="5"/>`); };
