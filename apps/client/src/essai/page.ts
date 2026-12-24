@@ -357,7 +357,7 @@ function tip(u: Unit, red: Pos[], can: boolean) {
   if (me().hp <= 0) t.textContent = "Tu es K.-O. Tes alliés continuent.";
   else if (who && real && who.side === "foes") {
     const k = chosen ?? u.skills[0]!, ok = can && canCast(g, u, k, k.aim === "around" ? u.pos : who.pos) && (k.aim !== "around" || dist(who.pos, u.pos) <= k.range);
-    const states = (["burn", "soak", "slow"] as const).filter((x) => who[x] > 0).map((x) => STATE[x]);
+    const states = [...(["burn", "soak", "slow"] as const).filter((x) => who[x] > 0).map((x) => STATE[x]), ...(who.rage ? ["En colère : il frappe aussi juste après ses attaques rouges"] : [])];
     t.textContent = `${who.name}, ${real.hp} / ${real.max} PV${states.length ? ` (${states.join(", ")})` : ""}. ${ok ? `${k.name} : environ ${Math.round(power(g, u, who, k))} dégâts.` : !can ? "" : u.ap < k.ap ? "Plus assez de PA pour frapper." : "Hors de portée ou caché : rapproche-toi."}`;
   } else if (can && chosen) t.textContent = `${chosen.name}, ${chosen.ap} PA : ${chosen.text.toLowerCase()}. ${chosen.aim === "around" ? "Clique dans la zone pour lancer." : chosen.range === 0 ? "Clique sur toi pour lancer." : "Clique une cible."} Clique ailleurs pour annuler.`;
   else if (red.some((r) => same(r, u.pos))) t.innerHTML = `<b>Attention :</b> tu es sur une case rouge, elle sera frappée ${mode === "turns" ? "au prochain tour de ce monstre" : "à la fin de ce tour"}.`;
@@ -373,6 +373,7 @@ function paint(u: Unit) {
   e.querySelector(".st")!.innerHTML = (["burn", "soak", "slow"] as const).filter((x) => u[x] > 0).map((x) => `<i class="${x}"></i>`).join("");
   e.classList.toggle("shield", u.shield > 0);
   e.classList.toggle("stun", u.stun > 0);
+  e.classList.toggle("rage", u.rage);
   e.classList.toggle("ko", u.hp <= 0);
 }
 const spot = (p: Pos) => ({ left: `${(p.x + 0.5) * CELL}%`, top: `${(p.y + 0.5) * CELL}%` });
@@ -421,6 +422,7 @@ async function show(events: Event[], was: Fight, id: number) {
       case "shield": u.shield = e.n; paint(u); pop(u.pos, `Bouclier ${e.n}`, "#f3e6cd"); await wait(120); break;
       case "state": u[e.state] = 1; paint(u); break;
       case "combo": pop(u.pos, "Bonus !", "#ffd35c", 0.6); break;
+      case "rage": u.rage = true; paint(u); pop(u.pos, "En colère !", "#ff5a4c", 0.6); await wait(450); break;
       case "stun": u.stun = 1; paint(u); pop(u.pos, "Assommé !", "#ffd35c", 0.6); await wait(200); break;
       case "plan": for (const c of e.cells) $(`c${c.x}-${c.y}`).classList.add("red"); await wait(120); break;
       case "ko": paint(u); await wait(80); break;

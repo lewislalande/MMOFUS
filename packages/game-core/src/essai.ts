@@ -20,7 +20,7 @@ export type Unit = {
   id: string; name: string; sprite: string; element: string; side: "heroes" | "foes"; hp: number; max: number; pos: Pos; move: number;
   skills: Skill[]; cds: Record<string, number>; /** PA restants, et a-t-il déjà frappé ce tour ? */ ap: number; struck: boolean; burn: number; soak: number; slow: number; shield: number; shieldFor: number; berries: number;
   /** Monstres : distance couverte juste avant de frapper au contact, et tours assommés. */
-  lunge: number; stun: number; brain: "melee" | "shooter" | "boss"; plan: Plan | null;
+  lunge: number; stun: number; /** Gardien sous la moitié de ses PV : il enchaîne. */ rage: boolean; brain: "melee" | "shooter" | "boss"; plan: Plan | null;
 };
 /** Attaque annoncée : frappe ces cases au prochain tour des monstres. */
 export type Plan = { cells: Pos[]; dmg: number; kind: "slam" | "charge" | "shot" };
@@ -31,13 +31,14 @@ export type Event =
   | { t: "move"; id: string; to: Pos; fast?: boolean } | { t: "cast"; id: string; name: string; target: Pos; far: boolean; cells: Pos[] }
   | { t: "hit"; id: string; n: number; why?: string } | { t: "heal"; id: string; n: number } | { t: "shield"; id: string; n: number }
   | { t: "state"; id: string; state: State } | { t: "combo"; id: string } | { t: "ko"; id: string }
-  | { t: "plan"; id: string; cells: Pos[] } | { t: "strike"; id: string; cells: Pos[] } | { t: "stun"; id: string };
+  | { t: "plan"; id: string; cells: Pos[] } | { t: "strike"; id: string; cells: Pos[] } | { t: "stun"; id: string } | { t: "rage"; id: string };
 /** « together » : tous les joueurs préparent leur tour en même temps. « turns » : chacun joue à son tour, tout de suite. */
 export type Mode = "together" | "turns";
 export type Fight = { units: Unit[]; rocks: Pos[]; round: number; rng: number; over: "won" | "lost" | null; /** Ordre de jeu et place de celui qui joue, pour « turns ». */ order: string[]; turn: number };
 
 export const SIZE = 9;
-const RULES = { burn: 4, burnFor: 3, stateFor: 2, slowBy: 2, collision: 6, berry: 22, berries: 2, tired: 9, strong: 1.25, weak: 0.8, stunBonus: 1.5 };
+/** `moreHp`, `moreDmg` : PV et dégâts des monstres en plus, par joueur après le premier. */
+const RULES = { /** Après ce tour, plus d'attaques annoncées : ils poursuivent. */ patience: 14, moreHp: 0.9, moreDmg: 0.25, burn: 4, burnFor: 3, stateFor: 2, slowBy: 2, collision: 6, berry: 22, berries: 2, tired: 11, strong: 1.25, weak: 0.8, stunBonus: 1.5 };
 export const AP = 6, BERRY_AP = 3, MAX_STEPS = 8;
 /** Reculer après avoir frappé coûte double : c'est ce qui casse le « tire et recule ». */
 export const stepCost = (u: Unit) => (u.struck ? 2 : 1);
@@ -64,14 +65,14 @@ export const fork = (f: Fight): Fight => ({ ...f, units: f.units.map((u) => ({ .
 
 const s = (id: string, name: string, text: string, range: number, dmg: number, cd: number, more: Partial<Skill> = {}): Skill => ({ id, name, text, range, dmg, cd, ap: 3, aim: "foe", ...more });
 export const HEROES: Record<string, { name: string; element: string; hp: number; skills: Skill[] }> = {
-  cendrel: { name: "Kelly", element: "feu", hp: 52, skills: [
+  cendrel: { name: "Kelly", element: "feu", hp: 58, skills: [
     s("tison", "Tison", "Frappe de près ou de loin", 3, 9, 0),
     s("brasier", "Brasier", "En croix, met en feu", 3, 6, 3, { aim: "cross", leaves: "burn" }),
     s("bond", "Bond ardent", "Saute sur la cible", 4, 12, 3, { ap: 4, dash: true }),
     s("embrasement", "Embrasement", "Doublé sur une cible en feu", 3, 12, 4, { combo: { on: "burn", times: 2 } }),
   ] },
   ondil: { name: "Ondil", element: "eau", hp: 66, skills: [
-    s("jet", "Jet vif", "Trempe la cible", 3, 10, 0, { leaves: "soak" }),
+    s("jet", "Jet vif", "Trempe la cible", 3, 12, 0, { leaves: "soak" }),
     s("ressac", "Ressac", "Pousse de 2 cases, 4 si elle est trempée", 2, 11, 2, { push: 2, combo: { on: "soak", push: 4 } }),
     s("source", "Source vive", "Soigne un allié ou toi", 3, 0, 3, { aim: "ally", heal: 22 }),
     s("maree", "Grande marée", "Autour de toi, doublée si trempé", 2, 12, 3, { aim: "around", combo: { on: "soak", times: 2 } }),
@@ -82,8 +83,8 @@ export const HEROES: Record<string, { name: string; element: string; hp: number;
     s("lien", "Lien de sève", "Te soigne, bien plus si elle est ralentie", 1, 14, 3, { drain: 0.5, combo: { on: "slow", times: 1.5, drain: 1 } }),
     s("floraison", "Floraison", "En croix, plus forte si ralentie", 3, 10, 4, { aim: "cross", combo: { on: "slow", times: 1.6 } }),
   ] },
-  ammon: { name: "Ammon", element: "roche", hp: 72, skills: [
-    s("corne", "Coup de corne", "Au contact", 1, 11, 0),
+  ammon: { name: "Ammon", element: "roche", hp: 80, skills: [
+    s("corne", "Coup de corne", "Au contact", 1, 13, 0),
     s("charge", "Charge", "Fonce sur la cible et la pousse", 4, 13, 3, { ap: 4, dash: true, push: 2 }),
     s("rempart", "Rempart", "Bouclier de 16 pour 2 tours", 0, 0, 4, { aim: "ally", shield: 16 }),
     s("seisme", "Séisme", "Autour de toi", 2, 17, 3, { ap: 4, aim: "around" }),
@@ -91,29 +92,29 @@ export const HEROES: Record<string, { name: string; element: string; hp: number;
 };
 type Foe = { name: string; element: string; hp: number; dmg: number; range: number; move: number; lunge: number; brain: Unit["brain"]; leaves?: State };
 const FOES: Record<string, Foe> = {
-  "jeune-epineux": { name: "Jeune Épineux", element: "plante", hp: 26, dmg: 5, range: 1, move: 3, lunge: 2, brain: "melee" },
-  epineux: { name: "Épineux", element: "plante", hp: 46, dmg: 7, range: 1, move: 3, lunge: 2, brain: "melee" },
-  suiflore: { name: "Suiflore", element: "feu", hp: 36, dmg: 7, range: 1, move: 4, lunge: 3, brain: "melee" },
-  crapierre: { name: "Crapierre", element: "roche", hp: 38, dmg: 5, range: 4, move: 2, lunge: 0, brain: "shooter" },
-  roncours: { name: "Ronçours", element: "plante", hp: 190, dmg: 9, range: 1, move: 3, lunge: 2, brain: "boss" },
+  "jeune-epineux": { name: "Jeune Épineux", element: "plante", hp: 34, dmg: 8, range: 1, move: 3, lunge: 2, brain: "melee" },
+  epineux: { name: "Épineux", element: "plante", hp: 56, dmg: 9, range: 1, move: 3, lunge: 2, brain: "melee" },
+  suiflore: { name: "Suiflore", element: "feu", hp: 46, dmg: 8, range: 1, move: 4, lunge: 3, brain: "melee", leaves: "burn" },
+  crapierre: { name: "Crapierre", element: "roche", hp: 46, dmg: 8, range: 4, move: 3, lunge: 0, brain: "shooter" },
+  roncours: { name: "Ronçours", element: "plante", hp: 210, dmg: 14, range: 1, move: 3, lunge: 2, brain: "boss" },
 };
 export const FIGHTS: { id: string; name: string; text: string; foes: string[]; rocks: Pos[] }[] = [
   { id: "facile", name: "Une rencontre", text: "Facile. Deux monstres qui foncent.", foes: ["epineux", "jeune-epineux"], rocks: [{ x: 2, y: 4 }, { x: 6, y: 4 }] },
-  { id: "groupe", name: "Une bande", text: "Moyen. Un monstre rapide et un tireur qui vise des zones.", foes: ["suiflore", "epineux", "crapierre"], rocks: [{ x: 2, y: 4 }, { x: 6, y: 4 }, { x: 4, y: 3 }] },
-  { id: "gardien", name: "Ronçours, le gardien", text: "Difficile. Lis ses attaques rouges : fais-le charger dans un rocher pour l'assommer.", foes: ["roncours", "jeune-epineux"], rocks: [{ x: 1, y: 2 }, { x: 7, y: 2 }, { x: 1, y: 6 }, { x: 7, y: 6 }] },
+  { id: "groupe", name: "Une bande", text: "Moyen. Un monstre rapide qui brûle et un tireur qui fuit le contact.", foes: ["suiflore", "epineux", "crapierre"], rocks: [{ x: 2, y: 4 }, { x: 6, y: 4 }, { x: 4, y: 3 }] },
+  { id: "gardien", name: "Ronçours, le gardien", text: "Difficile. Lis ses attaques rouges : fais-le charger dans un rocher pour l'assommer. À la moitié de ses PV, il se met en colère.", foes: ["roncours", "jeune-epineux"], rocks: [{ x: 1, y: 2 }, { x: 7, y: 2 }, { x: 1, y: 6 }, { x: 7, y: 6 }] },
 ];
 
 export function start(fightId: string, team: string[], seed: number, names: string[] = []): Fight {
   const fight = FIGHTS.find((x) => x.id === fightId)!;
-  const base = { cds: {}, ap: AP, struck: false, burn: 0, soak: 0, slow: 0, shield: 0, shieldFor: 0, stun: 0, plan: null, lunge: 0 };
+  const base = { cds: {}, ap: AP, struck: false, burn: 0, soak: 0, slow: 0, shield: 0, shieldFor: 0, stun: 0, rage: false, plan: null, lunge: 0 };
   const column = (n: number, i: number) => 4 + (n === 1 ? 0 : (i - (n - 1) / 2) * 2);
   const heroes = team.map((id, i): Unit => {
     const h = HEROES[id]!;
     return { ...base, cds: {}, id: `h${i}`, name: names[i] || h.name, sprite: id, element: h.element, side: "heroes", hp: h.hp, max: h.hp, pos: { x: Math.floor(column(team.length, i)), y: 6 }, move: 3, skills: h.skills, berries: RULES.berries, brain: "melee" };
   });
   const foes = fight.foes.map((id, i): Unit => {
-    const m = FOES[id]!, hp = Math.round(m.hp * (1 + 0.75 * (team.length - 1)));
-    const skill: Skill = { id: "frappe", name: "Frappe", text: "", range: m.range, dmg: m.dmg, cd: 0, ap: 0, aim: "foe" };
+    const m = FOES[id]!, hp = Math.round(m.hp * (1 + RULES.moreHp * (team.length - 1))), dmg = m.dmg * (1 + RULES.moreDmg * (team.length - 1));
+    const skill: Skill = { id: "frappe", name: "Frappe", text: "", range: m.range, dmg, cd: 0, ap: 0, aim: "foe", ...(m.leaves ? { leaves: m.leaves } : {}) };
     return { ...base, cds: {}, id: `m${i}`, name: m.name, sprite: id, element: m.element, side: "foes", hp, max: hp, pos: { x: Math.floor(column(fight.foes.length, i)), y: 2 }, move: m.move, lunge: m.lunge, skills: [skill], berries: 0, brain: m.brain };
   });
   // Joueurs et monstres alternent : personne n'attend longtemps.
@@ -149,10 +150,11 @@ export function sees(f: Fight, a: Pos, b: Pos): boolean {
 /** Où un bond atterrit : la case libre la plus proche, au contact de la cible. */
 const landing = (f: Fight, u: Unit, target: Pos) => dist(u.pos, target) === 1 ? u.pos
   : DIRS.map((d) => ({ x: target.x + d.x, y: target.y + d.y })).filter((p) => free(f, p)).sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
-export function canCast(f: Fight, u: Unit, skill: Skill, target: Pos): boolean {
+/** `blind` : sans tenir compte des rochers. */
+export function canCast(f: Fight, u: Unit, skill: Skill, target: Pos, blind = false): boolean {
   if ((u.cds[skill.id] ?? 0) > 0 || (u.side === "heroes" && u.ap < skill.ap)) return false;
   if (skill.aim === "around") return same(target, u.pos) && alive(f).some((x) => x.side !== u.side && dist(x.pos, u.pos) <= skill.range);
-  if (dist(u.pos, target) > skill.range || !inside(target) || !sees(f, u.pos, target)) return false;
+  if (dist(u.pos, target) > skill.range || !inside(target) || (!blind && !sees(f, u.pos, target))) return false;
   const who = at(f, target);
   if (skill.aim === "ally") return who?.side === u.side && (!skill.heal || who.hp < who.max);
   if (skill.aim === "cross") return cellsOf(skill, target).some((c) => { const x = at(f, c); return x !== undefined && x.side !== u.side; });
@@ -165,7 +167,7 @@ export function cellsOf(skill: Skill, target: Pos): Pos[] {
 }
 // ---------- Effets ----------
 
-/** Les combats qui traînent deviennent dangereux : +15 % de dégâts ennemis par tour après le neuvième. */
+/** Les combats qui traînent deviennent dangereux : +15 % de dégâts ennemis par tour après le onzième. */
 export const fury = (f: Fight) => 1 + 0.15 * Math.max(0, f.round - RULES.tired);
 /** Et leurs monstres plus rapides : personne ne fuit sans fin. */
 const haste = (f: Fight, u: Unit) => (u.side === "foes" ? Math.floor(Math.max(0, f.round - 6) / 3) : 0);
@@ -254,15 +256,22 @@ function walk(f: Fight, u: Unit, to: Pos, ev: Event[]) {
 
 function judge(f: Fight) { if (!f.over) f.over = alive(f, "heroes").length === 0 ? "lost" : alive(f, "foes").length === 0 ? "won" : null; }
 
-function doStep(f: Fight, u: Unit, step: Step, ev: Event[]) {
+/**
+ * `seen` : la position de chacun quand les joueurs ont choisi leur tour. Une cible à portée à ce moment-là
+ * est suivie, même si elle s'est éloignée depuis : bouger ne fait pas rater le sort d'un allié.
+ */
+function doStep(f: Fight, u: Unit, step: Step, ev: Event[], seen?: Map<string, Pos>) {
   if (u.hp <= 0 || f.over) return;
   if (step.type === "move") walk(f, u, step.to, ev);
   else if (step.type === "berry") { if (u.berries > 0 && u.ap >= BERRY_AP) { u.berries--; u.ap -= BERRY_AP; mend(u, RULES.berry, ev); } }
   else {
     const skill = u.skills.find((x) => x.id === step.skill), prey = f.units.find((x) => x.id === step.who && x.hp > 0);
     const target = skill?.aim === "around" ? u.pos : prey ? prey.pos : step.target;
-    if (skill && canCast(f, u, skill, target)) cast(f, u, skill, { ...target }, ev);
-    else {
+    const was = prey && prey.id !== u.id ? seen?.get(prey.id) : undefined;
+    const follow = () => skill !== undefined && was !== undefined && !same(was, target) && dist(u.pos, was) <= skill.range && sees(f, u.pos, was)
+      && canCast(f, u, { ...skill, range: 2 * SIZE }, target, true);
+    if (skill && (canCast(f, u, skill, target) || follow())) cast(f, u, skill, { ...target }, ev);
+    else if (skill?.aim !== "ally") {
       // Sa cible est tombée ou partie : il frappe un autre ennemi à portée plutôt que de perdre ses PA.
       const other = alive(f, "foes").find((x) => canCast(f, u, u.skills[0]!, x.pos));
       if (other) cast(f, u, u.skills[0]!, { ...other.pos }, ev);
@@ -274,9 +283,10 @@ function doStep(f: Fight, u: Unit, step: Step, ev: Event[]) {
 export function playHeroes(f: Fight, orders: Order[]): Event[] {
   const ev: Event[] = [];
   const queue = orders.map(({ id, steps }) => ({ u: f.units.find((x) => x.id === id)!, steps: steps.slice(0, MAX_STEPS) }));
+  const seen = new Map(f.units.map((u) => [u.id, { ...u.pos }]));
   for (const { u } of queue) { u.ap = AP; u.struck = false; }
-  for (const q of queue) while (q.steps[0]?.type === "move") doStep(f, q.u, q.steps.shift()!, ev);
-  while (queue.some((q) => q.steps.length)) for (const q of queue) { const step = q.steps.shift(); if (step) doStep(f, q.u, step, ev); }
+  for (const q of queue) while (q.steps[0]?.type === "move") doStep(f, q.u, q.steps.shift()!, ev, seen);
+  while (queue.some((q) => q.steps.length)) for (const q of queue) { const step = q.steps.shift(); if (step) doStep(f, q.u, step, ev, seen); }
   return ev;
 }
 /** Où l'on en sera après ces étapes, si tout se passe comme prévu. Personne ne tombe, pour ne rien révéler. */
@@ -301,10 +311,17 @@ export function cleanSteps(raw: unknown): Step[] {
 }
 
 function foeTurn(f: Fight, m: Unit, ev: Event[]) {
+  if (m.brain === "boss" && !m.rage && m.hp <= m.max / 2) { m.rage = true; ev.push({ t: "rage", id: m.id }); }
   if (m.stun > 0) m.stun--;
-  else if (m.plan) strike(f, m, ev);
-  else if (((m.brain === "boss" || m.brain === "shooter") && f.round % 3 === 2) && announce(f, m, ev)) return;
-  else think(f, m, ev);
+  else if (m.plan) {
+    strike(f, m, ev);
+    judge(f);
+    // En colère, éviter la zone rouge ne suffit plus : il frappe encore. Sauf s'il s'est assommé.
+    if (m.rage && m.stun === 0 && !f.over) think(f, m, ev);
+  } else if ((m.brain === "boss" || m.brain === "shooter") && f.round % 2 === 0 && f.round <= RULES.patience && announce(f, m, ev)) {
+    if (m.brain === "shooter") flee(f, m, ev);
+    return;
+  } else think(f, m, ev);
   judge(f);
 }
 /** Fin du tour d'une créature : brûlure, états et recharges. */
@@ -370,8 +387,17 @@ export function botTurn(f: Fight, bot: Bot = smart): Beat[] {
 }
 
 const nearest = (f: Fight, m: Unit) => alive(f, "heroes").sort((a, b) => dist(a.pos, m.pos) - dist(b.pos, m.pos) || a.hp - b.hp)[0];
+/** Un tireur collé s'éloigne, en gardant une cible en vue s'il le peut. */
+function flee(f: Fight, m: Unit, ev: Event[]) {
+  const foe = alive(f, "heroes"), gap = (p: Pos) => Math.min(...foe.map((h) => dist(h.pos, p)));
+  if (gap(m.pos) > 2) return;
+  const aims = (p: Pos) => Number(foe.some((h) => dist(h.pos, p) <= m.skills[0]!.range && sees(f, p, h.pos)));
+  const best = stops(f, m).sort((a, b) => aims(b.pos) - aims(a.pos) || gap(b.pos) - gap(a.pos) || a.cost - b.cost)[0]!;
+  if (best.cost > 0) { m.pos = { ...best.pos }; ev.push({ t: "move", id: m.id, to: m.pos }); }
+}
 function think(f: Fight, m: Unit, ev: Event[]) {
   const skill = m.skills[0]!;
+  if (m.brain === "shooter") flee(f, m, ev);
   // Frapper, en se jetant sur la cible s'il le faut. Le plus blessé à portée d'abord.
   const leap = stops(f, m, (m.slow > 0 ? 0 : m.lunge) + haste(f, m)).sort((a, b) => a.cost - b.cost);
   for (const prey of alive(f, "heroes").sort((a, b) => a.hp - b.hp)) {
@@ -389,8 +415,8 @@ function announce(f: Fight, m: Unit, ev: Event[]): boolean {
   const prey = nearest(f, m);
   if (!prey) return false;
   let plan: Plan;
-  if (m.brain === "shooter") plan = { kind: "shot", dmg: 12, cells: [prey.pos, ...DIRS.map((d) => ({ x: prey.pos.x + d.x, y: prey.pos.y + d.y }))].filter(inside) };
-  else if (dist(m.pos, prey.pos) <= 2) plan = { kind: "slam", dmg: 17, cells: cellsOf({ aim: "around", range: 2 } as Skill, m.pos) };
+  if (m.brain === "shooter") plan = { kind: "shot", dmg: 14, cells: [prey.pos, ...DIRS.map((d) => ({ x: prey.pos.x + d.x, y: prey.pos.y + d.y }))].filter(inside) };
+  else if (dist(m.pos, prey.pos) <= 2) plan = { kind: "slam", dmg: 20, cells: cellsOf({ aim: "around", range: 2 } as Skill, m.pos) };
   else {
     // Charge : tout droit vers la cible, jusqu'au premier rocher ou au bord.
     const dx = prey.pos.x - m.pos.x, dy = prey.pos.y - m.pos.y;
@@ -401,7 +427,7 @@ function announce(f: Fight, m: Unit, ev: Event[]): boolean {
       if (f.rocks.some((r) => same(r, p))) break;
       for (const k of [-1, 1]) { const q = { x: p.x + side.x * k, y: p.y + side.y * k }; if (inside(q)) cells.push(q); }
     }
-    plan = { kind: "charge", dmg: 17, cells };
+    plan = { kind: "charge", dmg: 20, cells };
   }
   m.plan = plan;
   ev.push({ t: "plan", id: m.id, cells: plan.cells });
