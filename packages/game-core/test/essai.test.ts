@@ -1,4 +1,4 @@
-import { alive, AP, cleanSteps, FIGHTS, fork, HEROES, playFoes, playHeroes, runner, simulate, smart, start } from "@mmo/game-core/essai";
+import { actNow, alive, AP, cleanSteps, current, FIGHTS, fork, HEROES, passTurn, playFoes, playHeroes, runner, simulate, smart, start } from "@mmo/game-core/essai";
 import type { Bot } from "@mmo/game-core/essai";
 import { expect, test } from "vitest";
 
@@ -16,6 +16,17 @@ test("à quatre, les combats finissent, sans deux créatures sur la même case",
     expect(g.over).not.toBeNull();
     expect(new Set(alive(g).map((u) => `${u.pos.x},${u.pos.y}`)).size).toBe(alive(g).length);
   }
+});
+test("chacun son tour : mêmes équilibres, et chacun joue une fois par tour de table", { timeout: 60_000 }, () => {
+  for (const x of FIGHTS) for (const h of heroes) for (let seed = 1; seed <= 3; seed++) expect(simulate(x.id, [h], seed, smart, "turns").over, `${x.name} ${h}`).toBe("won");
+  expect(simulate("gardien", ["cendrel"], 1, runner, "turns").over).toBe("lost");
+  const f = start("groupe", ["cendrel", "ammon"], 1);
+  expect(f.order).toEqual(["h0", "m0", "h1", "m1", "m2"]);
+  expect(actNow(f, "h1", { type: "move", to: at(5, 5) })).toBeNull();
+  passTurn(f);
+  expect(current(f).id).toBe("h1");
+  passTurn(f);
+  expect([current(f).id, f.round]).toEqual(["h0", 2]);
 });
 test("6 PA : 1 par case, 2 après une attaque, et rien de plus que le budget", () => {
   const f = start("facile", ["cendrel"], 1), u = f.units[0]!, foe = f.units[1]!;

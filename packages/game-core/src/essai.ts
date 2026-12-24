@@ -32,7 +32,9 @@ export type Event =
   | { t: "hit"; id: string; n: number; why?: string } | { t: "heal"; id: string; n: number } | { t: "shield"; id: string; n: number }
   | { t: "state"; id: string; state: State } | { t: "combo"; id: string } | { t: "ko"; id: string }
   | { t: "plan"; id: string; cells: Pos[] } | { t: "strike"; id: string; cells: Pos[] } | { t: "stun"; id: string };
-export type Fight = { units: Unit[]; rocks: Pos[]; round: number; rng: number; over: "won" | "lost" | null };
+/** « together » : tous les joueurs préparent leur tour en même temps. « turns » : chacun joue à son tour, tout de suite. */
+export type Mode = "together" | "turns";
+export type Fight = { units: Unit[]; rocks: Pos[]; round: number; rng: number; over: "won" | "lost" | null; /** Ordre de jeu et place de celui qui joue, pour « turns ». */ order: string[]; turn: number };
 
 export const SIZE = 9;
 const RULES = { burn: 4, burnFor: 3, stateFor: 2, slowBy: 2, collision: 6, berry: 22, berries: 2, tired: 9, strong: 1.25, weak: 0.8, stunBonus: 1.5 };
@@ -114,7 +116,9 @@ export function start(fightId: string, team: string[], seed: number, names: stri
     const skill: Skill = { id: "frappe", name: "Frappe", text: "", range: m.range, dmg: m.dmg, cd: 0, ap: 0, aim: "foe" };
     return { ...base, cds: {}, id: `m${i}`, name: m.name, sprite: id, element: m.element, side: "foes", hp, max: hp, pos: { x: Math.floor(column(fight.foes.length, i)), y: 2 }, move: m.move, lunge: m.lunge, skills: [skill], berries: 0, brain: m.brain };
   });
-  return { units: [...heroes, ...foes], rocks: fight.rocks, round: 1, rng: seed >>> 0, over: null };
+  // Joueurs et monstres alternent : personne n'attend longtemps.
+  const order = Array.from({ length: Math.max(heroes.length, foes.length) }, (_, i) => [heroes[i], foes[i]]).flat().flatMap((u) => (u ? [u.id] : []));
+  return { units: [...heroes, ...foes], rocks: fight.rocks, round: 1, rng: seed >>> 0, over: null, order, turn: 0 };
 }
 
 // ---------- Déplacements et visée ----------
@@ -296,31 +300,73 @@ export function cleanSteps(raw: unknown): Step[] {
   });
 }
 
+function foeTurn(f: Fight, m: Unit, ev: Event[]) {
+  if (m.stun > 0) m.stun--;
+  else if (m.plan) strike(f, m, ev);
+  else if (((m.brain === "boss" || m.brain === "shooter") && f.round % 3 === 2) && announce(f, m, ev)) return;
+  else think(f, m, ev);
+  judge(f);
+}
+/** Fin du tour d'une créature : brûlure, états et recharges. */
+function tick(f: Fight, u: Unit, ev: Event[]) {
+  u.ap = AP;
+  u.struck = false;
+  if (u.burn > 0) { u.burn--; hurt(f, u, RULES.burn, ev, "feu"); }
+  if (u.soak > 0) u.soak--;
+  if (u.slow > 0) u.slow--;
+  for (const k of Object.keys(u.cds)) u.cds[k] = Math.max(0, u.cds[k]! - 1);
+  judge(f);
+}
+const fade = (u: Unit) => { if (u.shieldFor > 0 && --u.shieldFor === 0) u.shield = 0; };
 /** Tous les monstres, puis la fin du tour. */
 export function playFoes(f: Fight): Event[] {
   const ev: Event[] = [];
-  for (const m of alive(f, "foes")) {
-    if (f.over) break;
-    if (m.stun > 0) { m.stun--; continue; }
-    if (m.plan) { strike(f, m, ev); judge(f); continue; }
-    if (m.brain === "boss" && f.round % 3 === 2 || m.brain === "shooter" && f.round % 3 === 2) { if (announce(f, m, ev)) continue; }
-    think(f, m, ev);
-    judge(f);
-  }
-  for (const u of alive(f)) {
-    if (f.over) break;
-    u.ap = AP;
-    u.struck = false;
-    if (u.burn > 0) { u.burn--; hurt(f, u, RULES.burn, ev, "feu"); }
-    if (u.soak > 0) u.soak--;
-    if (u.slow > 0) u.slow--;
-    if (u.shieldFor > 0 && --u.shieldFor === 0) u.shield = 0;
-    for (const k of Object.keys(u.cds)) u.cds[k] = Math.max(0, u.cds[k]! - 1);
-    judge(f);
-  }
+  for (const m of alive(f, "foes")) if (!f.over) foeTurn(f, m, ev);
+  for (const u of alive(f)) if (!f.over) { fade(u); tick(f, u, ev); }
   f.round++;
   return ev;
 }
+
+// ---------- Chacun son tour ----------
+
+/** Un morceau de combat à montrer : la situation d'avant, ce qui se passe, la situation d'après. */
+export type Beat = { before: Fight; events: Event[]; after: Fight };
+/** Copie à montrer. Le tirage au sort reste secret. */
+const shown = (g: Fight): Fight => ({ ...structuredClone(g), rng: 0 });
+/** Celui qui joue, en mode « turns ». */
+export const current = (f: Fight) => f.units.find((u) => u.id === f.order[f.turn])!;
+/** Plus rien d'utile à faire : le tour se termine tout seul. */
+export const spent = (u: Unit) => u.ap === 0 || (u.struck && u.ap < 2);
+/** Un pas, une attaque ou une baie, joué tout de suite. Null si c'est impossible. */
+export function actNow(f: Fight, id: string, step: Step): Beat | null {
+  const u = current(f);
+  if (f.over || u.id !== id || u.side !== "heroes") return null;
+  const before = shown(f), had = u.ap, events: Event[] = [];
+  doStep(f, u, step, events);
+  return u.ap === had ? null : { before, events, after: shown(f) };
+}
+/** Termine le tour en cours et fait jouer les monstres jusqu'au prochain joueur debout. */
+export function passTurn(f: Fight): Beat {
+  const before = shown(f), events: Event[] = [];
+  if (!f.over) tick(f, current(f), events);
+  while (!f.over) {
+    f.turn = (f.turn + 1) % f.order.length;
+    if (f.turn === 0) f.round++;
+    const u = current(f);
+    if (u.hp <= 0) continue;
+    if (u.side === "heroes") { fade(u); break; }
+    foeTurn(f, u, events);
+    if (!f.over && u.hp > 0) tick(f, u, events);
+  }
+  return { before, events, after: shown(f) };
+}
+/** Tour entier d'un robot. */
+export function botTurn(f: Fight, bot: Bot = smart): Beat[] {
+  const u = current(f), beats: Beat[] = [];
+  for (const step of bot(f, u.id)) { const b = actNow(f, u.id, step); if (b) beats.push(b); if (f.over) return beats; }
+  return [...beats, passTurn(f)];
+}
+
 const nearest = (f: Fight, m: Unit) => alive(f, "heroes").sort((a, b) => dist(a.pos, m.pos) - dist(b.pos, m.pos) || a.hp - b.hp)[0];
 function think(f: Fight, m: Unit, ev: Event[]) {
   const skill = m.skills[0]!;
@@ -452,8 +498,9 @@ export function wild(f: Fight, id: string): Step[] {
   return steps;
 }
 export type Bot = (f: Fight, id: string) => Step[];
-export function simulate(fight: string, team: string[], seed: number, bot: Bot): Fight {
+export function simulate(fight: string, team: string[], seed: number, bot: Bot, mode: Mode = "together"): Fight {
   const f = start(fight, team, seed);
+  while (mode === "turns" && !f.over && f.round <= 60) botTurn(f, bot);
   while (!f.over && f.round <= 60) {
     // Choix simultanés : chacun décide sans connaître celui des autres.
     playHeroes(f, alive(f, "heroes").map((u) => ({ id: u.id, steps: bot(f, u.id) })));
@@ -464,11 +511,11 @@ export function simulate(fight: string, team: string[], seed: number, bot: Bot):
 
 // ---------- Échanges avec le salon en ligne ----------
 
-export const ESSAI_ROOM = "essai", ESSAI_MAX = 4, CHOOSE_MS = 10_000;
-export type Lobby = { code: string; fight: string; playing: boolean; players: { id: string; name: string; hero: string; online: boolean }[] };
+export const ESSAI_ROOM = "essai", ESSAI_MAX = 4, CHOOSE_MS = 10_000, TURN_MS = 15_000;
+export type Lobby = { code: string; fight: string; mode: Mode; playing: boolean; players: { id: string; name: string; hero: string; online: boolean }[] };
 /** Un tour joué. `before` : la situation de départ, pour rejouer les deux moitiés dans l'ordre. */
 export type Played = { before: Fight; heroes: Event[]; mid: Fight; foes: Event[]; after: Fight };
-export type Started = { fight: Fight; fightId: string; /** Créature de chaque joueur : identifiant de session → identifiant dans le combat. */ units: Record<string, string> };
+export type Started = { fight: Fight; fightId: string; mode: Mode; /** Créature de chaque joueur : identifiant de session → identifiant dans le combat. */ units: Record<string, string> };
 /** Tour par défaut quand le temps est écoulé : l'attaque de base, si un ennemi est à portée. */
 export function fallback(f: Fight, id: string): Step[] {
   const u = f.units.find((x) => x.id === id);
@@ -477,7 +524,6 @@ export function fallback(f: Fight, id: string): Step[] {
 }
 /** Joue un tour entier sur `f` et garde ce qu'il faut pour le montrer. Le tirage au sort reste secret. */
 export function playRound(f: Fight, orders: Order[]): Played {
-  const shown = (g: Fight): Fight => ({ ...structuredClone(g), rng: 0 });
   const before = shown(f), heroes = playHeroes(f, orders), mid = shown(f), foes = f.over ? [] : playFoes(f);
   return { before, heroes, mid, foes, after: shown(f) };
 }

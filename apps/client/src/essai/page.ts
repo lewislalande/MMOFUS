@@ -3,9 +3,9 @@ import type { Room } from "@colyseus/sdk";
 import { PORT } from "@mmo/protocol";
 import { spriteUrl } from "../sprites.ts";
 import {
-  alive, AP, at, BERRY_AP, canCast, cellsOf, CHOOSE_MS, dist, ESSAI_ROOM, fallback, FIGHTS, ghost, HEROES, playRound, power, reach, SIZE, smart, start,
+  actNow, alive, AP, at, BERRY_AP, botTurn, canCast, cellsOf, CHOOSE_MS, current, dist, ESSAI_ROOM, fallback, FIGHTS, ghost, HEROES, passTurn, playRound, power, reach, sees, SIZE, smart, spent, start, TURN_MS,
 } from "@mmo/game-core/essai";
-import type { Event, Fight, Lobby, Played, Pos, Skill, Started, Step, Unit } from "@mmo/game-core/essai";
+import type { Beat, Event, Fight, Lobby, Mode, Played, Pos, Skill, Started, Step, Unit } from "@mmo/game-core/essai";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const CELL = 100 / SIZE;
@@ -14,9 +14,13 @@ const STATE = { burn: "En feu", soak: "Trempé", slow: "Ralenti" };
 const memory = { get: (k: string) => { try { return localStorage.getItem(`mmofus-${k}`); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(`mmofus-${k}`, v); } catch { /* navigation privée */ } } };
 let hero = "cendrel", ally: string | null = null, fightId = "facile";
 /** `f` : la situation réelle. `g` : la même après les étapes déjà préparées. */
-let f: Fight, g: Fight, mine = "h0", chosen: Skill, steps: Step[] = [], sent = false, busy = true, deadline = 0, began = 0, game = 0, hover: Pos | null = null;
+let f: Fight, g: Fight, mine = "h0", mode: Mode = "turns";
+/** Sort choisi, ou null : on est alors en train de se déplacer. */
+let chosen: Skill | null = null, steps: Step[] = [], sent = false, busy = true, deadline = 0, began = 0, game = 0, hover: Pos | null = null;
 let room: Room | null = null, lobby: Lobby | null = null;
-const queue: Played[] = [];
+const queue: Played[] = [], beats: Beat[] = [];
+/** Le vrai combat, en solo et chacun son tour ; `f` n'en montre que ce qui a déjà été animé. */
+let real: Fight | null = null;
 const me = () => f.units.find((u) => u.id === mine)!;
 /** Moi, une fois mes étapes préparées faites. */
 const then = () => g.units.find((u) => u.id === mine)!;
@@ -29,7 +33,9 @@ const screen = (id: "menu" | "room" | "play") => { for (const x of ["menu", "roo
 
 const heroes = (on: string) => Object.entries(HEROES).map(([id, h]) => `<button data-id="${id}" aria-pressed="${id === on}"><img src="${spriteUrl(id)}" alt="">${h.name}</button>`).join("");
 const fights = (on: string | null) => FIGHTS.map((x) => `<button data-id="${x.id}" ${on === null ? "" : `aria-pressed="${x.id === on}"`}>${x.name}<small>${x.text}</small></button>`).join("");
+const modes = (on: Mode) => ([["turns", "Chacun son tour", "Tu joues, puis un monstre, puis ton ami…"], ["together", "Tous en même temps", "Chacun prépare, puis tout part ensemble."]] as const).map(([id, n, d]) => `<button data-id="${id}" aria-pressed="${id === on}">${n}<small>${d}</small></button>`).join("");
 function menu() {
+  $("modes").innerHTML = modes(mode);
   $("hero").innerHTML = heroes(hero);
   $("ally").innerHTML = `<button data-id="" aria-pressed="${ally === null}">Personne</button>` + Object.entries(HEROES).filter(([id]) => id !== hero).map(([id, h]) => `<button data-id="${id}" aria-pressed="${id === ally}"><img src="${spriteUrl(id)}" alt="">${h.name}</button>`).join("");
   $("fights").innerHTML = fights(null);
@@ -37,6 +43,7 @@ function menu() {
 const idOf = (e: MouseEvent) => (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id;
 $("hero").addEventListener("click", (e) => { const id = idOf(e); if (!id) return; hero = id; if (ally === id) ally = null; menu(); });
 $("ally").addEventListener("click", (e) => { const id = idOf(e); if (id === undefined) return; ally = id || null; menu(); });
+$("modes").addEventListener("click", (e) => { const id = idOf(e); if (id) { mode = id as Mode; menu(); } });
 $("fights").addEventListener("click", (e) => { const id = idOf(e); if (id) { fightId = id; solo(); } });
 
 // La page autonome n'a pas de serveur : seul le jeu en solo y marche.
@@ -67,8 +74,9 @@ function connect(r: Room) {
   room = r;
   const on = <T>(type: string, act: (m: T) => void) => r.onMessage(type, (m: T) => { if (room === r) act(m); });
   on<Lobby>("lobby", (l) => { lobby = l; drawRoom(); if ($("play").hidden) screen("room"); });
-  on<Started>("started", (s) => { $<HTMLDialogElement>("end").close(); fightId = s.fightId; if (s.units[r.sessionId]) begin(s.fight, s.units[r.sessionId]!); });
+  on<Started>("started", (s) => { $<HTMLDialogElement>("end").close(); fightId = s.fightId; mode = s.mode; if (s.units[r.sessionId]) begin(s.fight, s.units[r.sessionId]!); });
   on<Played>("played", (p) => { queue.push(p); });
+  on<Beat[]>("beats", (b) => { beats.push(...b); });
   on<string[]>("chosen", (ids) => { for (const u of f?.units ?? []) $(u.id)?.classList.toggle("ok", ids.includes(u.id)); });
   r.onLeave(() => { if (room === r) { goHome(); $("oops").textContent = "La connexion au salon est coupée."; } });
 }
@@ -77,11 +85,13 @@ function drawRoom() {
   $("roomcode").textContent = lobby.code;
   $("members").innerHTML = lobby.players.map((p) => `<li><img src="${spriteUrl(p.hero)}" alt=""><b>${safe(p.name)}</b><span>${p.id === room!.sessionId ? "Toi" : p.online ? "" : "Reconnexion…"}</span></li>`).join("");
   $("roomhero").innerHTML = heroes(lobby.players.find((p) => p.id === room!.sessionId)?.hero ?? "");
+  $("roommodes").innerHTML = modes(lobby.mode);
   $("roomfights").innerHTML = fights(lobby.fight);
   $<HTMLButtonElement>("begin").disabled = lobby.playing;
   $("begin").textContent = lobby.playing ? "Combat en cours, attends la fin" : "Lancer le combat";
 }
 $("roomhero").addEventListener("click", (e) => { const id = idOf(e); if (id) room?.send("hero", id); });
+$("roommodes").addEventListener("click", (e) => { const id = idOf(e); if (id) room?.send("mode", id); });
 $("roomfights").addEventListener("click", (e) => { const id = idOf(e); if (id) room?.send("fight", id); });
 $("begin").addEventListener("click", () => room?.send("start"));
 $("copy").addEventListener("click", async () => {
@@ -103,11 +113,16 @@ $("back").addEventListener("click", () => { if (!room) return goHome(); game++; 
 $("again").addEventListener("click", () => { $<HTMLDialogElement>("end").close(); if (room) room.send("start"); else solo(); });
 $("end").addEventListener("cancel", (e) => e.preventDefault());
 
-function solo() { begin(start(fightId, ally ? [hero, ally] : [hero], (Math.random() * 2 ** 32) >>> 0), "h0"); }
+function solo() {
+  real = null;
+  const x = start(fightId, ally ? [hero, ally] : [hero], (Math.random() * 2 ** 32) >>> 0);
+  if (mode === "turns") real = x;
+  begin(mode === "turns" ? structuredClone(x) : x, "h0");
+}
 function begin(fight: Fight, unit: string) {
   game++;
-  f = fight; mine = unit; steps = []; g = f; queue.length = 0;
-  chosen = me().skills[0]!;
+  f = fight; mine = unit; steps = []; g = f; queue.length = beats.length = 0;
+  chosen = null;
   began = performance.now();
   screen("play");
   $("board").innerHTML = Array.from({ length: SIZE * SIZE }, (_, i) => {
@@ -115,7 +130,8 @@ function begin(fight: Fight, unit: string) {
     return `<div class="cell ${(x + y) % 2 ? "alt" : ""} ${f.rocks.some((r) => same(r, { x, y })) ? "rock" : ""}" id="c${x}-${y}" style="left:${x * CELL}%;top:${y * CELL}%"></div>`;
   }).join("") + f.units.map((u) => `<div class="unit ${u.side === "heroes" ? "hero" : "foe"} ${u.brain === "boss" ? "boss" : ""} ${u.id === mine ? "me" : ""}" id="${u.id}"><img src="${spriteUrl(u.sprite)}" alt="${safe(u.name)}"><div class="hp"><i></i></div><div class="st"></div>${u.side === "heroes" && f.units.filter((x) => x.side === "heroes").length > 1 ? `<div class="nm">${u.id === mine ? "Toi" : safe(u.name)}</div>` : ""}</div>`).join("");
   for (const u of f.units) { place(u.id, u.pos); paint(u); }
-  void run(game);
+  $("order").hidden = mode !== "turns";
+  void (mode === "turns" ? runTurns(game) : run(game));
 }
 
 // ---------- Un tour ----------
@@ -124,7 +140,7 @@ let decide: ((s: Step[]) => void) | null = null;
 async function run(id: number) {
   while (id === game && !f.over) {
     steps = []; g = f; sent = false; busy = false;
-    if ((me().cds[chosen.id] ?? 0) > 0) chosen = me().skills[0]!;
+    chosen = null;
     for (const u of f.units) $(u.id).classList.remove("ok");
     deadline = performance.now() + CHOOSE_MS;
     draw();
@@ -150,6 +166,37 @@ async function run(id: number) {
     f = g = { ...p.after, rng: room ? 0 : (Math.imul(seed ^ 0x9e3779b9, 1664525) + 1013904223) >>> 0 };
     for (const u of f.units) { place(u.id, u.pos); paint(u); }
   }
+  await finish(id);
+}
+/** Chacun son tour : on montre ce qui arrive, dans l'ordre, et on joue quand c'est à soi. */
+async function runTurns(id: number) {
+  let turn = "";
+  while (id === game && !f.over) {
+    const b = beats.shift();
+    if (b) {
+      busy = true;
+      f = g = b.before;
+      draw();
+      await show(b.events, b.before, id);
+      if (id !== game) return;
+      f = g = b.after;
+      sent = false;
+      for (const u of f.units) { place(u.id, u.pos); paint(u); }
+      continue;
+    }
+    if (busy) {
+      busy = false;
+      const now = `${f.round}-${f.turn}`;
+      if (now !== turn) { turn = now; chosen = null; deadline = performance.now() + TURN_MS; if (current(f).id === mine) pop({ x: 4, y: 4 }, "À toi !", "#ffd35c"); }
+      draw();
+    }
+    // Solo : l'allié est joué ici.
+    if (real && !real.over && current(real).id !== mine) beats.push(...botTurn(real));
+    await wait(30);
+  }
+  await finish(id);
+}
+async function finish(id: number) {
   if (id !== game) return;
   busy = true;
   draw();
@@ -161,12 +208,14 @@ async function run(id: number) {
   $("back").textContent = room ? "Salon" : "Menu";
   $<HTMLDialogElement>("end").showModal();
 }
-const open = () => !busy && !sent && me().hp > 0;
+const open = () => !busy && !sent && me().hp > 0 && (mode === "together" || current(f).id === mine);
 /** Le tour préparé part. */
 function validate() {
   if (!open()) return;
   sent = true;
-  if (room) room.send("turn", { round: f.round, steps }); else decide?.(steps);
+  chosen = null;
+  if (mode === "turns") { if (room) room.send("end", f.round); else beats.push(passTurn(real!)); }
+  else if (room) room.send("turn", { round: f.round, steps }); else decide?.(steps);
   draw();
 }
 /** Ajoute une étape si elle est possible, et valide tout seul quand il ne reste rien à faire. */
@@ -174,43 +223,63 @@ function plan(step: Step) {
   if (!open()) return;
   const next = [...steps, step], h = ghost(f, mine, next), u = h.units.find((x) => x.id === mine)!;
   if (u.ap === then().ap) return;
+  chosen = null;
+  if (mode === "turns") {
+    // Joué tout de suite ; la suite s'affiche dès que le serveur a répondu.
+    sent = true;
+    const at = game, n = f;
+    if (room) { room.send("act", step); setTimeout(() => { if (at === game && f === n && !busy) { sent = false; draw(); } }, 2500); }
+    else {
+      const b = actNow(real!, mine, step);
+      if (b) { beats.push(b); if (!real!.over && spent(current(real!))) beats.push(passTurn(real!)); } else sent = false;
+    }
+    return draw();
+  }
   steps = next; g = h;
-  if ((u.cds[chosen.id] ?? 0) > 0 || chosen.ap > u.ap) chosen = u.skills[0]!;
-  if (u.ap === 0 || (u.struck && u.ap < 2)) return validate();
+  if (spent(u)) return validate();
   draw();
 }
 setInterval(() => {
   if ($("play").hidden) return;
   // En ligne, le temps est le même pour tous.
   const bar = $("time").firstElementChild as HTMLElement, on = room !== null || $<HTMLInputElement>("chrono").checked;
-  const left = busy || !on ? 1 : Math.max(0, (deadline - performance.now()) / CHOOSE_MS);
+  const left = busy || !on ? 1 : Math.max(0, (deadline - performance.now()) / (mode === "turns" ? TURN_MS : CHOOSE_MS));
   bar.style.transform = `scaleX(${left})`;
   $("time").style.visibility = on ? "visible" : "hidden";
-  if (on && left === 0 && open()) { if (!steps.length) steps = fallback(f, mine); validate(); }
+  if (on && left === 0 && open()) { if (mode === "together" && !steps.length) steps = fallback(f, mine); validate(); }
 }, 60);
 
 // ---------- Préparer son tour ----------
 
 const attack = (k: Skill, target: Pos): Step => ({ type: "skill", skill: k.id, target: { ...target }, ...(k.aim !== "around" && at(g, target) ? { who: at(g, target)!.id } : {}) });
+/** Cases où ce sort peut porter, qu'il y ait quelqu'un ou non. */
+function span(k: Skill, u: Unit): Pos[] {
+  if (k.aim === "around") return cellsOf(k, u.pos);
+  return Array.from({ length: SIZE * SIZE }, (_, i) => ({ x: i % SIZE, y: Math.floor(i / SIZE) }))
+    .filter((p) => dist(p, u.pos) <= k.range && (k.aim === "ally" || !same(p, u.pos)) && !f.rocks.some((r) => same(r, p)) && sees(g, u.pos, p));
+}
+const drop = () => { if (chosen) { chosen = null; draw(); return true; } return false; };
 function tap(p: Pos) {
   if (!open()) return;
-  const u = then(), who = at(g, p), target = chosen.aim === "around" ? u.pos : p;
-  if (canCast(g, u, chosen, target) && (chosen.aim !== "around" || dist(p, u.pos) <= chosen.range)) return plan(attack(chosen, target));
+  const u = then(), who = at(g, p);
+  if (chosen) {
+    const target = chosen.aim === "around" ? u.pos : p;
+    // Une case de la zone suffit pour un sort autour de soi. Ailleurs, on annule : jamais de tir ni de pas par erreur.
+    if (canCast(g, u, chosen, target) && (chosen.aim !== "around" || dist(p, u.pos) <= chosen.range)) plan(attack(chosen, target)); else drop();
+    return;
+  }
   if (!who) return plan({ type: "move", to: { ...p } });
   if (who.side === "heroes") return;
-  // Trop loin : avancer juste assez pour l'avoir à portée, puis frapper si les PA le permettent.
-  const cells = [...reach(g, u).values()].filter((c) => c.cost > 0 && !at(g, c.pos));
-  const ready = (c: { pos: Pos; cost: number }) => canCast(g, { ...u, pos: c.pos, ap: u.ap - c.cost * (u.struck ? 2 : 1) }, chosen, chosen.aim === "around" ? c.pos : p) && (chosen.aim !== "around" || dist(c.pos, p) <= chosen.range);
-  const strike = cells.filter(ready).sort((a, b) => a.cost - b.cost)[0];
-  if (strike) { plan({ type: "move", to: { ...strike.pos } }); if (open()) plan(attack(chosen, chosen.aim === "around" ? then().pos : p)); return; }
-  const best = cells.sort((a, b) => dist(a.pos, p) - dist(b.pos, p) || a.cost - b.cost)[0];
-  if (best) plan({ type: "move", to: { ...best.pos } });
+  // Sans sort choisi, cliquer un monstre lance l'attaque de base s'il est à portée.
+  if (canCast(g, u, u.skills[0]!, p)) plan(attack(u.skills[0]!, p));
 }
 const cellOf = (e: PointerEvent): Pos => {
   const r = $("board").getBoundingClientRect();
   return { x: Math.min(SIZE - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * SIZE))), y: Math.min(SIZE - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * SIZE))) };
 };
-$("board").addEventListener("pointerup", (e) => tap(cellOf(e)));
+$("board").addEventListener("pointerup", (e) => { if (e.button === 0) tap(cellOf(e)); });
+// Clic droit : annuler le sort choisi.
+$("board").addEventListener("contextmenu", (e) => { e.preventDefault(); drop(); });
 $("board").addEventListener("pointermove", (e) => { const p = cellOf(e); if (!hover || !same(p, hover)) { hover = p; if (!busy) draw(); } });
 $("board").addEventListener("pointerleave", () => { hover = null; if (!busy) draw(); });
 function press(i: number) {
@@ -218,13 +287,11 @@ function press(i: number) {
   if (i === 4) return plan({ type: "berry" });
   const u = then(), k = u.skills[i];
   if (!k || (u.cds[k.id] ?? 0) > 0 || u.ap < k.ap) return;
-  // Un sort sans cible à désigner s'ajoute tout de suite.
-  if ((k.range === 0 || (k.aim === "ally" && alive(f, "heroes").length === 1)) && canCast(g, u, k, u.pos)) return plan(attack(k, u.pos));
-  if (k.aim === "around" && canCast(g, u, k, u.pos)) return plan(attack(k, u.pos));
-  chosen = k;
+  // Un second appui range le sort. Rien ne part avant d'avoir cliqué une cible.
+  chosen = chosen?.id === k.id ? null : k;
   draw();
 }
-const undo = () => { if (open() && steps.length) { steps = steps.slice(0, -1); g = steps.length ? ghost(f, mine, steps) : f; draw(); } };
+const undo = () => { if (drop()) return; if (open() && steps.length) { steps = steps.slice(0, -1); g = steps.length ? ghost(f, mine, steps) : f; draw(); } };
 $("bar").addEventListener("click", (e) => { const b = (e.target as Element).closest<HTMLElement>("[data-i]"); if (b) press(Number(b.dataset.i)); });
 $("undo").addEventListener("click", undo);
 $("valid").addEventListener("click", validate);
@@ -240,11 +307,14 @@ addEventListener("keydown", (e) => {
 
 function draw() {
   const u = then(), can = open(), moves = can ? reach(g, u) : null, red = f.units.flatMap((m) => (m.hp > 0 && m.plan ? m.plan.cells : []));
-  const zone = can && hover && canCast(g, u, chosen, hover) ? cellsOf(chosen, hover) : [];
+  const k = can ? chosen : null, far = new Set(k ? span(k, u).map((p) => `${p.x},${p.y}`) : []);
+  const zone = k && hover && (k.aim === "around" ? far.has(`${hover.x},${hover.y}`) : canCast(g, u, k, hover)) ? cellsOf(k, k.aim === "around" ? u.pos : hover) : [];
+  $("board").classList.toggle("casting", k !== null);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const p = { x, y }, c = $(`c${x}-${y}`).classList, who = at(g, p);
-    c.toggle("move", !!moves?.has(`${x},${y}`) && !who);
-    c.toggle("aim", can && !!who && who.side !== (chosen.aim === "ally" ? "foes" : "heroes") && canCast(g, u, chosen, p));
+    c.toggle("move", !k && !!moves?.has(`${x},${y}`) && !who);
+    c.toggle("span", far.has(`${x},${y}`));
+    c.toggle("aim", can && !!who && (k ? (k.aim === "around" ? who.side === "foes" && far.has(`${x},${y}`) : who.side === (k.aim === "ally" ? "heroes" : "foes") && canCast(g, u, k, p)) : who.side === "foes" && canCast(g, u, u.skills[0]!, p)));
     c.toggle("red", red.some((r) => same(r, p)));
     c.toggle("over", zone.some((z) => same(z, p)) || (can && !!hover && same(hover, p)));
   }
@@ -260,28 +330,39 @@ function draw() {
     e.style.zIndex = "9";
     $("board").append(e);
   }
+  if (mode === "turns") $("order").innerHTML = f.order.map((id) => f.units.find((x) => x.id === id)!).filter((x) => x.hp > 0).map((x) => `<span class="${x.side} ${x.id === current(f).id ? "on" : ""}" title="${safe(x.name)}"><img src="${spriteUrl(x.sprite)}" alt="${safe(x.name)}">${x.id === mine ? "Toi" : ""}</span>`).join("");
+  $("legend").innerHTML = k ? `<i class="l-span"></i>Portée de ${k.name}<i class="l-aim"></i>Cible possible` : '<i class="l-move"></i>Déplacement, 1 PA par case<i class="l-aim"></i>Attaque de base possible';
+  if (!can) $("legend").innerHTML = "";
   $("round").textContent = `Tour ${f.round}${f.round > 9 ? " : ils s'énervent !" : ""}`;
   $("round").classList.toggle("hot", f.round > 9);
   const hot = (k: Skill) => k.combo !== undefined && alive(g, "foes").some((m) => m[k.combo!.on] > 0 && canCast(g, u, k, k.aim === "around" ? u.pos : m.pos) && (k.aim !== "around" || dist(m.pos, u.pos) <= k.range));
   $("bar").innerHTML = u.skills.map((k, i) => {
     const cd = u.cds[k.id] ?? 0;
-    return `<button data-i="${i}" style="--e:${COLORS[u.element]}" class="${can && cd === 0 && hot(k) ? "ready" : ""}" aria-pressed="${k.id === chosen.id}" title="${k.text}" ${!can || cd > 0 || u.ap < k.ap ? "disabled" : ""}>${k.name}<small>${cd > 0 ? `Dans ${cd} tour${cd > 1 ? "s" : ""}` : `${k.ap} PA${hot(k) ? ", bonus !" : ` (${i + 1})`}`}</small></button>`;
+    return `<button data-i="${i}" style="--e:${COLORS[u.element]}" class="${can && cd === 0 && hot(k) ? "ready" : ""}" aria-pressed="${k.id === chosen?.id}" title="${k.text}" ${!can || cd > 0 || u.ap < k.ap ? "disabled" : ""}>${k.name}<small>${cd > 0 ? `Dans ${cd} tour${cd > 1 ? "s" : ""}` : `${k.ap} PA${hot(k) ? ", bonus !" : ` (${i + 1})`}`}</small></button>`;
   }).join("") + `<button data-i="4" ${!can || u.berries === 0 || u.hp >= u.max || u.ap < BERRY_AP ? "disabled" : ""}>Baie × ${u.berries}<small>${BERRY_AP} PA (5)</small></button>`;
   $("aps").innerHTML = Array.from({ length: AP }, (_, i) => `<i class="${i < u.ap ? "" : "off"}"></i>`).join("");
-  $("steps").textContent = busy ? "" : sent ? (room ? "En attente des autres…" : "") : steps.length ? steps.map((x) => (x.type === "move" ? "Pas" : x.type === "berry" ? "Baie" : u.skills.find((k) => k.id === x.skill)!.name)).join(", ") : `${u.ap} PA à dépenser`;
-  $<HTMLButtonElement>("undo").disabled = !can || steps.length === 0;
+  $("steps").textContent = busy ? "" : mode === "turns" && !can ? (current(f).id === mine ? "" : `Au tour de ${current(f).name}`) : sent ? (room ? "En attente des autres…" : "") : steps.length ? steps.map((x) => (x.type === "move" ? "Pas" : x.type === "berry" ? "Baie" : u.skills.find((k) => k.id === x.skill)!.name)).join(", ") : `${u.ap} PA à dépenser`;
+  $<HTMLButtonElement>("undo").disabled = !can || (steps.length === 0 && !chosen);
   $<HTMLButtonElement>("valid").disabled = !can;
-  $("valid").textContent = steps.length ? "Valider" : "Passer";
+  $("steps").hidden = chosen !== null;
+  $("undo").textContent = "Annuler";
+  $("undo").hidden = mode === "turns" && !chosen;
+  $("valid").textContent = mode === "turns" ? "Fin du tour" : steps.length ? "Valider" : "Passer";
   if (!busy) tip(u, red, can);
 }
 function tip(u: Unit, red: Pos[], can: boolean) {
   const t = $("tip"), who = hover && at(g, hover), real = who && f.units.find((x) => x.id === who.id)!;
   if (me().hp <= 0) t.textContent = "Tu es K.-O. Tes alliés continuent.";
   else if (who && real && who.side === "foes") {
-    const ok = can && canCast(g, u, chosen, chosen.aim === "around" ? u.pos : who.pos), states = (["burn", "soak", "slow"] as const).filter((x) => who[x] > 0).map((x) => STATE[x]);
-    t.textContent = `${who.name}, ${real.hp} / ${real.max} PV${states.length ? ` (${states.join(", ")})` : ""}. ${ok ? `${chosen.name} : environ ${Math.round(power(g, u, who, chosen))} dégâts.` : !can ? "" : u.ap < chosen.ap ? "Plus assez de PA pour frapper." : "Clique pour t'approcher et frapper."}`;
-  } else if (red.some((r) => same(r, u.pos))) t.innerHTML = "<b>Attention :</b> tu es sur une case rouge, elle sera frappée à la fin de ce tour.";
-  else t.textContent = `${me().hp} / ${u.max} PV. ${chosen.name} : ${chosen.text.toLowerCase()}, portée ${chosen.range}.${u.struck ? " Après une attaque, une case coûte 2 PA." : ""}`;
+    const k = chosen ?? u.skills[0]!, ok = can && canCast(g, u, k, k.aim === "around" ? u.pos : who.pos) && (k.aim !== "around" || dist(who.pos, u.pos) <= k.range);
+    const states = (["burn", "soak", "slow"] as const).filter((x) => who[x] > 0).map((x) => STATE[x]);
+    t.textContent = `${who.name}, ${real.hp} / ${real.max} PV${states.length ? ` (${states.join(", ")})` : ""}. ${ok ? `${k.name} : environ ${Math.round(power(g, u, who, k))} dégâts.` : !can ? "" : u.ap < k.ap ? "Plus assez de PA pour frapper." : "Hors de portée ou caché : rapproche-toi."}`;
+  } else if (can && chosen) t.textContent = `${chosen.name}, ${chosen.ap} PA : ${chosen.text.toLowerCase()}. ${chosen.aim === "around" ? "Clique dans la zone pour lancer." : chosen.range === 0 ? "Clique sur toi pour lancer." : "Clique une cible."} Clique ailleurs pour annuler.`;
+  else if (red.some((r) => same(r, u.pos))) t.innerHTML = `<b>Attention :</b> tu es sur une case rouge, elle sera frappée ${mode === "turns" ? "au prochain tour de ce monstre" : "à la fin de ce tour"}.`;
+  else {
+    const cost = can && hover ? reach(g, u).get(`${hover.x},${hover.y}`)?.cost : undefined;
+    t.textContent = cost ? `Aller ici : ${cost * (u.struck ? 2 : 1)} PA sur ${u.ap}.` : `${me().hp} / ${u.max} PV.${can ? ` ${u.ap} PA pour bouger ou frapper.${u.struck ? " Après une attaque, une case coûte 2 PA." : ""}` : ""}`;
+  }
 }
 function place(id: string, p: Pos, fast = false) { const e = $(id); e.classList.toggle("fast", fast); e.style.transform = `translate(${p.x * 100}%,${p.y * 100}%)`; e.style.zIndex = String(10 + p.y); }
 function paint(u: Unit) {
