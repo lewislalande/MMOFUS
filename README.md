@@ -43,6 +43,7 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Intérieurs de tous les bâtiments : soin au bassin, points à l'autel, potions au comptoir | Fait, décors provisoires |
 | Enchaînements : un sort met la cible en feu, la trempe, la ralentit ou la bloque, un autre en profite | Fait |
 | Donjon « La Couveuse » : quatre salles et un gardien, seul ou en groupe, plus de monstres dès le 5e joueur | Fait |
+| Essai à part : combat rapide, une action par tour (`/essai.html`, code dans `apps/client/src/essai`) | Prototype solo |
 | Évolutions, combats entre joueurs volontaires, dessins définitifs | À faire |
 
 ## Sauvegarde
