@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMOFUS, essai de combat rapide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#241a30;--panel:#3a2c50;--deep:#1a1224;--ink:#fbf5ff;--soft:#cbbfdc;--gold:#ffd35c;--sky:#7fd8f5;--coral:#ff7a5c}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Nunito,"Trebuchet MS",sans-serif}
+h1,h2,b,button{font-family:Fredoka,"Trebuchet MS",sans-serif;font-weight:600}h1,h2,p{margin:0}
+button{font-size:16px;color:var(--ink);background:var(--panel);border:0;border-radius:14px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.go{background:var(--gold);color:#2b2205}
+#menu{max-width:860px;margin:auto;padding:20px 16px;display:grid;gap:18px}#menu h1{font-size:clamp(28px,6vw,42px);line-height:1.1}#menu li{margin:4px 0}#menu ul{margin:8px 0 0;padding-left:20px}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}.pick button{padding:10px 6px}.pick img{width:min(92px,100%);display:block;margin:auto}[aria-pressed=true]{box-shadow:0 0 0 4px var(--gold)}
+.fights{display:grid;gap:10px;margin-top:8px}.fights button{text-align:left;padding:14px 18px}.fights small{display:block;font:500 15px Nunito,sans-serif;color:var(--soft)}
+label{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:36px}input{width:22px;height:22px;accent-color:var(--gold)}
+#play{display:grid;gap:10px;justify-items:center;padding:10px;--s:min(100vw - 20px,100svh - 262px)}
+#top{width:var(--s);min-width:min(340px,100%);display:flex;justify-content:space-between;align-items:center;gap:10px}#round{font-size:18px}#round.hot{color:var(--coral)}
+#time{flex:1;height:12px;border-radius:9px;background:var(--deep);overflow:hidden}#time i{display:block;height:100%;background:var(--gold);border-radius:9px;transform-origin:left}
+#board{position:relative;width:var(--s);min-width:min(340px,100%);aspect-ratio:1;border-radius:16px;overflow:hidden;background:#6a546e;touch-action:manipulation;user-select:none}
+.cell{position:absolute;width:11.111%;height:11.111%;border:1px solid #0002}.cell.alt{background:#0000001c}.cell.rock::before{content:"";position:absolute;inset:8% 6%;border-radius:38% 44% 30% 34%;background:linear-gradient(160deg,#d6d0de 35%,#8d889a 36% 70%,#6a6479 71%)}
+.cell.move{background:#3fb4f266}.cell.red{background:#ff2f45a0;box-shadow:inset 0 0 0 3px #ff8a8a}.cell.aim{background:#ff8a3c80}.cell.over{box-shadow:inset 0 0 0 4px #fff}
+.unit{position:absolute;width:11.111%;height:11.111%;transition:transform .24s cubic-bezier(.3,.8,.4,1);pointer-events:none}.unit.fast{transition-duration:.15s}
+.unit img{position:absolute;width:128%;left:-14%;bottom:4%;transition:scale .1s}.unit.boss img{width:190%;left:-45%}.unit.foe img{transform:scaleX(-1)}.unit.act img{scale:1.18}.unit.hurt img{filter:brightness(2.2) saturate(.4)}.unit.ko{opacity:0;scale:.3;transition:opacity .3s,scale .3s}.unit.stun img{rotate:12deg;opacity:.75}
+.unit .hp{position:absolute;left:6%;right:6%;top:-12%;height:9%;min-height:5px;background:#10201d;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px #0008}.unit .hp i{display:block;height:100%;background:#ff6a5c;transition:width .2s}.unit.hero .hp i{background:#7be06a}.unit.me::before{content:"";position:absolute;inset:62% 6% -2%;border-radius:50%;border:3px solid var(--gold)}.unit.shield .hp{box-shadow:0 0 0 3px #e9dcc4}
+.unit .st{position:absolute;right:0;bottom:0;display:flex;gap:2px}.st i{width:10px;height:10px;border-radius:50%;border:2px solid #1a1224}.st .burn{background:#ff7a3c}.st .soak{background:#4fb8f0}.st .slow{background:#7ccf4f}
+.pop{position:absolute;translate:-50% -100%;font:600 clamp(17px,3.6vw,26px)/1 Fredoka,sans-serif;-webkit-text-stroke:5px #10201d;paint-order:stroke fill;animation:pop .75s ease-out forwards;pointer-events:none;white-space:nowrap}@keyframes pop{from{opacity:1}60%{opacity:1}to{opacity:0;translate:-50% -210%}}
+.shot{position:absolute;width:4%;height:4%;border-radius:50%;background:#fff;box-shadow:0 0 0 5px var(--c);translate:-50% -50%;pointer-events:none}.boom{position:absolute;width:11.111%;height:11.111%;background:var(--c);border-radius:30%;animation:boom .3s ease-out forwards;pointer-events:none}@keyframes boom{from{opacity:.85;scale:.4}to{opacity:0;scale:1.15}}
+#tip{min-height:24px;text-align:center;max-width:640px}#tip b{color:var(--gold)}
+#bar{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(640px,100%)}#bar button{padding:6px 4px;line-height:1.15;border-bottom:5px solid var(--e,#8a78a8);background:var(--deep);font-size:15px;min-height:62px}#bar small{display:block;font:700 12.5px/1.25 Nunito,sans-serif;color:var(--soft)}#bar [aria-pressed=true]{background:var(--panel)}#bar .ready{animation:glow .8s infinite alternate;box-shadow:0 0 0 3px var(--gold)}@keyframes glow{to{box-shadow:0 0 0 3px var(--gold),0 0 16px var(--gold)}}
+#end{border:0;border-radius:24px;background:var(--gold);color:#2b2205;text-align:center;padding:26px;width:min(400px,calc(100% - 30px))}#end::backdrop{background:#0d0814b0}#end h2{font-size:34px}#end p{margin:8px 0 16px}#end div{display:flex;gap:10px;justify-content:center}#end button{background:#3a2c50}
+@media(max-width:520px){#bar button{font-size:13px}.pick{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important}.pop{animation-duration:.8s!important}}
+</style>
+</head>
+<body>
+<main id="menu">
+  <h1>Essai : combat rapide</h1>
+  <div><p>Un tour, une seule action. Tout le monde choisit en même temps.</p>
+    <ul><li><b>Case bleue :</b> te déplacer, jusqu'à 3 cases.</li><li><b>Un monstre :</b> l'attaquer. S'il est trop loin, tu avances vers lui.</li><li><b>Baie :</b> récupérer des PV.</li><li><b>Cases rouges :</b> elles seront frappées à la fin de ce tour.</li></ul></div>
+  <section><h2>Ta créature</h2><div class="pick" id="hero"></div></section>
+  <section><h2>Un allié joué par l'ordinateur ?</h2><div class="pick" id="ally"></div></section>
+  <label><input type="checkbox" id="chrono" checked> 5 secondes pour choisir. Décoche pour apprendre tranquillement.</label>
+  <section><h2>Combat</h2><div class="fights" id="fights"></div></section>
+</main>
+<main id="play" hidden>
+  <div id="top"><b id="round"></b><div id="time"><i></i></div><button id="quit">Quitter</button></div>
+  <div id="board" aria-label="Arène"></div>
+  <p id="tip" role="status"></p>
+  <div id="bar"></div>
+</main>
+<dialog id="end"><h2></h2><p></p><div><button id="again">Rejouer</button><button id="back">Menu</button></div></dialog>
+<script type="module" src="/src/essai/page.ts"></script>
+</body>
+</html>
