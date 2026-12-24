@@ -345,6 +345,8 @@ export function actNow(f: Fight, id: string, step: Step): Beat | null {
   doStep(f, u, step, events);
   return u.ap === had ? null : { before, events, after: shown(f) };
 }
+/** Cette action est-elle possible maintenant, avec les PA qui restent ? Ne change rien au combat. */
+export const canAct = (f: Fight, id: string, step: Step) => actNow(structuredClone(f), id, step) !== null;
 /** Termine le tour en cours et fait jouer les monstres jusqu'au prochain joueur debout. */
 export function passTurn(f: Fight): Beat {
   const before = shown(f), events: Event[] = [];

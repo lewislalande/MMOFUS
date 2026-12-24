@@ -3,7 +3,7 @@ import type { Room } from "@colyseus/sdk";
 import { PORT } from "@mmo/protocol";
 import { spriteUrl } from "../sprites.ts";
 import {
-  actNow, alive, AP, at, BERRY_AP, botTurn, canCast, cellsOf, CHOOSE_MS, current, dist, ESSAI_ROOM, fallback, FIGHTS, ghost, HEROES, passTurn, playRound, power, reach, sees, SIZE, smart, spent, start, TURN_MS,
+  actNow, alive, AP, at, BERRY_AP, botTurn, canAct, canCast, cellsOf, CHOOSE_MS, current, dist, ESSAI_ROOM, fallback, FIGHTS, ghost, HEROES, passTurn, playRound, power, reach, sees, SIZE, smart, spent, start, TURN_MS,
 } from "@mmo/game-core/essai";
 import type { Beat, Event, Fight, Lobby, Mode, Played, Pos, Skill, Started, Step, Unit } from "@mmo/game-core/essai";
 
@@ -221,10 +221,9 @@ function validate() {
 /** Ajoute une étape si elle est possible, et valide tout seul quand il ne reste rien à faire. */
 function plan(step: Step) {
   if (!open()) return;
-  const next = [...steps, step], h = ghost(f, mine, next), u = h.units.find((x) => x.id === mine)!;
-  if (u.ap === then().ap) return;
-  chosen = null;
   if (mode === "turns") {
+    if (!canAct(f, mine, step)) return;
+    chosen = null;
     // Joué tout de suite ; la suite s'affiche dès que le serveur a répondu.
     sent = true;
     const at = game, n = f;
@@ -235,6 +234,9 @@ function plan(step: Step) {
     }
     return draw();
   }
+  const next = [...steps, step], h = ghost(f, mine, next), u = h.units.find((x) => x.id === mine)!;
+  if (u.ap === then().ap) return;
+  chosen = null;
   steps = next; g = h;
   if (spent(u)) return validate();
   draw();

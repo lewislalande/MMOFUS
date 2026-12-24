@@ -1,4 +1,5 @@
-import { actNow, alive, AP, cleanSteps, current, FIGHTS, fork, HEROES, passTurn, playFoes, playHeroes, runner, simulate, smart, start } from "@mmo/game-core/essai";
+import type { Step } from "../src/essai.ts";
+import { actNow, alive, AP, canAct, cleanSteps, current, FIGHTS, fork, HEROES, passTurn, playFoes, playHeroes, runner, simulate, smart, start } from "@mmo/game-core/essai";
 import type { Bot } from "@mmo/game-core/essai";
 import { expect, test } from "vitest";
 
@@ -63,4 +64,15 @@ test("le gardien qui charge dans un rocher est assommé", () => {
 test("un tour reçu n'importe comment est nettoyé", () => {
   for (const bad of [null, "x", { length: 9 }, [null, 3, { type: "move" }, { type: "move", to: at(99, 0) }, { type: "skill", skill: 4, target: at(1, 1) }]]) expect(cleanSteps(bad)).toEqual([]);
   expect(cleanSteps(Array(50).fill({ type: "berry", extra: 1 }))).toHaveLength(8);
+});
+test("chacun son tour : deux sorts à 3 PA dans le même tour, pas trois", () => {
+  const f = start("facile", ["cendrel"], 1), foe = f.units.find((u) => u.side === "foes")!;
+  foe.pos = at(f.units[0]!.pos.x, f.units[0]!.pos.y - 2);
+  const hit: Step = { type: "skill", skill: "tison", target: { ...foe.pos }, who: foe.id };
+  for (const left of [3, 0]) {
+    expect(canAct(f, "h0", hit)).toBe(true);
+    expect(actNow(f, "h0", hit)).not.toBeNull();
+    expect(f.units[0]!.ap).toBe(left);
+  }
+  expect(canAct(f, "h0", hit)).toBe(false);
 });
