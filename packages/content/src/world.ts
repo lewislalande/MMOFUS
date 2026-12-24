@@ -4,19 +4,19 @@ import { z } from "zod";
 import raw from "../data/world.json" with { type: "json" };
 
 const LEGEND: Record<string, Terrain> = {
-  ".": "grass", ":": "path", ",": "blight", ";": "road", T: "tree", x: "deadTree", r: "ruin", o: "rubble", "~": "acid",
+  ".": "grass", ":": "path", ",": "blight", ";": "road", T: "tree", x: "deadTree", r: "ruin", o: "rubble", "~": "acid", f: "forest", P: "pine", s: "stump", "#": "rock", c: "cave",
 };
 const int = z.int().min(0);
 const schema = z.strictObject({
   name: z.string().min(1),
   spawn: z.strictObject({ x: z.number(), y: z.number() }),
-  safe: z.strictObject({ x: int, y: int, w: int, h: int }),
+  zones: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), x: int, y: int, w: int, h: int, safe: z.boolean() })).min(1),
   buildings: z.array(z.strictObject({
-    id: z.string(), kind: z.enum(["temple", "care", "shop", "abandoned", "house"]), name: z.string(), x: int, y: int, w: int, h: int,
+    id: z.string(), kind: z.enum(["temple", "care", "shop", "abandoned", "house", "capsule"]), name: z.string(), x: int, y: int, w: int, h: int, open: z.boolean().optional(), center: z.string().optional(),
   })),
-  npcs: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), sprite: z.string(), x: z.number(), y: z.number(), sells: z.array(z.string()).optional(), idle: z.array(z.string()).min(1) })),
+  npcs: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), sprite: z.string(), role: z.string().optional(), place: z.string().optional(), x: z.number(), y: z.number(), sells: z.array(z.string()).optional(), idle: z.array(z.string()).min(1) })),
   groups: z.array(z.strictObject({ id: z.string(), encounter: z.string(), x: z.number(), y: z.number(), radius: z.number().min(0) })),
-  rows: z.array(z.string().regex(/^[.:,;Txro~]+$/)).min(1),
+  rows: z.array(z.string().regex(/^[.:,;Txro~fPs#c]+$/)).min(1),
 });
 
 /** Vérifie la carte : dimensions, rencontres connues, et tout ce qui compte est accessible à pied. */
@@ -45,11 +45,16 @@ export function loadWorld(content: Content, input: unknown = raw): World {
     if (!isFree(world, g) || !near(g.x, g.y)) fail(`le groupe « ${g.id} » est inaccessible`);
   }
   for (const b of world.buildings) if (!near(b.x + b.w / 2, b.y + b.h)) fail(`l'entrée de « ${b.id} » est bloquée`);
+  if (!world.buildings.some((b) => b.kind === "care" && b.open)) fail("aucun centre de soin ouvert au départ");
+  for (const b of world.buildings) if (b.kind === "capsule" && !world.buildings.some((c) => c.kind === "care" && c.id === b.center)) fail(`la capsule « ${b.id} » ne dessert aucun centre`);
   for (const n of world.npcs) if (!isFree(world, n) || !near(n.x, n.y)) fail(`« ${n.name} » est inaccessible`);
   for (const n of world.npcs) for (const i of n.sells ?? []) if (!Object.hasOwn(content.items, i)) fail(`« ${n.name} » vend un objet inconnu « ${i} »`);
   for (const q of content.quests) {
-    if (!world.npcs.some((n) => n.id === q.giver)) fail(`la quête « ${q.name} » n'a personne pour la donner`);
+    for (const who of [q.giver, q.to ?? q.giver]) if (!world.npcs.some((n) => n.id === who)) fail(`la quête « ${q.name} » cherche un habitant absent : ${who}`);
     const { goal } = q;
+    if (goal.type === "center" && !world.buildings.some((b) => b.id === goal.building && b.kind === "care")) fail(`la quête « ${q.name} » cherche un centre absent`);
+    if (goal.type === "boss" && !world.groups.some((g) => g.encounter === goal.encounter)) fail(`la quête « ${q.name} » cherche un gardien absent`);
+    if (goal.type === "hunt") for (const m of goal.monsters) if (!world.groups.some((g) => content.encounters[g.encounter]!.monsters.includes(m))) fail(`la quête « ${q.name} » cherche une espèce absente : ${m}`);
     if (goal.type === "rooms" && !world.buildings.some((b) => b.id === goal.building)) fail(`la quête « ${q.name} » cherche un bâtiment absent`);
   }
   return world;

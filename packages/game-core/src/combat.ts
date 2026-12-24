@@ -248,7 +248,7 @@ export function affectedCells(spell: Spell, target: Pos): Pos[] {
 }
 
 /** L'effet s'applique-t-il à ce combattant ? */
-const concerns = (effect: Effect, caster: Unit, unit: Unit) =>
+export const concerns = (effect: Effect, caster: Unit, unit: Unit) =>
   effect.who === "foes" ? unit.side !== caster.side : effect.who === "allies" ? unit.side === caster.side : effect.who === "others" ? unit !== caster : true;
 
 function resolveCast(

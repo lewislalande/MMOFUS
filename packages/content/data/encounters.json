@@ -6,5 +6,12 @@
   {"id": "trio", "name": "Bande du sous-bois", "arena": "ruisseau", "level": 1, "monsters": ["epineux", "crapierre", "gouttelin"], "difficulty": "difficile"},
   {"id": "meute", "name": "Meute des anciens", "arena": "clairiere", "level": 2, "monsters": ["epineux", "epineux", "crapierre", "gouttelin"], "difficulty": "extrême"},
   {"id": "batisse-1", "name": "La grande salle", "arena": "grande-salle", "level": 1, "monsters": ["jeune-epineux"], "difficulty": "facile", "quest": true},
-  {"id": "batisse-2", "name": "La cave", "arena": "cave", "level": 1, "monsters": ["jeune-epineux", "jeune-crapierre"], "difficulty": "facile", "quest": true}
+  {"id": "batisse-2", "name": "La cave", "arena": "cave", "level": 1, "monsters": ["jeune-epineux", "jeune-crapierre"], "difficulty": "facile", "quest": true},
+  {"id": "bourdouce-seule", "name": "Bourdouce égarée", "arena": "sous-bois", "level": 2, "monsters": ["bourdouce"], "difficulty": "facile"},
+  {"id": "galetor-seul", "name": "Galetor endormi", "arena": "mare", "level": 2, "monsters": ["galetor"], "difficulty": "facile"},
+  {"id": "suiflore-seule", "name": "Suiflore errante", "arena": "sous-bois", "level": 2, "monsters": ["suiflore"], "difficulty": "facile"},
+  {"id": "foret-duo", "name": "Essaim des fougères", "arena": "mare", "level": 2, "monsters": ["bourdouce", "epineux"], "difficulty": "moyenne"},
+  {"id": "foret-braises", "name": "Lueurs du sous-bois", "arena": "sous-bois", "level": 2, "monsters": ["suiflore", "galetor"], "difficulty": "moyenne"},
+  {"id": "foret-bande", "name": "Peuple des racines", "arena": "mare", "level": 3, "monsters": ["epineux", "galetor", "bourdouce", "suiflore"], "difficulty": "difficile"},
+  {"id": "gardien-foret", "name": "Ronçours, le corrupteur", "arena": "antre", "level": 3, "monsters": ["roncours", "jeune-epineux"], "difficulty": "difficile"}
 ]

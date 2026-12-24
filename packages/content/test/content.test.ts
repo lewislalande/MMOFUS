@@ -9,7 +9,7 @@ const broken = (change: (raw: any) => void) => {
 
 test("le contenu livré est valide", () => {
   const c = loadContent();
-  expect(Object.keys(c.spells)).toHaveLength(26);
+  expect(Object.keys(c.spells)).toHaveLength(33);
   expect(c.rules).toMatchObject({ ap: 6, mp: 3, maxPlayers: 8 });
 });
 test("chaque élément a une force et une faiblesse", () => {

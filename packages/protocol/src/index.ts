@@ -45,6 +45,8 @@ export type ToServer = {
   /** Utiliser un objet du sac, hors combat. */
   use: string;
   heal: null;
+  /** Depuis une capsule, vers celle d'un autre centre de soin débloqué. */
+  travel: string;
   /** « Je suis marqué en combat mais je ne le vois pas » : le serveur renvoie tout. */
   sync: null;
   /** Groupe : identifiants publics des joueurs. */

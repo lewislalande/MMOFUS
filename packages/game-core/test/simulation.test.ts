@@ -57,13 +57,39 @@ test("400 combats variés, de 1 à 8 joueurs, se terminent sans état impossible
 test("chaque créature gagne seule les combats de quête et moyens avec ses sorts de départ", { timeout: 60_000 }, () => {
   for (const c of Object.values(content.creatures)) for (const e of Object.values(content.encounters)) {
     if (!e.quest && e.difficulty !== "moyenne") continue;
+    // On arrive en forêt vers le niveau 3.
+    const forest = content.arenas[e.arena]!.theme === "forest";
     let wins = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const { state } = runCombat(content, { creature: c.id, spells: c.starters, monsters: e.monsters, arena: e.arena, level: e.level, seed, bot: tactician });
+      const { state } = runCombat(content, { creature: c.id, spells: c.starters, monsters: e.monsters, arena: e.arena, level: e.level, ...(forest ? { heroLevel: 3, invest: true } : {}), seed, bot: tactician });
       if (state.winner === "players") wins++;
       expect(state.units.find((u) => u.side === "players")!.creature).toBe(c.id);
     }
     // Ce robot ne se soigne pas : un vrai joueur fait mieux, surtout avec Ondil.
     expect(wins, `${c.name} contre ${e.name}`).toBeGreaterThanOrEqual(e.quest ? 36 : 30);
   }
+});
+
+test("le gardien de la forêt est dur seul, mais chaque créature peut le battre ; à deux, il tombe souvent", { timeout: 60_000 }, () => {
+  const e = content.encounters["gardien-foret"]!;
+  for (const c of Object.values(content.creatures)) for (const [players, atLeast] of [[1, 8], [2, 24]] as const) {
+    let wins = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const { state } = runCombat(content, { creature: c.id, spells: c.starters, monsters: e.monsters, arena: e.arena, level: e.level, heroLevel: 5, invest: true, players, seed, bot: tactician });
+      if (state.winner === "players") wins++;
+    }
+    expect(wins, `${players} ${c.name}`).toBeGreaterThanOrEqual(atLeast);
+  }
+});
+test("Galetor se replie avant le contact, et la fureur du Ronçours épargne ses alliés", () => {
+  const s = duel({ monsters: [{ id: "galetor", pos: { x: 7, y: 4 } }] });
+  end(s);
+  expect(chooseMonsterAction(s, content)).toMatchObject({ type: "cast", spell: "repli" });
+  const t = duel({ monsters: [{ id: "roncours", pos: { x: 7, y: 6 } }, { id: "jeune-epineux", pos: { x: 6, y: 6 } }] });
+  t.turnIndex = t.order.indexOf("m1");
+  const young = unit(t, "m2").hp;
+  ok(act(t, content, "m1", { type: "cast", spell: "fureur-ronces", target: { x: 7, y: 6 } }));
+  expect(unit(t, "m2").hp).toBe(young);
+  expect(unit(t, "p1").hp).toBeLessThan(50);
+  expect(unit(t, "p1").slowed).toBe(1);
 });

@@ -1,7 +1,7 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
-import { characterStats, currentQuest, hasRanks, nextRoom, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import { canTravel, characterStats, currentQuest, doorOf, hasRanks, nextRoom, openCenters, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
 import type { Character, Stat } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
@@ -136,7 +136,7 @@ function enter(r: Room) {
     scene.connect(null);
     for (const id of ["where", "map", "dock", "foe", "aura", "lost", "invite", "act"]) $(id).hidden = true;
     $("gate").hidden = false;
-    for (const id of ["book", "people", "talk"]) $<HTMLDialogElement>(id).close();
+    for (const id of ["book", "people", "talk", "bag", "shop"]) $<HTMLDialogElement>(id).close();
     const name = memory.get("nom");
     if (name) $<HTMLInputElement>("name").value = name;
     // Coupure ou mise à jour du serveur : on retente seul avec le jeton.
@@ -145,9 +145,9 @@ function enter(r: Room) {
   });
 }
 
-scene.onZone = (safe) => {
-  $("where").classList.toggle("wild", !safe);
-  $("zone").textContent = safe ? "Village" : world.name;
+scene.onZone = (zone) => {
+  $("where").classList.toggle("wild", !zone?.safe);
+  $("zone").textContent = zone?.name ?? world.name;
 };
 scene.onNear = (id) => {
   const e = id ? content.encounters[id]! : null;
@@ -184,11 +184,28 @@ function toast(message: string) {
 // ---------- Personnage ----------
 
 const npc = (id: string) => world.npcs.find((n) => n.id === id)!;
-function rooms(goal: { type: string; encounters?: string[] }): string {
-  if (goal.type !== "rooms" || !hero) return "";
-  const step = hero.quests[currentQuest(hero, content)!.quest.id]!.step;
-  return ` (${step} / ${goal.encounters!.length})`;
+/** Avancement, et ce qu'il reste à trouver pour une chasse. */
+function progress(): string {
+  const p = hero && questProgress(hero, content), now = hero && currentQuest(hero, content);
+  if (!p || !now) return "";
+  const { goal, id } = now.quest;
+  const left = goal.type === "hunt" ? goal.monsters.filter((m) => !hero!.quests[id]!.seen?.includes(m)).map((m) => content.monsters[m]!.name) : [];
+  return ` (${p.done} / ${p.total})${left.length && left.length < p.total ? `. Il reste : ${left.join(", ")}` : ""}`;
 }
+/** Où aller pour la quête en cours, si l'endroit est précis. */
+function questPlace(): { x: number; y: number } | null {
+  const now = hero && currentQuest(hero, content);
+  if (!now) return null;
+  const { quest: { giver, to, goal }, status } = now;
+  if (status !== "active") return npc(status === "available" ? giver : to ?? giver);
+  if (goal.type === "center" || goal.type === "rooms") return doorOf(world.buildings.find((b) => b.id === goal.building)!);
+  if (goal.type === "boss") return world.groups.find((g) => g.encounter === goal.encounter)!;
+  if (goal.type === "travel") return world.buildings.filter((b) => b.kind === "capsule").map(doorOf).sort((a, b) => far(a) - far(b))[0]!;
+  return null;
+}
+const far = (p: { x: number; y: number }) => Math.hypot(p.x - scene.position.x, p.y - scene.position.y);
+/** À qui l'on doit parler pour la quête en cours. */
+const waiting = (now: NonNullable<ReturnType<typeof currentQuest>>) => (now.status === "ready" ? now.quest.to ?? now.quest.giver : now.quest.giver);
 
 type Action = { name: string; text: string; label: string; run: () => void };
 /** Action possible ici. Un habitant passe avant les bâtiments. */
@@ -202,14 +219,16 @@ function actionAt(spot: Spot): Action | null {
   if (!hero || !room || ui.open) return null;
   if (spot.kind === "npc") {
     const n = npc(spot.id);
-    if (n.sells) return { name: n.name, text: "Marchande", label: "Acheter", run: () => openShop(n.id) };
-    return { name: n.name, text: "Gardien du temple", label: "Parler", run: () => talk(n.id) };
+    if (n.sells) return { name: n.name, text: n.role ?? "", label: "Acheter", run: () => openShop(n.id) };
+    return { name: n.name, text: n.role ?? "", label: "Parler", run: () => talk(n.id) };
   }
   const b = world.buildings.find((x) => x.id === spot.id)!;
   if (b.kind === "care") {
+    if (!openCenters(world, hero.centers).includes(b)) return { name: b.name, text: "Débloque-le : il soigne, et tu te réveilleras ici si tu perds un combat dans le coin.", label: "Débloquer", run: () => { send("heal", null); toast(`${b.name} débloqué !`); } };
     const full = hero.hp >= characterStats(hero, content).maxHp;
     return full ? null : { name: b.name, text: "Rend tous tes PV, gratuitement.", label: "Se soigner", run: () => send("heal", null) };
   }
+  if (b.kind === "capsule") return { name: b.name, text: canTravel(hero, content) ? "Voyage vers un autre centre de soin." : "Une étrange bulle de verre.", label: canTravel(hero, content) ? "Voyager" : "Regarder", run: () => travel(b.center!) };
   if (b.kind === "temple") {
     const spent = Object.values(hero.stats).some((n) => n > 0) || Object.values(hero.ranks).some((n) => n > 1) || skillPoints(hero, content) < (hero.level - 1) * content.rules.skillPointsPerLevel;
     return spent ? { name: b.name, text: "Reprends tous tes points pour les répartir autrement.", label: "Reprendre", run: confirmRespec } : null;
@@ -254,13 +273,14 @@ function say(who: { name: string; sprite: string }, pages: string[], last: { lab
 function talk(id: string) {
   const n = npc(id);
   const now = hero && currentQuest(hero, content);
-  if (!now || now.quest.giver !== id) return say(n, n.idle, [{ label: "Au revoir" }]);
+  const mine = now && [now.quest.giver, now.quest.to ?? now.quest.giver].includes(id);
+  if (!now || !mine || (now.status === "available" && now.quest.giver !== id)) return say(n, [n.idle[Math.floor(Math.random() * n.idle.length)]!], [{ label: "Au revoir" }]);
   const { quest, status } = now;
   if (status === "available") return say(n, quest.offer, [{ label: "J'y vais", run: () => send("quest", { id: quest.id, action: "accept" }) }, { label: "Plus tard" }]);
-  if (status === "active") return say(n, quest.reminder, [{ label: "D'accord" }]);
+  if (status === "active" || waiting(now) !== id) return say(n, status === "active" ? quest.reminder : [`${quest.back}.`], [{ label: "D'accord" }]);
   const { xp, berries, coins } = quest.reward;
   say(n, quest.thanks, [{
-    label: `Recevoir ${xp} XP, ${amount(coins)} et ${berries} baie${berries > 1 ? "s" : ""}`,
+    label: `Recevoir ${xp} XP${berries ? "," : " et"} ${amount(coins)}${berries ? ` et ${berries} baie${berries > 1 ? "s" : ""}` : ""}`,
     run: () => {
       const level = hero!.level;
       send("quest", { id: quest.id, action: "finish" });
@@ -268,6 +288,16 @@ function talk(id: string) {
       setTimeout(() => { if (hero!.level > level) toast(`Tu passes au niveau ${hero!.level} !`); const next = currentQuest(hero!, content); if (next?.status === "available" && next.quest.giver === id && !ui.open) talk(id); }, 700);
     },
   }]);
+}
+/** Capsule : choix du centre de soin où réapparaître. */
+function travel(from: string) {
+  if (!hero) return;
+  const who = { name: "Capsule", sprite: "capsule" };
+  if (!canTravel(hero, content)) return say(who, ["Une bulle de verre laissée par les humains. Elle ronronne doucement. Quelqu'un doit bien savoir s'en servir…"], [{ label: "S'éloigner" }]);
+  const others = openCenters(world, hero.centers).filter((b) => b.id !== from);
+  if (!openCenters(world, hero.centers).some((b) => b.id === from)) return say(who, ["Cette capsule se réveillera quand tu auras débloqué le centre de soin d'à côté."], [{ label: "D'accord" }]);
+  if (others.length === 0) return say(who, ["Tu ne connais pas encore d'autre centre de soin."], [{ label: "D'accord" }]);
+  say(who, ["Où veux-tu aller ?"], [...others.map((b) => ({ label: b.name, run: () => { send("travel", b.id); scene.flash(); } })), { label: "Rester ici" }]);
 }
 function confirmRespec() {
   say({ name: "Temple", sprite: "ormeau" }, ["Reprendre tous tes points ? Tu retrouveras tes sorts de départ, et tu pourras tout répartir à nouveau. C'est gratuit."],
@@ -348,9 +378,9 @@ function drawHero() {
   $("openbook").textContent = free > 0 ? `Personnage (${free})` : "Personnage";
   $("openbook").classList.toggle("go", free > 0);
   const now = currentQuest(hero, content);
-  $("goal").textContent = !now ? "" : now.status === "available" ? `Va voir ${npc(now.quest.giver).name}, devant le temple.`
-    : now.status === "ready" ? `${now.quest.back}.` : `${now.quest.objective}${rooms(now.quest.goal)}.`;
-  for (const n of world.npcs) scene.mark(n.id, now?.quest.giver !== n.id ? "" : now.status === "available" ? "!" : now.status === "ready" ? "?" : "");
+  $("goal").textContent = !now ? "" : now.status === "available" ? `Va voir ${npc(now.quest.giver).name}${npc(now.quest.giver).place ? `, ${npc(now.quest.giver).place}` : ""}.`
+    : now.status === "ready" ? `${now.quest.back}.` : `${now.quest.objective}${progress()}.`;
+  for (const n of world.npcs) scene.mark(n.id, !now || waiting(now) !== n.id ? "" : now.status === "available" ? "!" : now.status === "ready" ? "?" : "");
 }
 
 const STAT_TEXT: Record<Stat, (n: number) => [string, string]> = {
@@ -406,7 +436,7 @@ const base = document.createElement("canvas");
 base.width = world.width;
 base.height = world.height;
 const paint = base.getContext("2d")!;
-const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", rubble: "#847d8e", acid: "#c25bc4" };
+const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4" };
 world.terrain.forEach((row, y) => row.forEach((t, x) => { paint.fillStyle = TINTS[t]!; paint.fillRect(x, y, 1, 1); }));
 for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b.x, b.y, b.w, b.h); }
 
@@ -484,12 +514,23 @@ setInterval(() => {
   drawAura();
   const c = mini.getContext("2d")!;
   const k = mini.width / world.width;
+  // La carte est plus haute que le cadre : elle défile avec le joueur.
+  const rows = mini.height / k, top = Math.min(world.height - rows, Math.max(0, scene.position.y - rows / 2));
   c.imageSmoothingEnabled = false;
-  c.drawImage(base, 0, 0, mini.width, mini.height);
-  const dot = (x: number, y: number, color: string, r: number) => { c.fillStyle = color; c.strokeStyle = "#241a30"; c.lineWidth = 2; c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fill(); c.stroke(); };
+  c.drawImage(base, 0, top, world.width, rows, 0, 0, mini.width, mini.height);
+  const dot = (x: number, wy: number, color: string, r: number) => {
+    const y = wy - top;
+    if (y < -1 || y > rows + 1) return; c.fillStyle = color; c.strokeStyle = "#241a30"; c.lineWidth = 2; c.beginPath(); c.arc(x * k, y * k, r, 0, 7); c.fill(); c.stroke(); };
   for (const g of view().groups.values()) dot(g.x, g.y, "#ff5a5f", 5);
   const party = view().players.get(room.sessionId)?.party;
   for (const [id, p] of view().players) if (id !== room.sessionId) dot(p.x, p.y, party && p.party === party ? "#8df08a" : "#7fd8f5", 6);
+  const goal = questPlace();
+  if (goal) {
+    // Hors du cadre, le repère reste au bord, dans la bonne direction.
+    const x = goal.x * k, y = Math.min(mini.height - 14, Math.max(14, (goal.y - top) * k));
+    c.strokeStyle = "#241a30"; c.lineWidth = 7; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke();
+    c.strokeStyle = "#ffd35c"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke();
+  }
   dot(scene.position.x, scene.position.y, "#ffd35c", 8);
   const names = [...view().players.values()].map((p) => (p.online ? p.name : `${p.name} (absent)`));
   const team = mates();

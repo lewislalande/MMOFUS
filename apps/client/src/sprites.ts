@@ -76,6 +76,85 @@ const SVGS: Record<string, string> = {
     ${eye(106, 60, "#3d7fa8", 5.5)}
     <path d="M99 50l12 2" stroke="#33291f" stroke-width="4"/><path d="M113 76l3 1M106 83c4 1 7 0 9-3" stroke="#33291f" stroke-width="2.5" fill="none"/>
     <path d="M24 88l10-5M46 100l8-3" stroke="#7d8c54" stroke-width="5"/>`),
+  // Hase porte-bonheur, un trèfle à quatre feuilles à l'oreille
+  leuchanceu: svg(`
+    <g stroke="#3b2a24" stroke-width="4">
+      <path d="M50 46C36 34 26 16 32 5c12 2 25 18 29 36z" fill="#d9a878"/><path d="M45 36c-7-8-11-17-10-24 7 4 13 13 16 22z" fill="#f6cdb8"/>
+      <path d="M66 42C62 24 68 6 80 3c8 9 5 27-3 40z" fill="#e6bb8c"/><path d="M71 36c-1-11 2-20 8-25 3 7 1 17-3 25z" fill="#f6cdb8"/>
+      <circle cx="26" cy="98" r="11" fill="#fff3e2"/>
+      <path d="M32 114c-4-24 6-42 28-42s34 18 30 42c-12 8-46 8-58 0z" fill="#e6bb8c"/>
+      <path d="M46 118c-3-18 3-32 16-32s18 14 14 32c-8 3-22 3-30 0z" fill="#fff3e2"/>
+      <path d="M36 62c0-15 13-25 31-25 19 0 32 11 32 26 0 14-13 23-32 23S36 77 36 62z" fill="#e6bb8c"/>
+      <path d="M66 72c0-8 8-12 17-12 10 0 17 4 16 10-2 9-10 15-20 15-8 0-13-6-13-13z" fill="#fff3e2"/>
+      <path d="M36 84c14 9 40 10 54 1l2 9c-16 9-44 8-58-1z" fill="#4fa38c"/><path d="M44 92l-12 14 11 3 9-13z" fill="#3a8672"/>
+      <path d="M36 118c0-7 7-9 13-7 5 2 6 7 4 9zM68 120c-1-7 5-10 12-9 6 1 9 6 8 9z" fill="#d9a878"/>
+    </g>
+    <g fill="#6fba4e" stroke="#2c5a2c" stroke-width="3"><path d="M52 34c4 5 4 10 2 16" fill="none"/><circle cx="46" cy="24" r="6.5"/><circle cx="58" cy="24" r="6.5"/><circle cx="46" cy="35" r="6.5"/><circle cx="58" cy="35" r="6.5"/></g>
+    ${eye(74, 57, "#5a8f3c", 6)}${eye(94, 57, "#5a8f3c", 5.2)}
+    <path d="M85 66l7 0-3 4z" fill="#c9677a" stroke="#3b2a24" stroke-width="2.5"/><path d="M89 71v4M82 77c3 2 5 1 7-2 2 3 4 4 7 2" stroke="#3b2a24" stroke-width="2.5" fill="none"/>
+    <path d="M50 70l-10 2M51 75l-9 5" stroke="#3b2a24" stroke-width="2"/><ellipse cx="62" cy="69" rx="5" ry="3" fill="#f0a08a"/>`),
+  // Bourdon corrompu, duvet de mousse et ailes de feuilles
+  bourdouce: svg(`
+    <g stroke="#2a2433" stroke-width="4">
+      <path d="M52 44C34 34 26 14 38 8c14-2 26 14 26 34z" fill="#a9d97a"/><path d="M72 42C74 20 88 6 100 12c8 10-4 28-20 36z" fill="#c4e79a"/>
+      <path d="M20 86l-14 4 14 7z" fill="#e05bd0"/>
+      <path d="M18 84c0-24 20-42 46-42s46 16 46 40-20 38-46 38-46-14-46-36z" fill="#d9b04a"/>
+      <path d="M36 50c-8 18-8 46 2 64 6 3 11 5 18 6-10-22-10-54 2-77-8 0-16 3-22 7z" fill="#5c8f45"/>
+      <path d="M26 58l-6-7M22 70l-9-4M20 100l-8 4" fill="none"/>
+      <path d="M76 44c-9 22-9 52 1 75 7-1 13-4 18-7-9-20-8-44-1-61-5-3-11-6-18-7z" fill="#5c8f45"/>
+      <path d="M92 48c2-10 8-16 15-16M84 44c0-10 3-17 9-21" fill="none"/>
+    </g>
+    <circle cx="108" cy="31" r="4.5" fill="#e05bd0" stroke="#2a2433" stroke-width="3"/><circle cx="94" cy="22" r="4.5" fill="#e05bd0" stroke="#2a2433" stroke-width="3"/>
+    ${eye(98, 76, "#b03aa0", 6.5)}${eye(80, 78, "#b03aa0", 6)}<path d="M72 68l12 3M106 67l-11 2" stroke="#2a2433" stroke-width="4"/>
+    <path d="M86 94c4 3 9 3 13-1" stroke="#2a2433" stroke-width="3" fill="none"/>
+    <path d="M44 66c4-6 8-9 13-10M42 90c3 7 6 11 10 14" stroke="#86bf62" stroke-width="4" fill="none"/>`),
+  // Crabe de galets empilés
+  galetor: svg(`
+    <g stroke="#2a2a33" stroke-width="4">
+      <path d="M26 100l-14 14M40 106l-8 14M88 106l8 14M102 100l14 14" fill="none" stroke-width="7"/>
+      <ellipse cx="17" cy="78" rx="15" ry="12" fill="#a7adb6"/><path d="M17 78l-17-8M17 78l-13-14" fill="none"/>
+      <ellipse cx="111" cy="78" rx="15" ry="12" fill="#a7adb6"/><path d="M111 78l17-8M111 78l13-14" fill="none"/>
+      <ellipse cx="64" cy="94" rx="44" ry="21" fill="#8d95a1"/>
+      <ellipse cx="64" cy="66" rx="36" ry="17" fill="#b9bfc8"/><ellipse cx="60" cy="42" rx="26" ry="14" fill="#9aa2ad"/><ellipse cx="66" cy="23" rx="17" ry="10" fill="#cfd4da"/>
+    </g>
+    <path d="M38 62c9-6 22-8 34-6M44 38c7-4 14-5 22-4M58 20c4-2 8-2 12-1" stroke="#e8ebee" stroke-width="4" fill="none"/>
+    <path d="M88 60l-8 12M30 90l9 9" stroke="#e05bd0" stroke-width="3.5" fill="none"/>
+    <path d="M33 78c8 5 15 5 21 2M72 81c9 3 17 1 24-5" stroke="#6fa04c" stroke-width="5" fill="none"/>
+    ${eye(54, 93, "#d98a2b", 6.5)}${eye(76, 93, "#d98a2b", 6.5)}<path d="M45 84l14 4M85 84l-14 4" stroke="#2a2a33" stroke-width="4.5"/>
+    <path d="M58 107h13" stroke="#2a2a33" stroke-width="3.5"/>`),
+  // Fleur de cire, une flamme au cœur
+  suiflore: svg(`
+    <g stroke="#3a1f26" stroke-width="4">
+      <path d="M50 104l-9 16M66 106v15M80 104l9 16" fill="none" stroke="#7c9a4a" stroke-width="7"/>
+      <path d="M44 78c-3 14 4 28 21 28s25-14 21-28c-3 6-6 8-10 8-3-4-6-6-11-6s-8 2-11 6c-4 0-7-2-10-8z" fill="#f6e6c4"/>
+      <path d="M40 58C22 60 10 50 13 38c14-3 26 4 33 14zM88 58c18 2 30-8 27-20-14-3-26 4-33 14zM46 78C32 90 18 88 14 78c8-12 20-14 32-8zM84 78c14 12 28 10 32 0-8-12-20-14-32-8z" fill="#f08a3c"/>
+      <path d="M52 40C40 28 40 14 50 8c12 5 16 18 13 30zM77 40c12-12 12-26 2-32-12 5-16 18-13 30z" fill="#ffb347"/>
+      <circle cx="65" cy="60" r="27" fill="#fbeecd"/>
+      <path d="M42 48c3 10 7 9 9 3 3 10 8 9 10 1 3 9 8 9 10 0 3 9 8 8 10-1 2 4 5 3 7-3-4-10-13-16-23-16s-19 6-23 16z" fill="#fff8e6"/>
+    </g>
+    <path d="M65 34c-9-6-8-15-1-24 1 6 4 7 6 12 3 5 1 10-5 12z" fill="#ff6a3d" stroke="#3a1f26" stroke-width="3.5"/><path d="M65 32c-4-3-3-7 0-11 3 4 4 8 0 11z" fill="#ffe08a"/>
+    ${eye(55, 64, "#d1452f", 5.6)}${eye(76, 64, "#d1452f", 5.6)}<path d="M47 55l12 4M85 55l-12 4" stroke="#3a1f26" stroke-width="4"/>
+    <path d="M59 76c4 4 9 4 13 0" stroke="#3a1f26" stroke-width="3" fill="none"/><path d="M50 92v7M80 90v8" stroke="#e05bd0" stroke-width="3.5"/>`),
+  // Ours dévoré par les ronces, ancien gardien de la forêt
+  roncours: svg(`
+    <g stroke="#1f1a24" stroke-width="4">
+      <path d="M20 92l-4 26h22l4-20zM48 98l-1 20h20l1-20zM86 96l4 22h21l-2-28z" fill="#4a3a36"/>
+      <path d="M12 82c-2-28 18-48 46-50 32-2 54 16 54 42 0 22-18 32-50 32S14 102 12 82z" fill="#6b5348"/>
+      <path d="M12 74C8 58 14 46 24 40c6 8 8 16 4 26 2-16 8-28 20-33 7 9 8 19 2 31 3-15 10-27 22-31 8 8 9 18 3 30 6-12 13-18 21-18 5 8 5 16-1 24-16-6-60-6-83 5z" fill="#4f7d3f"/>
+      <path d="M22 44l-6-14 13 9M46 35l0-18 10 16M72 33l7-17 6 19" fill="#a6db6a"/>
+      <path d="M72 66c0-18 14-28 30-26 14 1 22 12 22 26 0 15-11 25-26 25S72 82 72 66z" fill="#7a5f52"/>
+      <path d="M76 46c-7-3-9-12-4-17 7-1 13 4 14 11zM108 41c1-8 8-12 14-9 3 6-1 13-7 16z" fill="#6b5348"/>
+      <path d="M96 76c0-7 8-11 16-11s14 4 13 10c-1 8-7 13-15 13s-14-5-14-12z" fill="#b79a84"/>
+      <path d="M80 36c8-12 22-16 36-10M84 41c-4-9-3-18 4-25M108 28c2-8 8-13 15-14" fill="none" stroke="#3f6a33" stroke-width="6"/>
+    </g>
+    <path d="M90 25l-5-7M100 23l1-9M88 18l-7 1M119 19l1-8" stroke="#a6db6a" stroke-width="4"/>
+    <path d="M30 82l7 10-5 9M56 84l8 8-3 10M40 60l6 8" stroke="#ec7fe0" stroke-width="3.5" fill="none"/>
+    <path d="M24 56l-9-24 18 14z" fill="#b04ad0" stroke="#1f1a24" stroke-width="3.5"/><path d="M52 44l3-26 12 24z" fill="#d07cf0" stroke="#1f1a24" stroke-width="3.5"/>
+    <circle cx="94" cy="60" r="6.5" fill="#ffe9ff" stroke="#1f1a24" stroke-width="3"/><circle cx="96" cy="61" r="3.4" fill="#c42fb0"/><circle cx="114" cy="59" r="6" fill="#ffe9ff" stroke="#1f1a24" stroke-width="3"/><circle cx="116" cy="60" r="3.2" fill="#c42fb0"/>
+    <path d="M84 50l16 5M124 49l-14 5" stroke="#1f1a24" stroke-width="5"/>
+    <path d="M109 67h9l-4 5z" fill="#1f1a24"/><path d="M101 80c7 4 15 3 21-2" stroke="#1f1a24" stroke-width="3" fill="none"/><path d="M104 80l3 6 3-5zM114 81l3 5 3-7z" fill="#fff" stroke="#1f1a24" stroke-width="1.5"/>`),
+  // Capsule de voyage, portrait pour les dialogues
+  capsule: svg(`<g stroke="#231a2e" stroke-width="4"><path d="M18 104h92l6 14H12z" fill="#8a8494"/><path d="M28 104V56a36 40 0 0 1 72 0v48z" fill="#8fe0e6" fill-opacity=".85"/><path d="M28 78h72v10H28z" fill="#d9a441"/><path d="M46 104V60a18 22 0 0 1 36 0v44z" fill="#2c4a66"/><path d="M50 14h28l-6 9H56z" fill="#d9a441"/></g><path d="M38 72c-1-16 4-28 14-34" stroke="#fff" stroke-width="6" fill="none"/><path d="M64 58c8 9 8 22 0 32-8-10-8-23 0-32z" fill="#ffd35c"/>`),
   // Pie marchande, sacoche en bandoulière et pièce au bec
   jacasse: svg(`
     <g stroke="#1b2030" stroke-width="4">
@@ -150,6 +229,9 @@ const DRAWINGS: Record<string, { portrait: string; board: string }> = { cendrel:
 export const itemArt = (big: boolean) => svg(`<g stroke="#3a1c33" stroke-width="5"><path d="M52 ${big ? 12 : 30}h24v${big ? 26 : 20}l${big ? "22 30a34 34 0 0 1-68 0" : "16 22a28 28 0 1 1-56 0"}z" fill="#dff3f0"/><path d="M${big ? "33 66h62c6 22-6 46-31 46S27 88 33 66z" : "37 74h54c4 18-8 30-27 30S33 92 37 74z"}" fill="#f0567a"/><path d="M48 ${big ? 4 : 20}h32v13H48z" fill="#b9834f"/></g><path d="M64 ${big ? 76 : 78}v18M55 ${big ? 85 : 87}h18" stroke="#fff" stroke-width="6"/>`);
 export const berryArt = svg(`<path d="M64 40c-2-12 6-22 18-26" stroke="#2c5a2c" stroke-width="7" fill="none"/><path d="M66 36c-16-14-32-10-38 0 12 10 28 10 38 0z" fill="#6fba4e" stroke="#2c5a2c" stroke-width="4"/><circle cx="64" cy="74" r="36" fill="#7a5bd6" stroke="#2f1f5c" stroke-width="5"/><path d="M44 66c2-9 9-14 17-15" stroke="#cdbcff" stroke-width="7" fill="none"/>`);
 export const coinArt = svg(`<circle cx="64" cy="64" r="50" fill="#ffd35c" stroke="#7a5212" stroke-width="7"/><circle cx="64" cy="64" r="34" fill="none" stroke="#c98f1f" stroke-width="6"/><path d="M64 46v36" stroke="#7a5212" stroke-width="9"/>`);
+
+/** Taille par rapport à un monstre ordinaire. */
+export const SCALE: Record<string, number> = { cendrel: 1.2, "jeune-epineux": 0.76, "jeune-crapierre": 0.76, roncours: 1.75 };
 
 export const SPRITE_IDS = [...Object.keys(DRAWINGS), ...Object.keys(SVGS)];
 const svgUrl = (id: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVGS[id] ?? SVGS.epineux!)}`;

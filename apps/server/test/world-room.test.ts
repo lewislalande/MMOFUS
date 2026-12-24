@@ -2,6 +2,7 @@ import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { WORLD_ROOM } from "@mmo/protocol";
 import type { WorldView } from "@mmo/protocol";
+import { loadContent, loadWorld } from "@mmo/content";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { createGameServer } from "../src/app.ts";
 import { MemoryStore } from "../src/store.ts";
@@ -41,7 +42,7 @@ test("deux joueurs se voient, et l'un voit l'autre bouger", async () => {
   const start = seen.y;
   for (let i = 1; i <= 8; i++) { a.send("move", { seq: i, x: 0, y: 1 }); await wait(50); }
   await until(() => view(b).players.get(a.sessionId)!.y > start + 1.5);
-  expect(view(b).groups.size).toBe(7);
+  expect(view(b).groups.size).toBe(loadWorld(loadContent()).groups.length);
   await a.leave();
   await until(() => view(b).players.size === 1);
 });

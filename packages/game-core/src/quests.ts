@@ -11,9 +11,45 @@ export function currentQuest(c: Character, content: Content): { quest: Quest; st
 }
 
 function goalReached(c: Character, q: Quest, content: Content): boolean {
-  if (q.goal.type === "rooms") return c.quests[q.id]!.step >= q.goal.encounters.length;
-  const { statPointsPerLevel, skillPointsPerLevel } = content.rules;
-  return statPoints(c, content) < (c.level - 1) * statPointsPerLevel && skillPoints(c, content) < (c.level - 1) * skillPointsPerLevel;
+  const { step, seen = [] } = c.quests[q.id]!;
+  const { goal } = q;
+  switch (goal.type) {
+    case "rooms": return step >= goal.encounters.length;
+    case "center": return c.centers.includes(goal.building);
+    case "travel": case "boss": return step >= 1;
+    case "hunt": return goal.monsters.every((m) => seen.includes(m));
+    case "points": {
+      const { statPointsPerLevel, skillPointsPerLevel } = content.rules;
+      return statPoints(c, content) < (c.level - 1) * statPointsPerLevel && skillPoints(c, content) < (c.level - 1) * skillPointsPerLevel;
+    }
+  }
+}
+
+/** Avancement chiffré de la quête en cours, s'il y en a un. */
+export function questProgress(c: Character, content: Content): { done: number; total: number } | null {
+  const current = currentQuest(c, content);
+  const state = current && c.quests[current.quest.id];
+  if (!state) return null;
+  const { goal } = current.quest;
+  if (goal.type === "rooms") return { done: state.step, total: goal.encounters.length };
+  if (goal.type === "hunt") return { done: goal.monsters.filter((m) => state.seen?.includes(m)).length, total: goal.monsters.length };
+  return null;
+}
+
+/** Combat du monde gagné : compte pour une chasse ou un gardien, pour chaque vainqueur. */
+export function recordWin(c: Character, encounter: string, content: Content) {
+  const current = currentQuest(c, content);
+  if (current?.status !== "active") return;
+  const { quest: { id, goal } } = current;
+  const state = c.quests[id]!;
+  if (goal.type === "boss" && goal.encounter === encounter) state.step = 1;
+  if (goal.type === "hunt") state.seen = [...new Set([...(state.seen ?? []), ...content.encounters[encounter]!.monsters.filter((m) => goal.monsters.includes(m))])];
+}
+/** Le personnage sait-il se servir des capsules ? */
+export const canTravel = (c: Character, content: Content) => content.quests.some((q) => q.goal.type === "travel" && c.quests[q.id] !== undefined);
+export function recordTravel(c: Character, content: Content) {
+  const current = currentQuest(c, content);
+  if (current?.status === "active" && current.quest.goal.type === "travel") c.quests[current.quest.id]!.step = 1;
 }
 
 export function acceptQuest(c: Character, id: string, content: Content): boolean {

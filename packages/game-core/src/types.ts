@@ -92,14 +92,14 @@ export type Creature = {
 
 /** Créature jouable : ses sorts de départ, puis ceux à apprendre et le niveau demandé. */
 export type Playable = Creature & { starters: string[]; learns: Record<string, number> };
-export type Monster = Creature & { ai: "melee" | "ranged"; spells: string[]; xp: number; coins: number };
+export type Monster = Creature & { /** « hunter » : mêlée, vise la cible la plus blessée qu'il peut atteindre. */ ai: "melee" | "ranged" | "hunter"; spells: string[]; xp: number; coins: number };
 
 /** `tiles[y][x]` */
 export type Arena = {
   id: string;
   width: number;
   height: number;
-  theme: "blight" | "house";
+  theme: "blight" | "house" | "forest" | "cave";
   tiles: Tile[][];
   playerStarts: Pos[];
   monsterStarts: Pos[];
@@ -110,10 +110,22 @@ export type Item = { id: string; name: string; heal: number; price: number; max:
 export type Quest = {
   id: string;
   name: string;
-  /** Habitant qui la donne et à qui on la rend. */
+  /** Habitant qui la donne, et celui à qui on la rend si c'est un autre. */
   giver: string;
-  /** Vider les salles d'un bâtiment, ou dépenser au moins un point de chaque sorte. */
-  goal: { type: "rooms"; building: string; encounters: string[] } | { type: "points" };
+  to?: string | undefined;
+  goal:
+    /** Vider, seul, les salles d'un bâtiment. */
+    | { type: "rooms"; building: string; encounters: string[] }
+    /** Dépenser au moins un point de chaque sorte. */
+    | { type: "points" }
+    /** Débloquer un centre de soin. */
+    | { type: "center"; building: string }
+    /** Voyager une fois avec une capsule. Accepter cette quête apprend à s'en servir. */
+    | { type: "travel" }
+    /** Battre au moins un monstre de chaque espèce. */
+    | { type: "hunt"; monsters: string[] }
+    /** Gagner ce combat, seul ou à plusieurs. */
+    | { type: "boss"; encounter: string };
   reward: { xp: number; berries: number; coins: number };
   /** Ce qu'il faut faire, puis où revenir. */
   objective: string;
@@ -240,5 +252,8 @@ export type Character = {
   known: string[];
   ranks: Record<string, number>;
   stats: Stats;
-  quests: Record<string, { step: number; done: boolean }>;
+  /** `seen` : espèces déjà battues, pour une quête de chasse. */
+  quests: Record<string, { step: number; done: boolean; seen?: string[] }>;
+  /** Centres de soin débloqués, en plus de celui du village. */
+  centers: string[];
 };

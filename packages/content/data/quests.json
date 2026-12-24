@@ -61,5 +61,128 @@
       "Les terres corrompues commencent à la porte de l'est. Plus tu t'éloignes, plus elles sont dangereuses. N'y va pas seul trop loin.",
       "Garde les pièces que tu trouveras. Les humains n'en ont plus besoin, mais Jacasse, à l'est de la place, les échange contre des potions."
     ]
+  },
+  {
+    "id": "foret",
+    "name": "Le chemin de la forêt",
+    "giver": "ormeau",
+    "to": "leuchanceu",
+    "goal": {
+      "type": "center",
+      "building": "soin-foret"
+    },
+    "reward": {
+      "xp": 60,
+      "berries": 1,
+      "coins": 10
+    },
+    "objective": "Suis le sentier au sud du village et débloque le centre de soin de la forêt",
+    "back": "Parle à Leuchanceu, à côté du centre de la forêt",
+    "offer": [
+      "Tu tiens debout, tu sais te battre. Il est temps de voir plus loin que nos haies.",
+      "Au sud, le sentier mène à une forêt. Elle était si belle… La corruption y remonte par les racines.",
+      "Une amie y garde un vieux centre de soin. Elle s'appelle Leuchanceu. Débloque ce centre, puis va lui parler. Tu auras besoin d'un endroit sûr, là-bas."
+    ],
+    "reminder": [
+      "Sors du village par le sud et suis le sentier jusqu'à la clairière. Leuchanceu t'y attend, près du centre de soin."
+    ],
+    "thanks": [
+      "Oh, une tête nouvelle ! C'est Ormeau qui t'envoie ? Alors il bouge encore, le vieux caillou.",
+      "Le centre est ouvert, tu y es chez toi. Si tu tombes dans les environs, c'est ici que tu te réveilleras."
+    ]
+  },
+  {
+    "id": "capsule",
+    "name": "La capsule des humains",
+    "giver": "leuchanceu",
+    "to": "ormeau",
+    "goal": {
+      "type": "travel"
+    },
+    "reward": {
+      "xp": 40,
+      "berries": 0,
+      "coins": 10
+    },
+    "objective": "Utilise la capsule à côté du centre de la forêt pour rentrer au village",
+    "back": "Retourne voir Ormeau, devant le temple",
+    "offer": [
+      "Tu vois cette grosse bulle de verre ? Les humains l'ont laissée derrière eux. Une capsule.",
+      "Tu entres ici, tu ressors à côté d'un autre centre de soin. J'ai testé. Trois fois. J'ai eu de la chance, trois fois.",
+      "Elle relie tous les centres que tu as débloqués. Essaie donc : rentre au village et dis à Ormeau que tout va bien ici. Enfin… presque bien."
+    ],
+    "reminder": [
+      "Approche-toi de la capsule, juste à côté du centre, et choisis le village. Ça chatouille un peu."
+    ],
+    "thanks": [
+      "Déjà de retour ? Et sans une égratignure. Ces machines finiront par me donner raison sur les humains : habiles, mais pressés.",
+      "Presque bien, a-t-elle dit… C'est ce « presque » qui m'inquiète. Tiens, tu l'as mérité."
+    ]
+  },
+  {
+    "id": "especes",
+    "name": "Ce qui ronge la forêt",
+    "giver": "ormeau",
+    "to": "leuchanceu",
+    "goal": {
+      "type": "hunt",
+      "monsters": [
+        "epineux",
+        "bourdouce",
+        "galetor",
+        "suiflore"
+      ]
+    },
+    "reward": {
+      "xp": 120,
+      "berries": 2,
+      "coins": 20
+    },
+    "objective": "Bats au moins un monstre de chaque espèce de la forêt",
+    "back": "Fais ton rapport à Leuchanceu, au centre de la forêt",
+    "offer": [
+      "J'ai besoin de comprendre. La corruption ne touche pas toutes les créatures de la même façon.",
+      "Dans la forêt vivent quatre espèces : Épineux, Bourdouce, Galetor et Suiflore. Affronte chacune d'elles, et observe.",
+      "Ensuite, fais ton rapport à Leuchanceu. Sous ses airs légers, elle sait lire ces choses-là mieux que moi."
+    ],
+    "reminder": [
+      "Quatre espèces : Épineux, Bourdouce, Galetor, Suiflore. Leur nom s'affiche quand tu t'approches d'un groupe.",
+      "Si l'une d'elles te résiste, reviens avec un ami, ou avec un autre sort."
+    ],
+    "thanks": [
+      "Alors, raconte… Les racines des Épineux, la poudre des Bourdouces, la cire des Suiflores… Tout vient du même endroit.",
+      "Il y a quelque chose dans la grotte, au sud-est. Quelque chose de gros."
+    ]
+  },
+  {
+    "id": "gardien",
+    "name": "Le corrupteur",
+    "giver": "leuchanceu",
+    "to": "ormeau",
+    "goal": {
+      "type": "boss",
+      "encounter": "gardien-foret"
+    },
+    "reward": {
+      "xp": 200,
+      "berries": 3,
+      "coins": 50
+    },
+    "objective": "Bats Ronçours, au fond de la grotte au sud-est de la forêt",
+    "back": "Annonce la nouvelle à Ormeau, devant le temple",
+    "offer": [
+      "Avant, c'était un ours. Le gardien de cette forêt. Les ronces ont poussé sur lui, puis en lui.",
+      "On l'appelle Ronçours, maintenant. Tant qu'il est là, la corruption coule de sa grotte et la forêt ne guérira pas.",
+      "Il frappe fort de près, et ses ronces jaillissent tout autour de lui. Reste mobile. Et si j'étais toi, j'emmènerais des amis. La chance, ça se partage."
+    ],
+    "reminder": [
+      "La grotte est au sud-est : suis le sentier qui part au sud de la clairière. Passe au centre de soin avant, c'est gratuit.",
+      "Un tour sur deux, ses ronces frappent jusqu'à deux cases autour de lui. Reste plus loin si tu peux."
+    ],
+    "thanks": [
+      "Je l'ai senti d'ici. La terre a respiré.",
+      "Tu as fait ce qu'aucun de nous n'osait plus faire. Repose-toi, maintenant.",
+      "Ce mal vient de plus loin que la forêt. On me parle d'un lac, à l'est, où l'eau ne reflète plus rien… Mais chaque chose en son temps."
+    ]
   }
 ]

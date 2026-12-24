@@ -1,9 +1,9 @@
 import Phaser from "phaser";
-import type { Content, Pos, World } from "@mmo/game-core";
-import { doorOf, inSafeZone, WALK_SPEED, WORLD_TICK_MS, walk } from "@mmo/game-core";
+import type { Content, Pos, World, Zone } from "@mmo/game-core";
+import { doorOf, WALK_SPEED, zoneAt, WORLD_TICK_MS, walk } from "@mmo/game-core";
 import { AURA, CARE_REACH, TALK_REACH } from "@mmo/protocol";
 import type { FightView, MoveInput, WorldView } from "@mmo/protocol";
-import { boardSpriteUrl, SPRITE_IDS } from "./sprites.ts";
+import { boardSpriteUrl, SCALE, SPRITE_IDS } from "./sprites.ts";
 import { buildingArt, paintGround, PROPS, TILE, variant } from "./world-art.ts";
 
 const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
@@ -19,7 +19,8 @@ export class WorldScene extends Phaser.Scene {
   onAura: (id: string | null) => void = () => {};
   /** Habitants et bâtiments à portée, du plus proche au plus loin. */
   onSpots: (spots: Spot[]) => void = () => {};
-  onZone: (safe: boolean) => void = () => {};
+  /** Lieu où l'on se trouve, s'il a un nom. */
+  onZone: (zone: Zone | undefined) => void = () => {};
   private world: World;
   private content: Content;
   private ready: () => void;
@@ -40,7 +41,7 @@ export class WorldScene extends Phaser.Scene {
   private now: Pos = { x: 0, y: 0 };
   private walking = false;
   private near: string | null | undefined;
-  private safe: boolean | undefined;
+  private zone: string | undefined;
   private still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(world: World, content: Content, ready: () => void) {
@@ -95,11 +96,12 @@ export class WorldScene extends Phaser.Scene {
       this.add.image(x, bottom, key).setOrigin(0.5, 1).setDisplaySize(w, h).setDepth(bottom);
     this.world.terrain.forEach((row, y) => row.forEach((t, x) => {
       const key = t === "tree" ? `tree-${variant(x, y, 2)}` : t === "deadTree" ? `dead-${variant(x, y, 2)}`
-        : t === "ruin" ? `ruin-${variant(x, y, 3)}` : t === "rubble" ? "rubble" : null;
+        : t === "ruin" ? `ruin-${variant(x, y, 3)}` : t === "rubble" ? "rubble" : t === "pine" ? `pine-${variant(x, y, 2)}`
+          : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : null;
       if (!key) return;
       const p = PROPS[key]!;
       const flip = t !== "ruin" && variant(y, x, 2) === 1;
-      place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" ? 0 : 4), p.w, p.h).setFlipX(flip);
+      place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" ? 0 : 4), p.w, p.h).setFlipX(flip);
     }));
     for (const b of this.world.buildings) {
       const art = buildingArt(b);
@@ -128,16 +130,17 @@ export class WorldScene extends Phaser.Scene {
     this.bodies.clear();
     for (const a of this.auras.values()) { a.ring.destroy(); a.label.destroy(); }
     this.auras.clear();
-    this.near = this.aura = this.spots = this.safe = undefined;
+    this.near = this.aura = this.spots = this.zone = undefined;
     const mine = link?.view().players.get(link.me);
     if (mine) {
       this.now = this.before = { x: mine.x, y: mine.y };
       this.cameras.main.centerOn(mine.x * TILE, mine.y * TILE);
     }
   }
+  /** Éclair blanc d'un voyage en capsule. */
+  flash() { if (!this.still) this.cameras.main.flash(450, 220, 250, 255); }
   /** Après une coupure, repart de la position du serveur. */
   resync() { this.pending = []; }
-  /** Le monde s'arrête pendant qu'on regarde son combat. */
   /** Arrête la marche, par exemple quand une fenêtre s'ouvre. */
   halt() { this.keys.clear(); this.tapped.clear(); this.held = null; }
   sleep() { this.halt(); this.game.loop.sleep(); }
@@ -213,8 +216,8 @@ export class WorldScene extends Phaser.Scene {
     const me = this.bodies.get(`p-${link.me}`)!;
     this.cameras.main.centerOn(me.box.x, me.box.y - 20);
     if (near !== this.near) { this.near = near; this.onNear(near); }
-    const safe = inSafeZone(this.world, this.now);
-    if (safe !== this.safe) { this.safe = safe; this.onZone(safe); }
+    const zone = zoneAt(this.world, this.now);
+    if ((zone?.id ?? "") !== this.zone) { this.zone = zone?.id ?? ""; this.onZone(zone); }
   }
 
   private nearbySpots(): Spot[] {
@@ -319,10 +322,13 @@ export class WorldScene extends Phaser.Scene {
   private groupBody(encounter: string, at: Pos): Body {
     const e = this.content.encounters[encounter]!;
     const spots = [[0, 14], [-32, -2], [32, -4], [2, -20]].slice(0, e.monsters.length).reverse();
+    const big = Math.max(...e.monsters.map((m) => SCALE[m] ?? 1));
+    // Un gardien prend de la place : ses compagnons s'écartent.
+    if (big > 1.4) spots.forEach((p) => { if (p[0] !== 0) { p[0]! *= 2; p[1]! += 14; } });
     const shadow = this.add.graphics().fillStyle(0x1c1426, 0.4);
     spots.forEach(([x, y]) => shadow.fillEllipse(x!, y! - 4, 40, 15));
-    const art = spots.map(([x, y], i) => this.sprite(e.monsters[e.monsters.length - 1 - i]!, x!, y!, 58));
-    const label = this.text(0, 0, `${e.name}\n${e.difficulty}, ${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""}`, LEVELS[e.difficulty]!, 15).setData("up", e.monsters.length > 3 ? 76 : 56);
+    const art = spots.map(([x, y], i) => { const m = e.monsters[e.monsters.length - 1 - i]!; return this.sprite(m, x!, y!, 58 * (SCALE[m] ?? 1)); });
+    const label = this.text(0, 0, `${e.name}\n${e.difficulty}, ${e.monsters.length} monstre${e.monsters.length > 1 ? "s" : ""}`, LEVELS[e.difficulty]!, 15).setData("up", (e.monsters.length > 3 ? 76 : 56) + (big > 1.4 ? 34 : 0));
     return { box: this.add.container(0, 0, [shadow, ...art]), art, label, phase: 0, x: at.x, y: at.y };
   }
   private drop(b: Body) { b.box.destroy(); b.label.destroy(); }

@@ -54,7 +54,7 @@ const creatureFields = {
 };
 const creatureSchema = z.strictObject({ ...creatureFields, starters: z.array(id).min(1), learns: z.record(id, positive) });
 const monsterSchema = z.strictObject({
-  ...creatureFields, ai: z.enum(["melee", "ranged"]), spells: z.array(id).min(1), xp: count, coins: count,
+  ...creatureFields, ai: z.enum(["melee", "ranged", "hunter"]), spells: z.array(id).min(1), xp: count, coins: count,
 });
 const encounterSchema = z.strictObject({
   id, name: z.string().min(1), arena: id, level: positive, monsters: z.array(id).min(1), difficulty: z.enum(["facile", "moyenne", "difficile", "extrême"]),
@@ -64,11 +64,15 @@ const itemSchema = z.strictObject({ id, name: z.string().min(1), heal: positive,
 const elementSchema = z.strictObject({ id, name: z.string().min(1), beats: z.array(id) });
 const lines = z.array(z.string().min(1)).min(1);
 const questSchema = z.strictObject({
-  id, name: z.string().min(1), giver: id,
-  goal: z.union([z.strictObject({ type: z.literal("rooms"), building: id, encounters: z.array(id).min(1) }), z.strictObject({ type: z.literal("points") })]),
+  id, name: z.string().min(1), giver: id, to: id.optional(),
+  goal: z.union([
+    z.strictObject({ type: z.literal("rooms"), building: id, encounters: z.array(id).min(1) }), z.strictObject({ type: z.literal("points") }),
+    z.strictObject({ type: z.literal("center"), building: id }), z.strictObject({ type: z.literal("travel") }),
+    z.strictObject({ type: z.literal("hunt"), monsters: z.array(id).min(1) }), z.strictObject({ type: z.literal("boss"), encounter: id }),
+  ]),
   reward: z.strictObject({ xp: count, berries: count, coins: count }), objective: z.string().min(1), back: z.string().min(1), offer: lines, reminder: lines, thanks: lines,
 });
-const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
+const arenaSchema = z.strictObject({ id, theme: z.enum(["blight", "house", "forest", "cave"]).default("blight"), rows: z.array(z.string().regex(/^[.#oPM]+$/)).min(1) });
 
 function index<T extends { id: string }>(kind: string, items: T[]): Record<string, T> {
   const out: Record<string, T> = {};
@@ -134,7 +138,11 @@ export function loadContent(raw: RawContent = rawContent): Content {
     if (c.starters.length > r.equippedSpells) throw new Error(`${c.name} : trop de sorts de départ`);
   }
   index("Quêtes", content.quests);
-  for (const q of content.quests) if (q.goal.type === "rooms") q.goal.encounters.forEach((e) => known(content.encounters, e, q.name));
+  for (const q of content.quests) {
+    if (q.goal.type === "rooms") q.goal.encounters.forEach((e) => known(content.encounters, e, q.name));
+    if (q.goal.type === "hunt") q.goal.monsters.forEach((m) => known(content.monsters, m, q.name));
+    if (q.goal.type === "boss") known(content.encounters, q.goal.encounter, q.name);
+  }
   for (const e of Object.values(content.encounters)) {
     known(content.arenas, e.arena, e.name);
     e.monsters.forEach((m) => known(content.monsters, m, e.name));

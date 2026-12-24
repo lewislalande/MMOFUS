@@ -1,6 +1,6 @@
 import {
   acceptQuest, characterStats, clearRoom, createCharacter, currentQuest, equipSpells, finishQuest, improveSpell, learnSpell, nextRoom,
-  previewCast, repairCharacter, resetPoints, skillPoints, spendStat, statPoints,
+  previewCast, canTravel, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints,
 } from "@mmo/game-core";
 import type { Character } from "@mmo/game-core";
 import { expect, test } from "vitest";
@@ -33,7 +33,7 @@ test("les deux premières quêtes, du sage au niveau 2 puis aux points", () => {
   improveSpell(c, "tison", content);
   expect(currentQuest(c, content)!.status).toBe("ready");
   finishQuest(c, "points", content);
-  expect(currentQuest(c, content)).toBeNull();
+  expect(currentQuest(c, content)).toMatchObject({ quest: { id: "foret" }, status: "available" });
 });
 test("on ne dépense pas plus de points qu'on n'en a, et le temple rend tout", () => {
   const c = { ...fresh(), level: 3 };
@@ -85,4 +85,37 @@ test("les sorts sans dégâts, soin ni bouclier ne s'améliorent pas", () => {
   expect(learnSpell(c, "pierre-levee", content)).toBe(true);
   expect(improveSpell(c, "pierre-levee", content)).toBe(false);
   expect(improveSpell(c, "rempart", content)).toBe(true);
+});
+
+test("la suite de la forêt : centre, capsule, espèces, gardien", () => {
+  const c = fresh();
+  for (const id of ["batisse", "points"]) c.quests[id] = { step: 0, done: true };
+  // Se battre avant d'avoir la quête ne compte pas.
+  recordWin(c, "gardien-foret", content);
+  expect(acceptQuest(c, "foret", content)).toBe(true);
+  expect(canTravel(c, content)).toBe(false);
+  expect(finishQuest(c, "foret", content)).toBe(false);
+  c.centers.push("soin-foret");
+  expect(finishQuest(c, "foret", content)).toBe(true);
+  recordTravel(c, content);
+  acceptQuest(c, "capsule", content);
+  expect(canTravel(c, content)).toBe(true);
+  expect(currentQuest(c, content)!.status).toBe("active");
+  recordTravel(c, content);
+  expect(finishQuest(c, "capsule", content)).toBe(true);
+  acceptQuest(c, "especes", content);
+  recordWin(c, "foret-duo", content);
+  recordWin(c, "foret-duo", content);
+  recordWin(c, "crapierre-seul", content);
+  expect(questProgress(c, content)).toEqual({ done: 2, total: 4 });
+  recordWin(c, "foret-braises", content);
+  expect(finishQuest(c, "especes", content)).toBe(true);
+  acceptQuest(c, "gardien", content);
+  recordWin(c, "foret-braises", content);
+  expect(currentQuest(c, content)!.status).toBe("active");
+  recordWin(c, "gardien-foret", content);
+  expect(finishQuest(c, "gardien", content)).toBe(true);
+  expect(currentQuest(c, content)).toBeNull();
+  // Une fois apprises, les capsules restent utilisables.
+  expect(canTravel(c, content)).toBe(true);
 });

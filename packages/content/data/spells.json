@@ -24,5 +24,12 @@
   { "id": "eboulis", "name": "Éboulis", "element": "roche", "ap": 4, "minRange": 2, "maxRange": 5, "area": "cross", "everyTurns": 2, "effects": [{"type": "damage", "min": 6, "max": 8}] },
   { "id": "rosee", "name": "Rosée", "element": "eau", "ap": 3, "minRange": 0, "maxRange": 5, "perTurn": 1, "effects": [{"type": "heal", "min": 7, "max": 9}] },
   { "id": "crachin", "name": "Crachin", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 5, "effects": [{"type": "damage", "min": 4, "max": 5}] },
-  { "id": "jet-caillou", "name": "Jet de caillou", "element": "roche", "ap": 3, "minRange": 2, "maxRange": 5, "effects": [{"type": "damage", "min": 4, "max": 6}] }
+  { "id": "jet-caillou", "name": "Jet de caillou", "element": "roche", "ap": 3, "minRange": 2, "maxRange": 5, "effects": [{"type": "damage", "min": 4, "max": 6}] },
+  { "id": "poudre-moussue", "name": "Poudre moussue", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 4, "effects": [{"type": "damage", "min": 3, "max": 4}, {"type": "slow"}] },
+  { "id": "pince-galet", "name": "Pince de galet", "element": "roche", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 6}] },
+  { "id": "repli", "name": "Repli", "element": "roche", "ap": 3, "minRange": 0, "maxRange": 0, "perTurn": 1, "effects": [{"type": "shield", "amount": 6}] },
+  { "id": "cire-brulante", "name": "Cire brûlante", "element": "feu", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}] },
+  { "id": "patte-lourde", "name": "Patte lourde", "element": "plante", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 7}, {"type": "push", "cells": 1}] },
+  { "id": "volee-epines", "name": "Volée d'épines", "element": "plante", "ap": 3, "minRange": 2, "maxRange": 5, "perTurn": 1, "effects": [{"type": "damage", "min": 3, "max": 5}] },
+  { "id": "fureur-ronces", "name": "Fureur des ronces", "element": "plante", "ap": 4, "minRange": 0, "maxRange": 0, "area": "around", "radius": 2, "everyTurns": 2, "effects": [{"type": "damage", "min": 6, "max": 8, "who": "foes"}, {"type": "slow", "who": "foes"}] }
 ]

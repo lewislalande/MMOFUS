@@ -7,7 +7,7 @@ import type { Client } from "@colyseus/core";
 import { schema, t } from "@colyseus/schema";
 import type { Character, CombatEvent, Content, Pos, Roamer, World } from "@mmo/game-core";
 import {
-  acceptQuest, animationMs, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
+  acceptQuest, animationMs, canTravel, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
   buyItem, eatBerry, equipSpells, Fight, finishQuest, healAtCenter, improveSpell, isFree, learnSpell, nextRoom, repairCharacter, resetPoints, roam,
   spendStat, useItem, walk, WALK_SPEED, WORLD_TICK_MS,
 } from "@mmo/game-core";
@@ -132,12 +132,29 @@ export class WorldRoom extends Room {
       this.change(client, (h) => buyItem(h, id as string, this.content));
     },
     heal: (client: Client) => {
-      const s = this.sessions.get(client.sessionId);
-      if (!s || s.profile.fight) return;
-      const door = this.careDoor();
-      if (Math.hypot(door.x - s.profile.pos.x, door.y - s.profile.pos.y) > CARE_REACH) return this.tell(client, "refused", "too-far");
-      healAtCenter(s.profile.hero, this.content);
-      this.tell(client, "hero", s.profile.hero);
+      const p = this.sessions.get(client.sessionId)?.profile;
+      const care = p && nearestDoor(this.world.buildings.filter((b) => b.kind === "care"), p.pos);
+      if (!care) return;
+      if (!this.close(client, doorOf(care), CARE_REACH)) return this.tell(client, "refused", "too-far");
+      this.change(client, (h) => {
+        // Se soigner ici une première fois débloque le centre.
+        if (!care.open && !h.centers.includes(care.id)) h.centers.push(care.id);
+        healAtCenter(h, this.content);
+        return true;
+      });
+    },
+    travel: (client: Client, to: unknown) => {
+      const p = this.sessions.get(client.sessionId)?.profile;
+      if (!p || p.fight || !canTravel(p.hero, this.content)) return;
+      const open = openCenters(this.world, p.hero.centers).map((b) => b.id);
+      const capsules = this.world.buildings.filter((b) => b.kind === "capsule" && open.includes(b.center!));
+      const here = nearestDoor(capsules, p.pos), there = capsules.find((b) => b.center === to);
+      if (!here || !there || here === there) return;
+      if (!this.close(client, doorOf(here), CARE_REACH)) return this.tell(client, "refused", "too-far");
+      p.pos = this.near(doorOf(there));
+      p.safeUntil = Date.now() + SAFE_MS;
+      this.sessions.get(client.sessionId)!.inputs.length = 0;
+      this.change(client, (h) => { recordTravel(h, this.content); return true; });
     },
     spend: (client: Client, stat: unknown) => this.change(client, (h) => typeof stat === "string" && spendStat(h, stat, this.content)),
     learn: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && learnSpell(h, id, this.content)),
@@ -150,9 +167,9 @@ export class WorldRoom extends Room {
     quest: (client: Client, raw: unknown) => {
       const { id, action } = (raw ?? {}) as { id?: unknown; action?: unknown };
       const quest = this.content.quests.find((q) => q.id === id);
-      const giver = quest && this.world.npcs.find((n) => n.id === quest.giver);
-      if (!giver) return;
-      if (!this.close(client, giver, TALK_REACH + 0.5)) return this.tell(client, "refused", "too-far");
+      const who = quest && this.world.npcs.find((n) => n.id === (action === "accept" ? quest.giver : quest.to ?? quest.giver));
+      if (!who) return;
+      if (!this.close(client, who, TALK_REACH + 0.5)) return this.tell(client, "refused", "too-far");
       this.change(client, (h) => (action === "accept" ? acceptQuest : finishQuest)(h, quest.id, this.content));
     },
     enter: (client: Client, id: unknown) => {
@@ -402,7 +419,8 @@ export class WorldRoom extends Room {
   private viewOf(p: Profile) { for (const [id, s] of this.sessions) if (s.profile === p) return this.state.players.get(id); return undefined; }
 
 
-  private careDoor(): Pos { return doorOf(this.world.buildings.find((b) => b.kind === "care")!); }
+  /** Où se réveiller après une défaite : le centre débloqué le plus proche. */
+  private refuge(p: Profile): Pos { return doorOf(nearestDoor(openCenters(this.world, p.hero.centers), p.pos)!); }
   /** Le joueur est-il assez près de ce point ? */
   private close(client: Client, at: Pos, reach: number) {
     const p = this.sessions.get(client.sessionId)?.profile;
@@ -491,6 +509,7 @@ export class WorldRoom extends Room {
       const p = [...this.profiles.values()].find((x) => x.id === o.id && x.fight && this.fights.get(x.fight) === running);
       if (!p) continue;
       if (o.won && running.room) clearRoom(p.hero, running.room.building, running.room.encounter, this.content);
+      if (o.won) recordWin(p.hero, running.fight.encounter, this.content);
       out.set(o.id, this.reward(p, o, animation));
     }
     return out;
@@ -499,7 +518,7 @@ export class WorldRoom extends Room {
     const h = p.hero;
     const before = h.level;
     applyOutcome(h, o, this.content);
-    if (!o.won) p.pos = this.near(this.careDoor());
+    if (!o.won) p.pos = this.near(this.refuge(p));
     p.safeUntil = Date.now() + animation + SAFE_MS;
     return { won: o.won, xp: o.xp, coins: o.coins, hp: h.hp, berry: o.berry, level: h.level, levelUp: h.level > before };
   }

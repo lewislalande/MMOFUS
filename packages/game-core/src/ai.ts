@@ -1,4 +1,4 @@
-import { act, activeUnits, affectedCells, castRefusal, computeDamage, currentUnit } from "./combat.ts";
+import { act, activeUnits, affectedCells, castRefusal, computeDamage, concerns, currentUnit } from "./combat.ts";
 import { DIRECTIONS, distance, hasLineOfSight, posKey, reachable, samePos, terrain } from "./grid.ts";
 import type { Action, CombatEvent, CombatState, Content, Pos, Unit } from "./types.ts";
 
@@ -12,12 +12,16 @@ export function chooseMonsterAction(s: CombatState, content: Content): Action {
   const monster = me?.monsterId ? content.monsters[me.monsterId] : undefined;
   if (!me || !monster) return END;
   const others = activeUnits(s).filter((u) => u !== me);
-  const targets = byPriority(s, me, others);
+  const targets = byPriority(s, me, others, monster.ai === "hunter");
   if (targets.length === 0) return END;
   const ranged = monster.ai === "ranged";
   const steps = reachable(terrain(s), me.pos, others.map((u) => u.pos), me.mp);
   const cells = [...steps.values()].map((path) => ({ pos: path.at(-1) ?? me.pos, cost: path.length }));
   const nearest = (p: Pos) => Math.min(...targets.map((t) => distance(p, t.pos)));
+
+  // Se protéger avant d'aller au contact.
+  const guard = me.spells.find((id) => content.spells[id]!.effects.some((e) => e.type === "shield") && castRefusal(s, content, me, id, me.pos) === null);
+  if (guard && nearest(me.pos) <= me.mp + 1) return { type: "cast", spell: guard, target: { ...me.pos } };
 
   // Soigner l'allié le plus mal en point, puis attaquer la cible prioritaire.
   const wounded = [me, ...others.filter((u) => u.side === me.side)]
@@ -33,7 +37,9 @@ export function chooseMonsterAction(s: CombatState, content: Content): Action {
           if (castRefusal(s, content, me, id, target, cell.pos) !== null) continue;
           const area = affectedCells(spell, target);
           const hit = (p: Pos) => area.some((c) => samePos(c, p));
-          if (goal.side !== me.side && (hit(cell.pos) || others.some((u) => u.side === me.side && hit(u.pos)))) continue;
+          // Jamais au prix de blesser un allié, ou soi-même.
+          const hurts = (u: Unit) => spell.effects.some((e) => e.type === "damage" && concerns(e, me, u));
+          if (goal.side !== me.side && ((hit(cell.pos) && hurts(me)) || others.some((u) => u.side === me.side && hit(u.pos) && hurts(u)))) continue;
           const value = targets.filter((t) => hit(t.pos)).reduce((sum, t) => sum + worth(content, me, t, id, cell.pos), 0);
           const place = ranged ? 0.6 * Math.min(nearest(cell.pos), 6) - 0.1 * cell.cost : -0.2 * cell.cost;
           const score = (10 * value) / spell.ap + place;
@@ -82,8 +88,8 @@ function takeCover(
   return best.cost > 0 && best.safety > safety(me.pos) ? { type: "move", to: best.pos } : END;
 }
 
-/** Cibles accessibles d'abord, la plus proche, puis la plus affaiblie. */
-function byPriority(s: CombatState, me: Unit, others: Unit[]): Unit[] {
+/** Cibles accessibles d'abord, la plus proche, puis la plus affaiblie. Un chasseur regarde d'abord les blessures. */
+function byPriority(s: CombatState, me: Unit, others: Unit[], hunter = false): Unit[] {
   const paths = reachable(terrain(s), me.pos, others.map((u) => u.pos));
   const walk = (t: Unit) => {
     const lengths = DIRECTIONS.map((d) => paths.get(posKey({ x: t.pos.x + d.x, y: t.pos.y + d.y }))?.length ?? Infinity);
@@ -92,7 +98,7 @@ function byPriority(s: CombatState, me: Unit, others: Unit[]): Unit[] {
   return others
     .filter((u) => u.side !== me.side)
     .map((unit) => ({ unit, walk: walk(unit), far: distance(me.pos, unit.pos) }))
-    .sort((a, b) => (a.walk === b.walk ? 0 : a.walk - b.walk) || a.far - b.far || a.unit.hp - b.unit.hp)
+    .sort((a, b) => (hunter ? Number(a.walk === Infinity) - Number(b.walk === Infinity) || a.unit.hp / a.unit.maxHp - b.unit.hp / b.unit.maxHp : 0) || (a.walk === b.walk ? 0 : a.walk - b.walk) || a.far - b.far || a.unit.hp - b.unit.hp)
     .map((t) => t.unit);
 }
 

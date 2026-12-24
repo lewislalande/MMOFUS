@@ -48,14 +48,14 @@ test("les baies soignent 20 PV, sans dépasser le maximum ni se gaspiller", () =
   expect(c.berries).toBe(1);
 });
 
-test("montée de niveau, y compris plusieurs à la fois, plafonnée à 5", () => {
+test("montée de niveau, y compris plusieurs à la fois, plafonnée au niveau maximum", () => {
   const c = hero();
   c.hp = 10;
   gainXp(c, 350, content);
   expect(c).toMatchObject({ level: 3, xp: 50, hp: 20 });
   expect(characterStats(c, content)).toMatchObject({ maxHp: 60, power: 10 });
   gainXp(c, 99999, content);
-  expect(c).toMatchObject({ level: 5, xp: 0 });
+  expect(c).toMatchObject({ level: content.rules.maxLevel, xp: 0 });
 });
 
 test("potions : achetées avec des pièces, bues hors combat, jamais gaspillées", () => {

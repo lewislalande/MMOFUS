@@ -1,10 +1,17 @@
 import type { Pos } from "./types.ts";
 import { randomInt, nextRandom } from "./rng.ts";
 
-export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house"; name: string; x: number; y: number; w: number; h: number };
-export type Npc = { id: string; name: string; sprite: string; x: number; y: number; /** Objets vendus. */ sells?: string[]; idle: string[] };
+export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house" | "capsule"; name: string; x: number; y: number; w: number; h: number;
+  /** Centre de soin ouvert à tous dès le départ. */
+  open?: boolean | undefined;
+  /** Pour une capsule : le centre de soin qu'elle dessert. */
+  center?: string | undefined;
+};
+/** Partie nommée de la carte. La première qui contient un point l'emporte. */
+export type Zone = { id: string; name: string; x: number; y: number; w: number; h: number; /** Les monstres n'y entrent pas. */ safe: boolean };
+export type Npc = { id: string; name: string; sprite: string; /** Métier, puis où le trouver, pour les textes d'aide. */ role?: string | undefined; place?: string | undefined; x: number; y: number; /** Objets vendus. */ sells?: string[]; idle: string[] };
 export type GroupSpawn = { id: string; encounter: string; x: number; y: number; radius: number };
-export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid";
+export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave";
 
 /** Coordonnées en tuiles ; une position est le point au sol d'un personnage. */
 export type World = {
@@ -14,7 +21,7 @@ export type World = {
   terrain: Terrain[][];
   solid: boolean[][];
   spawn: Pos;
-  safe: { x: number; y: number; w: number; h: number };
+  zones: Zone[];
   buildings: Building[];
   groups: GroupSpawn[];
   npcs: Npc[];
@@ -26,14 +33,25 @@ export const GROUP_SPEED = 1.2;
 /** Demi-largeur du corps au sol. */
 export const BODY = 0.3;
 
-const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road"]);
+const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave"]);
 export const isSolidTerrain = (t: Terrain) => !WALKABLE.has(t);
 
 /** Devant la porte d'un bâtiment. */
 export const doorOf = (b: Building): Pos => ({ x: b.x + b.w / 2, y: b.y + b.h + 0.5 });
 
-export const inSafeZone = (w: World, p: Pos, margin = 0) =>
-  p.x > w.safe.x - margin && p.x < w.safe.x + w.safe.w + margin && p.y > w.safe.y - margin && p.y < w.safe.y + w.safe.h + margin;
+const inside = (z: Zone, p: Pos, margin = 0) =>
+  p.x > z.x - margin && p.x < z.x + z.w + margin && p.y > z.y - margin && p.y < z.y + z.h + margin;
+export const zoneAt = (w: World, p: Pos): Zone | undefined => w.zones.find((z) => inside(z, p));
+export const inSafeZone = (w: World, p: Pos, margin = 0) => w.zones.some((z) => z.safe && inside(z, p, margin));
+
+/** Centres de soin que ce personnage peut utiliser. */
+export const openCenters = (w: World, centers: string[]): Building[] =>
+  w.buildings.filter((b) => b.kind === "care" && (b.open || centers.includes(b.id)));
+/** Le bâtiment dont la porte est la plus proche. */
+export function nearestDoor(buildings: Building[], p: Pos): Building | undefined {
+  const far = (b: Building) => Math.hypot(doorOf(b).x - p.x, doorOf(b).y - p.y);
+  return [...buildings].sort((a, b) => far(a) - far(b))[0];
+}
 
 export function isFree(w: World, p: Pos): boolean {
   for (const x of [p.x - BODY, p.x + BODY]) {
@@ -62,7 +80,7 @@ export type Roamer = GroupSpawn & { home: Pos; target: Pos | null; waitMs: numbe
 export const createRoamer = (spawn: GroupSpawn): Roamer =>
   ({ ...spawn, home: { x: spawn.x, y: spawn.y }, target: null, waitMs: 0 });
 
-/** Les monstres se promènent autour de leur point d'attache et n'entrent jamais au village. */
+/** Les monstres se promènent autour de leur point d'attache et n'entrent jamais dans un lieu sûr. */
 export function roam(w: World, r: Roamer, dice: { rng: number }, ms = WORLD_TICK_MS) {
   if (r.waitMs > 0) { r.waitMs -= ms; return; }
   if (!r.target) {

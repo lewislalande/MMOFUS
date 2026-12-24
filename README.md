@@ -34,6 +34,7 @@ Déplacement : ZQSD, flèches, ou clic maintenu. Sur téléphone, garde le doigt
 | Comptes avec mot de passe, sauvegarde dans Supabase | Fait |
 | Le sage Ormeau, première quête qui sert de tutoriel, points et sorts à apprendre | Fait |
 | Pièces, marchande de potions, sac | Fait |
+| Forêt corrompue : centre de soin, capsules de voyage, quatre espèces, gardien | Fait |
 | Équipement : anneau et gemmes | À faire |
 | Quatre créatures jouables, avec 5 sorts propres à chacune | Fait |
 | Donjon avec un gardien | À faire |

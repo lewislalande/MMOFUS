@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { affectedCells, isActive, posKey } from "@mmo/game-core";
 import type { Arena, CombatEvent, CombatState, Content, Pos, Unit } from "@mmo/game-core";
-import { SPRITE_IDS, boardSpriteUrl } from "./sprites.ts";
+import { SCALE, SPRITE_IDS, boardSpriteUrl } from "./sprites.ts";
 
 export const CELL = 64;
 const center = (p: Pos) => ({ x: p.x * CELL + CELL / 2, y: p.y * CELL + CELL / 2 });
@@ -10,12 +10,9 @@ export type Overlay = { cells: Tint[]; path: Pos[]; area: Pos[]; cursor: Pos | n
 const FONT = "Fredoka, 'Trebuchet MS', sans-serif";
 export const ELEMENT_COLORS: Record<string, number> = { feu: 0xff7a3c, eau: 0x4fb8f0, plante: 0x7ccf4f, roche: 0xd0ab7c };
 
-/** Taille à l'écran, si elle diffère de 76. */
-const SIZES: Record<string, number> = { cendrel: 92, "jeune-epineux": 58, "jeune-crapierre": 58 };
-
 type View = {
   box: Phaser.GameObjects.Container; art: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics;
-  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; haste: boolean; mine: boolean; idle: Phaser.Tweens.Tween | undefined;
+  hp: number; maxHp: number; shield: number; burn: boolean; slow: boolean; haste: boolean; mine: boolean; /** Hauteur du dessin. */ tall: number; idle: Phaser.Tweens.Tween | undefined;
 };
 
 export class Board extends Phaser.Scene {
@@ -98,10 +95,10 @@ export class Board extends Phaser.Scene {
     ring.fillStyle(0x0b241f, 0.35).fillEllipse(0, 20, 48, 20);
     ring.lineStyle(3, !mine ? 0xff5a5f : u.id === this.me ? 0xffd35c : 0x7fd8f5, 1).strokeEllipse(0, 20, 50, 21);
     const key = u.monsterId ?? u.creature ?? "";
-    const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(SIZES[key] ?? 76, SIZES[key] ?? 76).setFlipX(!mine);
+    const art = this.add.image(0, 26, key).setOrigin(0.5, 0.92).setDisplaySize(76 * (SCALE[key] ?? 1), 76 * (SCALE[key] ?? 1)).setFlipX(!mine);
     const bar = this.add.graphics();
     const box = this.add.container(x, y, [ring, art, bar]).setDepth(10 + y);
-    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, mine, idle: undefined };
+    const v: View = { box, art, bar, hp: u.hp, maxHp: u.maxHp, shield: u.shield, burn: u.burnTurns > 0, slow: u.slowed > 0, haste: u.hasted > 0, mine, tall: 76 * (SCALE[key] ?? 1), idle: undefined };
     if (!this.still) v.idle = this.tweens.add({ targets: art, scaleY: art.scaleY * 1.045, duration: 700 + 90 * this.views.size, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.views.set(u.id, v);
     if (mine && u.id !== this.me) this.tags.set(u.id, this.text(x, y, u.name, "#d6f3ff", 19));
@@ -109,11 +106,13 @@ export class Board extends Phaser.Scene {
   }
 
   private paintBar(v: View) {
+    // Au-dessus des grands gardiens aussi.
+    const top = -44 - Math.max(0, v.tall - 92) * 0.85;
     const g = v.bar.clear();
     const ratio = Math.max(0, v.hp / v.maxHp);
-    g.fillStyle(0x10201d, 0.9).fillRoundedRect(-25, -44, 50, 9, 4);
-    if (ratio > 0) g.fillStyle(ratio > 0.5 ? 0x7be06a : ratio > 0.25 ? 0xffc940 : 0xff5a5f, 1).fillRoundedRect(-23, -42, Math.max(4, 46 * ratio), 5, 2);
-    if (v.shield > 0) g.lineStyle(3, 0xe9dcc4, 1).strokeRoundedRect(-27, -46, 54, 13, 6);
+    g.fillStyle(0x10201d, 0.9).fillRoundedRect(-25, top, 50, 9, 4);
+    if (ratio > 0) g.fillStyle(ratio > 0.5 ? 0x7be06a : ratio > 0.25 ? 0xffc940 : 0xff5a5f, 1).fillRoundedRect(-23, top + 2, Math.max(4, 46 * ratio), 5, 2);
+    if (v.shield > 0) g.lineStyle(3, 0xe9dcc4, 1).strokeRoundedRect(-27, top - 2, 54, 13, 6);
     if (v.burn) g.fillStyle(0xff7a3c, 1).fillTriangle(20, 6, 26, -8, 32, 6);
     if (v.slow) g.lineStyle(4, 0x7ccf4f, 1).lineBetween(-32, 4, -20, 4).lineBetween(-32, -3, -20, -3);
     if (v.haste) g.lineStyle(4, 0x7fd8f5, 1).lineBetween(-32, 14, -26, 8).lineBetween(-26, 8, -20, 14);
@@ -163,7 +162,7 @@ export class Board extends Phaser.Scene {
     this.labels.forEach((l) => l.destroy());
     this.labels = o.labels.flatMap(({ unit, text, color }) => {
       const v = this.views.get(unit);
-      return v ? [this.text(v.box.x, v.box.y - 58, text, color, 25)] : [];
+      return v ? [this.text(v.box.x, v.box.y - 58 - Math.max(0, v.tall - 92) * 0.85, text, color, 25)] : [];
     });
   }
 
@@ -267,7 +266,7 @@ export class Board extends Phaser.Scene {
     const key = `sol-${arena.id}`;
     if (!this.textures.exists(key)) {
       const texture = this.textures.createCanvas(key, arena.width * CELL, arena.height * CELL)!;
-      (arena.theme === "house" ? paintHouse : paintBlight)(texture.getContext(), arena);
+      PAINTERS[arena.theme](texture.getContext(), arena);
       texture.refresh();
     }
     this.ground?.destroy();
@@ -359,6 +358,69 @@ function paintHouse(c: CanvasRenderingContext2D, arena: Arena) {
     }
   }));
 }
+
+type Paint = CanvasRenderingContext2D;
+const poly = (c: Paint, x: number, y: number, points: number[][], fill: string) => {
+  c.fillStyle = fill; c.beginPath();
+  points.forEach(([a, b], i) => (i ? c.lineTo(x + a!, y + b!) : c.moveTo(x + a!, y + b!)));
+  c.closePath(); c.fill();
+};
+const eachTile = (arena: Arena, f: (tile: string, px: number, py: number, n: number) => void) =>
+  arena.tiles.forEach((row, y) => row.forEach((tile, x) => f(tile, x * CELL, y * CELL, noise(x, y))));
+
+/** Forêt corrompue : mousse sombre, gros arbres, mares violettes. */
+function paintForest(c: Paint, arena: Arena) {
+  eachTile(arena, (_, px, py, n) => {
+    c.fillStyle = (px / CELL + py / CELL) % 2 ? "#3f6650" : "#47705a";
+    c.fillRect(px, py, CELL, CELL);
+    if (n > 0.6) {
+      c.strokeStyle = "#6d9a63"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
+      for (const d of [-8, 0, 8]) { c.moveTo(px + 32 + d / 2, py + 48); c.quadraticCurveTo(px + 32 + d, py + 38, px + 32 + d * 1.8, py + 34); }
+      c.stroke();
+    } else if (n < 0.08) {
+      c.fillStyle = "#e9d9c0"; c.fillRect(px + 29, py + 32, 7, 12);
+      c.fillStyle = "#d45fc4"; c.beginPath(); c.ellipse(px + 32, py + 32, 13, 9, 0, Math.PI, 0); c.fill();
+    }
+  });
+  eachTile(arena, (tile, px, py) => {
+    if (tile !== "hole") return;
+    c.fillStyle = "#2b4a3c"; c.beginPath(); c.roundRect(px - 1, py + 1, CELL + 2, CELL - 1, 20); c.fill();
+  });
+  eachTile(arena, (tile, px, py) => {
+    if (tile !== "hole") return;
+    c.fillStyle = "#8d3f96"; c.beginPath(); c.roundRect(px + 3, py + 6, CELL - 6, CELL - 12, 18); c.fill();
+    c.strokeStyle = "#d58add"; c.lineWidth = 4; c.beginPath(); c.moveTo(px + 18, py + 28); c.quadraticCurveTo(px + 30, py + 20, px + 42, py + 28); c.stroke();
+  });
+  eachTile(arena, (tile, px, py) => {
+    if (tile !== "rock") return;
+    c.fillStyle = "rgba(16,30,24,.5)"; c.beginPath(); c.ellipse(px + 34, py + 54, 29, 9, 0, 0, 7); c.fill();
+    c.fillStyle = "#5b4032"; c.fillRect(px + 24, py + 36, 16, 20);
+    for (const [x, y, r, color] of [[32, 26, 27, "#1f4a38"], [20, 30, 15, "#28604a"], [42, 28, 16, "#28604a"], [30, 14, 15, "#3b7f5c"]] as const) { c.fillStyle = color; c.beginPath(); c.arc(px + x, py + y, r, 0, 7); c.fill(); }
+  });
+}
+
+/** Grotte du corrupteur : pierre sombre, parois et cristaux. */
+function paintCave(c: Paint, arena: Arena) {
+  eachTile(arena, (tile, px, py, n) => {
+    c.fillStyle = (px / CELL + py / CELL) % 2 ? "#4b4457" : "#544c61";
+    c.fillRect(px, py, CELL, CELL);
+    if (tile === "floor" && n > 0.75) { c.fillStyle = "#3f394a"; c.beginPath(); c.ellipse(px + 32, py + 36, 6 + n * 10, 5, 0, 0, 7); c.fill(); }
+    if (tile === "floor" && n < 0.1) { c.strokeStyle = "#e05bd0"; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(px + 8, py + 44); c.lineTo(px + 26, py + 30); c.lineTo(px + 36, py + 40); c.lineTo(px + 54, py + 22); c.stroke(); }
+    if (tile !== "rock") return;
+    const edge = px === 0 || py === 0 || px === (arena.width - 1) * CELL || py === (arena.height - 1) * CELL;
+    if (edge) {
+      c.fillStyle = "#29232f"; c.fillRect(px, py, CELL, CELL);
+      poly(c, px, py, [[6, 58], [14, 22], [34, 8], [54, 26], [58, 58]], "#39323f");
+      poly(c, px, py, [[14, 22], [34, 8], [38, 28], [22, 34]], "#4a4252");
+    } else {
+      c.fillStyle = "rgba(20,14,26,.5)"; c.beginPath(); c.ellipse(px + 33, py + 55, 27, 8, 0, 0, 7); c.fill();
+      poly(c, px, py, [[8, 56], [14, 24], [24, 34], [32, 4], [42, 30], [52, 20], [57, 56]], "#7a3f96");
+      poly(c, px, py, [[32, 4], [42, 30], [38, 56], [30, 56], [26, 28]], "#b06ad0");
+      poly(c, px, py, [[14, 24], [22, 38], [20, 56], [8, 56]], "#d9a2ee");
+    }
+  });
+}
+const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave };
 
 export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {
   return new Promise((resolve) => {

@@ -13,7 +13,7 @@ export function createCharacter(
   const spells = [...(input.spells ?? creature.starters)];
   return {
     id: input.id, name: input.name, creature: input.creature, level: 1, xp: 0, hp: creature.hp, berries: content.rules.berryStart, coins: 0, items: {},
-    spells, known: [...spells], ranks: {}, stats: noStats(), quests: {},
+    spells, known: [...spells], ranks: {}, stats: noStats(), quests: {}, centers: [],
   };
 }
 
@@ -28,6 +28,7 @@ export function repairCharacter(c: Character, content: Content) {
   c.ranks = Object.fromEntries(Object.entries(c.ranks ?? {}).filter(([id]) => c.known.includes(id)));
   c.stats = { ...noStats(), ...c.stats };
   c.quests ??= {};
+  c.centers ??= [];
   c.coins ??= 0;
   c.items = Object.fromEntries(Object.entries(c.items ?? {}).filter(([id, n]) => Object.hasOwn(content.items, id) && n > 0));
   // Trop dépensé (règles modifiées) : on rend tout plutôt que de garder un personnage impossible.
