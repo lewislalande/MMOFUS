@@ -82,8 +82,9 @@ test("centre débloqué, voyage en capsule, chasse, et réveil dans la forêt ap
   const meet = async () => {
     fight = null;
     for (let i = 0; i < 400 && !last(); i++) {
-      const g = world.groups[0]!, d = { x: g.x - me().x, y: g.y - me().y }, l = Math.max(0.01, Math.hypot(d.x, d.y));
-      room.send("move", { seq: ++seq, x: d.x / l, y: d.y / l });
+      const g = world.groups[0]!, d = { x: g.x - me().x, y: g.y - me().y }, l = Math.hypot(d.x, d.y);
+      // Arrivé pendant la protection de 3 secondes : on piétine, car seul un joueur qui bouge lance un combat.
+      room.send("move", { seq: ++seq, ...(l < 0.4 ? { x: i % 2 ? 1 : -1, y: 0 } : { x: d.x / l, y: d.y / l }) });
       await wait(40);
     }
     expect(last()).not.toBeNull();

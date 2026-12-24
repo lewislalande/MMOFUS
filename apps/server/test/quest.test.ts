@@ -12,6 +12,8 @@ import { MemoryStore } from "../src/store.ts";
 
 // Monde de test : le sage, la bâtisse et le temple à portée du point d'arrivée.
 const content = loadContent();
+// Monstres fragiles : la victoire ne dépend pas du hasard.
+content.monsters["jeune-epineux"]!.hp = content.monsters["jeune-crapierre"]!.hp = 6;
 const world = loadWorld(content);
 const house = world.buildings.find((b) => b.kind === "abandoned")!;
 world.spawn = doorOf(house);
@@ -46,6 +48,7 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
   room.send("quest", { id: "batisse", action: "accept" });
   await until(() => hero.quests.batisse !== undefined, "quête acceptée");
 
+  // Dans la première salle, on attend d'être blessé, pour pouvoir boire une potion ensuite.
   for (const step of [1, 2]) {
     fight = null;
     room.send("enter", house.id);
@@ -61,7 +64,7 @@ test("du sage au niveau 2 : quête, deux salles privées, récompense, points", 
       if (u.outcome) break;
       const s: CombatState = structuredClone({ ...u.state, arena: content.arenas[u.state.arena]!, rng: 0 });
       const before = updates;
-      room.send("fight", { type: "act", action: rusher(s, content) });
+      room.send("fight", { type: "act", action: step === 1 && s.units.find((x) => x.id === u.you)!.hp === 50 ? { type: "endTurn" } : rusher(s, content) });
       await until(() => updates > before, "réponse");
     }
     expect(last()!.outcome).toMatchObject({ won: true });
