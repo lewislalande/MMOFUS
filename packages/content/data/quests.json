@@ -407,8 +407,73 @@
     ],
     "thanks": [
       "Elle brille deux fois plus ! Tu as le coup de patte. Reviens quand tu veux : tant que tu auras des minerais, ma table est à toi.",
-      "Un ami à moi, Leuvernis, garde un centre près d'un volcan. Il parle d'une statue, sous la roche, qui réveille les talents endormis…",
-      "Mais la route est sous la brume, pour l'instant. Quand elle se lèvera, tu seras prêt. Et si tu croises un chamois, là-bas… non, rien."
+      "Un ami à moi, Leuvernis, garde un centre au pied d'un volcan. Il parle d'une statue, sous la roche, qui réveille les talents endormis…",
+      "Reste un instant, je t'explique la route. Et si tu croises un chamois, là-bas… non, rien."
+    ]
+  },
+  {
+    "id": "volcan",
+    "name": "La route des cendres",
+    "giver": "leucocu",
+    "to": "leuvernis",
+    "goal": {
+      "type": "center",
+      "building": "soin-volcan"
+    },
+    "reward": {
+      "xp": 200,
+      "berries": 2,
+      "coins": 40
+    },
+    "objective": "Prends le sentier à l'est de la montagne et débloque le centre de soin du volcan",
+    "back": "Parle à Leuvernis, à côté du centre du volcan",
+    "offer": [
+      "Tes gemmes brillent, tes sorts sont affûtés. Mais il y a autre chose en toi. Un talent. Et ça, ça ne se sertit pas.",
+      "À l'est, passé les falaises, la neige devient de la cendre. Au pied du volcan, il y a un centre de soin, et Leuvernis. Tu le reconnaîtras : il est couvert de peinture.",
+      "Il s'occupe d'une statue, sous le volcan. Une déesse, à ce qu'on dit. Va lui parler. Moi, je garde la table, au cas où quelqu'un reviendrait."
+    ],
+    "reminder": [
+      "Au premier virage du sentier, au-dessus du refuge, prends à droite. La route de l'est longe les falaises.",
+      "Là-bas, ça brûle. Si tu as une potion ou deux dans ton sac, ce n'est pas du luxe."
+    ],
+    "thanks": [
+      "Ne bouge plus ! … Parfait. La lumière était parfaite. Pardon, bonjour. Leuvernis, peintre, et gardien de ce centre à mes heures perdues.",
+      "Leucocu t'envoie ? Il va bien ? Il a parlé du chamois ? … Il a parlé du chamois. Repose-toi, le centre est ouvert."
+    ]
+  },
+  {
+    "id": "talent",
+    "name": "Celle qui veille sous le feu",
+    "giver": "leuvernis",
+    "goal": {
+      "type": "shrine",
+      "encounters": [
+        "accueil-volcan",
+        "gardien-volcan"
+      ],
+      "then": "Prie devant la statue de la déesse, au fond de la grotte, et choisis ton talent"
+    },
+    "reward": {
+      "xp": 400,
+      "berries": 3,
+      "coins": 100
+    },
+    "objective": "Entre dans la grotte sous le volcan et chasse les monstres qui l'occupent",
+    "back": "Raconte tout à Leuvernis, à côté du centre du volcan",
+    "offer": [
+      "Sous le volcan, il y a une grotte. Au fond, la statue de la déesse. On dit qu'elle réveille ce que chacun porte en soi. Moi, elle m'a donné le goût du rouge.",
+      "Il y a quelque temps, des monstres corrompus s'y sont installés. Je ne peux plus la vernir. Je ne peux même plus l'approcher. Elle doit s'écailler, la pauvre.",
+      "Ils t'attendront dès l'entrée, et il y a plus gros derrière. Va faire le ménage. Ensuite, prie devant elle. Si elle t'écoute, tu ne seras plus tout à fait le même."
+    ],
+    "reminder": [
+      "La grotte s'ouvre au nord, droit devant, au pied du volcan. Un groupe garde l'entrée, et un Magmastodonte dort derrière lui. Enfin, dormait.",
+      "Entre les deux combats, mange une baie ou bois une potion. Et si tu es à plusieurs, écartez-vous : il piétine tout ce qui est près de lui.",
+      "Quand la grotte sera calme, approche-toi de la statue et choisis ton talent."
+    ],
+    "thanks": [
+      "Oh… ça se voit. Tu te tiens autrement. Elle t'a répondu.",
+      "Si un jour tu veux un autre talent, retourne la voir. Elle ne se vexe pas. Les déesses ont le temps.",
+      "Moi, je reprends mes pinceaux. Et toi… repasse voir Ormeau, un de ces jours. Il sera fier. Il ne le dira pas, mais il sera fier."
     ]
   }
 ]

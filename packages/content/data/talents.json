@@ -1,0 +1,10 @@
+[
+  { "id": "braises-tenaces", "name": "Braises tenaces", "element": "feu", "effect": { "type": "burn", "turns": 1 } },
+  { "id": "sang-brulant", "name": "Sang brûlant", "element": "feu", "effect": { "type": "rage", "percent": 15, "below": 0.5 } },
+  { "id": "eau-claire", "name": "Eau claire", "element": "eau", "effect": { "type": "healing", "percent": 20 } },
+  { "id": "premier-courant", "name": "Premier courant", "element": "eau", "effect": { "type": "firstMp", "mp": 1 } },
+  { "id": "epines", "name": "Épines", "element": "plante", "effect": { "type": "thorns", "damage": 3 } },
+  { "id": "racines-profondes", "name": "Racines profondes", "element": "plante", "effect": { "type": "regen", "hp": 3 } },
+  { "id": "ancrage", "name": "Ancrage", "element": "roche", "effect": { "type": "steady" } },
+  { "id": "carapace", "name": "Carapace", "element": "roche", "effect": { "type": "startShield", "amount": 10 } }
+]

@@ -7,7 +7,7 @@ import type { Client } from "@colyseus/core";
 import { schema, t } from "@colyseus/schema";
 import type { Character, CombatEvent, Content, Pos, Roamer, World } from "@mmo/game-core";
 import {
-  acceptQuest, animationMs, canTravel, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
+  acceptQuest, animationMs, canTravel, chooseTalent, nearestDoor, openCenters, recordTravel, recordWin, applyOutcome, characterStats, cleanCommand, clearRoom, combatOutcomes, createCharacter, createRoamer, doorOf,
   buyItem, eatBerry, equipSpells, Fight, finishQuest, gatherOres, healAtCenter, improveSpell, isFree, learnSpell, nextRandom, nextRoom, questLoot, repairCharacter, resetPoints, roam,
   setGem, spendStat, takeGem, upgradeGem, useItem, walk, WALK_SPEED, winGem, WORLD_TICK_MS,
 } from "@mmo/game-core";
@@ -165,6 +165,12 @@ export class WorldRoom extends Room {
       if (!table) return;
       if (!this.close(client, doorOf(table), CARE_REACH)) return this.tell(client, "refused", "too-far");
       this.change(client, (h) => typeof id === "string" && upgradeGem(h, id, this.content));
+    },
+    pray: (client: Client, id: unknown) => {
+      const statue = this.world.buildings.find((b) => b.kind === "statue");
+      if (!statue) return;
+      if (!this.close(client, doorOf(statue), CARE_REACH)) return this.tell(client, "refused", "too-far");
+      this.change(client, (h) => typeof id === "string" && chooseTalent(h, id, this.content));
     },
     improve: (client: Client, id: unknown) => this.change(client, (h) => typeof id === "string" && improveSpell(h, id, this.content)),
     respec: (client: Client) => {

@@ -97,11 +97,11 @@ export class WorldScene extends Phaser.Scene {
     this.world.terrain.forEach((row, y) => row.forEach((t, x) => {
       const key = t === "tree" ? `tree-${variant(x, y, 2)}` : t === "deadTree" ? `dead-${variant(x, y, 2)}`
         : t === "ruin" ? `ruin-${variant(x, y, 3)}` : t === "rubble" ? "rubble" : t === "pine" || t === "fir" ? `pine-${variant(x, y, 2)}`
-          : t === "cliff" ? `cliff-${variant(x, y, 9) === 0 ? 2 : variant(x, y, 2)}` : t === "snowPine" ? `snowpine-${variant(x, y, 2)}` : t === "willow" ? `willow-${variant(x, y, 2)}` : t === "reed" ? `reed-${variant(x, y, 2)}` : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : null;
+          : t === "basalt" ? `basalt-${variant(x, y, 5) === 0 ? 1 : 0}` : t === "charred" ? `charred-${variant(x, y, 2)}` : t === "cliff" ? `cliff-${variant(x, y, 9) === 0 ? 2 : variant(x, y, 2)}` : t === "snowPine" ? `snowpine-${variant(x, y, 2)}` : t === "willow" ? `willow-${variant(x, y, 2)}` : t === "reed" ? `reed-${variant(x, y, 2)}` : t === "stump" ? `stump-${variant(x, y, 2)}` : t === "rock" ? `rock-${variant(x, y, 7) === 0 ? 1 : 0}` : null;
       if (!key) return;
       const p = PROPS[key]!;
       const flip = t !== "ruin" && variant(y, x, 2) === 1;
-      const image = place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" || t === "cliff" ? 0 : 4), p.w, p.h).setFlipX(flip);
+      const image = place(key, (x + 0.5) * TILE, (y + 1) * TILE - (t === "ruin" || t === "rock" || t === "cliff" || t === "basalt" ? 0 : 4), p.w, p.h).setFlipX(flip);
       this.chunks.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)!.props.push(image);
     }));
     for (const b of this.world.buildings) {

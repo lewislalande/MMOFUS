@@ -15,5 +15,9 @@
   { "id": "marmoroc", "name": "Marmoroc", "element": "roche", "hp": 38, "initiative": 5, "power": 0, "resistances": {}, "ai": "melee", "spells": ["coup-incisives", "boule-pierre"], "xp": 48, "coins": 9, "ore": "fer" },
   { "id": "gypierre", "name": "Gypierre", "element": "roche", "hp": 29, "initiative": 9, "power": 0, "resistances": {}, "ai": "ranged", "spells": ["lache-pierre", "pluie-cailloux"], "xp": 48, "coins": 9, "ore": "cuivre" },
   { "id": "givrelin", "name": "Givrelin", "element": "eau", "hp": 31, "initiative": 14, "power": 0, "mp": 5, "resistances": {}, "ai": "hunter", "spells": ["morsure-givre"], "xp": 48, "coins": 9, "ore": "quartz" },
-  { "id": "taupinacle", "name": "Taupinacle", "element": "roche", "hp": 170, "initiative": 6, "power": 0, "resistances": { "eau": 20, "plante": 25, "feu": -50, "roche": -30 }, "ai": "melee", "spells": ["griffes-pioche", "jet-cristal", "eboulement"], "xp": 240, "coins": 70, "ore": "cristal" }
+  { "id": "taupinacle", "name": "Taupinacle", "element": "roche", "hp": 170, "initiative": 6, "power": 0, "resistances": { "eau": 20, "plante": 25, "feu": -50, "roche": -30 }, "ai": "melee", "spells": ["griffes-pioche", "jet-cristal", "eboulement"], "xp": 240, "coins": 70, "ore": "cristal" },
+  { "id": "fumeron", "name": "Fumeron", "element": "feu", "hp": 31, "initiative": 9, "power": 0, "resistances": { "plante": -20 }, "ai": "ranged", "spells": ["jet-vapeur", "bouffee-ardente"], "xp": 60, "coins": 11 },
+  { "id": "scorille", "name": "Scorille", "element": "roche", "hp": 42, "initiative": 6, "power": 0, "resistances": {}, "ai": "melee", "spells": ["poing-scorie", "eclat-scorie"], "xp": 60, "coins": 11 },
+  { "id": "phalumine", "name": "Phalumine", "element": "feu", "hp": 30, "initiative": 15, "power": 0, "mp": 5, "resistances": { "plante": -20 }, "ai": "hunter", "spells": ["ailes-braise"], "xp": 60, "coins": 11 },
+  { "id": "magmastodonte", "name": "Magmastodonte", "element": "feu", "hp": 180, "initiative": 7, "power": 0, "resistances": { "plante": -30, "feu": -10, "eau": -5 }, "ai": "melee", "spells": ["coup-defenses", "souffle-lave", "pietinement"], "xp": 300, "coins": 90 }
 ]

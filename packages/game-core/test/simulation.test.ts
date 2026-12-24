@@ -57,8 +57,8 @@ test("400 combats variés, de 1 à 8 joueurs, se terminent sans état impossible
 test("chaque créature gagne seule les combats de quête et moyens avec ses sorts de départ", { timeout: 60_000 }, () => {
   for (const c of Object.values(content.creatures)) for (const e of Object.values(content.encounters)) {
     if (!e.quest && e.difficulty !== "moyenne") continue;
-    // On arrive en forêt vers le niveau 3, au lac au niveau 5 au moins, en montagne au niveau 6 : un de moins ici pour ces deux zones, par prudence.
-    const heroLevel = { forest: 3, lake: 4, mountain: 5 }[content.arenas[e.arena]!.theme as string];
+    // On arrive en forêt vers le niveau 3, au lac au niveau 5 au moins, en montagne au niveau 6, au volcan au niveau 8 : un de moins ici pour ces trois zones, par prudence.
+    const heroLevel = { forest: 3, lake: 4, mountain: 5, volcano: 7 }[content.arenas[e.arena]!.theme as string];
     let wins = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const { state } = runCombat(content, { creature: c.id, spells: c.starters, monsters: e.monsters, arena: e.arena, level: e.level, ...(heroLevel ? { heroLevel, invest: true } : {}), seed, bot: tactician });

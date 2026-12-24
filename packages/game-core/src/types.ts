@@ -101,7 +101,7 @@ export type Arena = {
   id: string;
   width: number;
   height: number;
-  theme: "blight" | "house" | "forest" | "cave" | "lake" | "mountain";
+  theme: "blight" | "house" | "forest" | "cave" | "lake" | "mountain" | "volcano";
   tiles: Tile[][];
   playerStarts: Pos[];
   monsterStarts: Pos[];
@@ -115,6 +115,25 @@ export type Gem = { id: string; name: string; stat: Stat; points: number;
   next?: { gem: string; ores: Record<string, number> } | undefined;
 };
 export type Ore = { id: string; name: string };
+/** Don permanent, choisi à la statue parmi ceux de son élément. */
+export type TalentEffect =
+  /** Tes brûlures durent plus longtemps. */
+  | { type: "burn"; turns: number }
+  /** Dégâts en plus, en %, tant que tu as moins de `below` de tes PV. */
+  | { type: "rage"; percent: number; below: number }
+  /** Tes sorts de soin rendent plus, en %. */
+  | { type: "healing"; percent: number }
+  /** PM en plus à ton premier tour. */
+  | { type: "firstMp"; mp: number }
+  /** Dégâts à qui te blesse au contact. */
+  | { type: "thorns"; damage: number }
+  /** PV rendus au début de chacun de tes tours. */
+  | { type: "regen"; hp: number }
+  /** On ne peut pas te pousser. */
+  | { type: "steady" }
+  /** Bouclier dès le début du combat, jusqu'à ton deuxième tour. */
+  | { type: "startShield"; amount: number };
+export type Talent = { id: string; name: string; element: string; effect: TalentEffect };
 export type Quest = {
   id: string;
   name: string;
@@ -135,6 +154,8 @@ export type Quest = {
     /** Battre au moins un monstre de chaque espèce. */
     /** `loot` : objet de quête laissé à coup sûr par chaque espèce. */
     | { type: "hunt"; monsters: string[]; loot?: Record<string, string> | undefined }
+    /** Gagner ces combats, puis choisir un talent à la statue. `then` : l'objectif une fois les combats gagnés. */
+    | { type: "shrine"; encounters: string[]; then: string }
     /** Gagner ce combat, seul ou à plusieurs. */
     /** `hidden` : l'endroit n'est pas indiqué, il faut le trouver. */
     | { type: "boss"; encounter: string; loot?: string | undefined; hidden?: boolean | undefined };
@@ -170,6 +191,7 @@ export type Content = {
   items: Record<string, Item>;
   gems: Record<string, Gem>;
   ores: Record<string, Ore>;
+  talents: Record<string, Talent>;
 };
 
 export type Unit = {
@@ -204,6 +226,7 @@ export type Unit = {
   slowed: number;
   hasted: number;
   shield: number;
+  talent: string | null;
 };
 
 export type CombatState = {
@@ -232,7 +255,7 @@ export type CombatEvent =
   | { type: "turnStarted"; unit: string; round: number }
   | { type: "moved"; unit: string; path: Pos[] }
   | { type: "cast"; unit: string; spell: string; target: Pos }
-  | { type: "damaged"; unit: string; amount: number; absorbed: number; cause: "spell" | "burn" | "collision" }
+  | { type: "damaged"; unit: string; amount: number; absorbed: number; cause: "spell" | "burn" | "collision" | "thorns" }
   | { type: "healed"; unit: string; amount: number }
   | { type: "shielded"; unit: string; amount: number }
   | { type: "pushed"; unit: string; to: Pos }
@@ -267,6 +290,7 @@ export type Character = {
   gems: Record<string, number>;
   bracelet: string[] | null;
   ores: Record<string, number>;
+  talent: string | null;
   /** Sorts équipés, parmi ceux connus. */
   spells: string[];
   known: string[];

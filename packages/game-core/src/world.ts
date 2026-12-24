@@ -1,7 +1,7 @@
 import type { Pos } from "./types.ts";
 import { randomInt, nextRandom } from "./rng.ts";
 
-export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house" | "capsule" | "bench"; name: string; x: number; y: number; w: number; h: number;
+export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandoned" | "house" | "capsule" | "bench" | "statue"; name: string; x: number; y: number; w: number; h: number;
   /** Centre de soin ouvert à tous dès le départ. */
   open?: boolean | undefined;
   /** Pour une capsule : le centre de soin qu'elle dessert. */
@@ -11,7 +11,7 @@ export type Building = { id: string; kind: "temple" | "care" | "shop" | "abandon
 export type Zone = { id: string; name: string; x: number; y: number; w: number; h: number; /** Les monstres n'y entrent pas. */ safe: boolean };
 export type Npc = { id: string; name: string; sprite: string; /** Métier, puis où le trouver, pour les textes d'aide. */ role?: string | undefined; place?: string | undefined; x: number; y: number; /** Objets vendus. */ sells?: string[]; idle: string[] };
 export type GroupSpawn = { id: string; encounter: string; x: number; y: number; radius: number };
-export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave" | "shore" | "sand" | "water" | "willow" | "reed" | "fog" | "scree" | "snow" | "cliff" | "snowPine" | "fir";
+export type Terrain = "grass" | "path" | "blight" | "road" | "tree" | "deadTree" | "ruin" | "rubble" | "acid" | "forest" | "pine" | "stump" | "rock" | "cave" | "shore" | "sand" | "water" | "willow" | "reed" | "fog" | "scree" | "snow" | "cliff" | "snowPine" | "fir" | "ash" | "lava" | "basalt" | "charred";
 
 /** Coordonnées en tuiles ; une position est le point au sol d'un personnage. */
 export type World = {
@@ -35,7 +35,7 @@ export const GROUP_SPEED = 1.2;
 /** Demi-largeur du corps au sol. */
 export const BODY = 0.3;
 
-const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave", "shore", "sand", "scree", "snow"]);
+const WALKABLE = new Set<Terrain>(["grass", "path", "blight", "road", "forest", "cave", "shore", "sand", "scree", "snow", "ash"]);
 export const isSolidTerrain = (t: Terrain) => !WALKABLE.has(t);
 
 /** Devant la porte d'un bâtiment. */

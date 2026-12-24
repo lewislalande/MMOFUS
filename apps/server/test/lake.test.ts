@@ -96,3 +96,33 @@ test("table de sertissage : il faut être à côté, connaître la leçon et avo
   await wait(100);
   expect((await store.byName("Frondin"))!.hero).toMatchObject({ bracelet: ["vitalite-2"], ores: {} });
 });
+
+test("statue : la grotte doit être nettoyée, puis le talent se choisit et se change", async () => {
+  const hero = createCharacter(content, { id: "a", name: "Ammon", creature: "ammon" });
+  const make = async (name: string, seen: string[]) => {
+    const h = { ...structuredClone(hero), id: name, name };
+    h.quests.talent = { step: 0, done: false, seen };
+    await store.create({ id: name, name, passwordHash: await hashPassword(SECRET), tokenHash: null, hero: h, x: start.x, y: start.y, autoJoin: false });
+    return enter(25710, name, content, world);
+  };
+  const statue = world.buildings.find((b) => b.kind === "statue")!;
+  const far = await make("Loin", ["accueil-volcan", "gardien-volcan"]);
+  far.room.send("pray", "carapace");
+  await wait(150);
+  expect(far.hero().talent).toBeNull();
+  Object.assign(statue, { x: start.x - statue.w / 2, y: start.y - 0.5 - statue.h });
+  far.room.send("pray", "epines");
+  far.room.send("pray", 3);
+  far.room.send("pray", "carapace");
+  await until(() => far.hero().talent === "carapace", "talent choisi");
+  far.room.send("pray", "ancrage");
+  await until(() => far.hero().talent === "ancrage", "talent changé");
+  await far.room.leave();
+  await wait(100);
+  expect((await store.byName("Loin"))!.hero.talent).toBe("ancrage");
+  const early = await make("Presse", ["accueil-volcan"]);
+  early.room.send("pray", "carapace");
+  await wait(150);
+  expect(early.hero().talent).toBeNull();
+  await early.room.leave();
+});

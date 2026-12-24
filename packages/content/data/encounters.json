@@ -27,5 +27,13 @@
   {"id": "mont-duo", "name": "Gardiens de l'éboulis", "arena": "eboulis", "level": 4, "monsters": ["marmoroc", "gypierre"], "difficulty": "moyenne"},
   {"id": "mont-givre", "name": "Souffles blancs", "arena": "crevasse", "level": 4, "monsters": ["givrelin", "marmoroc"], "difficulty": "moyenne"},
   {"id": "mont-trio", "name": "Maîtres des cimes", "arena": "crevasse", "level": 5, "monsters": ["marmoroc", "givrelin", "gypierre"], "difficulty": "difficile"},
-  {"id": "gardien-mine", "name": "Taupinacle, le fouisseur", "arena": "geode", "level": 4, "monsters": ["taupinacle"], "difficulty": "difficile", "gems": {"ids": ["puissance", "resistance"], "chance": 0.3}}
+  {"id": "gardien-mine", "name": "Taupinacle, le fouisseur", "arena": "geode", "level": 4, "monsters": ["taupinacle"], "difficulty": "difficile", "gems": {"ids": ["puissance", "resistance"], "chance": 0.3}},
+  {"id": "fumeron-seul", "name": "Fumeron bougon", "arena": "coulee", "level": 5, "monsters": ["fumeron"], "difficulty": "facile"},
+  {"id": "scorille-seul", "name": "Scorille errant", "arena": "orgues", "level": 5, "monsters": ["scorille"], "difficulty": "facile"},
+  {"id": "phalumine-seule", "name": "Phalumine affamée", "arena": "orgues", "level": 5, "monsters": ["phalumine"], "difficulty": "facile"},
+  {"id": "volcan-duo", "name": "Souffles de cendre", "arena": "orgues", "level": 5, "monsters": ["scorille", "fumeron"], "difficulty": "moyenne"},
+  {"id": "volcan-braises", "name": "Danse des braises", "arena": "coulee", "level": 5, "monsters": ["phalumine", "scorille"], "difficulty": "moyenne"},
+  {"id": "volcan-trio", "name": "Colère du volcan", "arena": "orgues", "level": 6, "monsters": ["scorille", "phalumine", "fumeron"], "difficulty": "difficile"},
+  {"id": "accueil-volcan", "name": "Comité d'accueil", "arena": "coulee", "level": 4, "monsters": ["scorille", "phalumine", "fumeron"], "difficulty": "difficile"},
+  {"id": "gardien-volcan", "name": "Magmastodonte, le gardien", "arena": "caldeira", "level": 5, "monsters": ["magmastodonte"], "difficulty": "difficile", "gems": {"ids": ["vitalite", "puissance", "initiative", "resistance"], "chance": 0.4}}
 ]

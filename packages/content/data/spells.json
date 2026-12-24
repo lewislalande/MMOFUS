@@ -46,5 +46,13 @@
   { "id": "morsure-givre", "name": "Morsure de givre", "element": "eau", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 6}, {"type": "slow"}] },
   { "id": "griffes-pioche", "name": "Griffes-pioches", "element": "roche", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 6, "max": 8}] },
   { "id": "jet-cristal", "name": "Jet de cristal", "element": "roche", "ap": 3, "minRange": 1, "maxRange": 4, "perTurn": 1, "effects": [{"type": "damage", "min": 3, "max": 5}] },
-  { "id": "eboulement", "name": "Éboulement", "element": "roche", "ap": 4, "minRange": 0, "maxRange": 0, "area": "around", "radius": 2, "everyTurns": 3, "effects": [{"type": "damage", "min": 7, "max": 8, "who": "foes"}, {"type": "push", "cells": 1, "who": "foes"}] }
+  { "id": "eboulement", "name": "Éboulement", "element": "roche", "ap": 4, "minRange": 0, "maxRange": 0, "area": "around", "radius": 2, "everyTurns": 3, "effects": [{"type": "damage", "min": 7, "max": 8, "who": "foes"}, {"type": "push", "cells": 1, "who": "foes"}] },
+  { "id": "jet-vapeur", "name": "Jet de vapeur", "element": "eau", "ap": 3, "minRange": 2, "maxRange": 4, "effects": [{"type": "damage", "min": 5, "max": 7}] },
+  { "id": "bouffee-ardente", "name": "Bouffée ardente", "element": "feu", "ap": 4, "minRange": 2, "maxRange": 4, "area": "cross", "everyTurns": 3, "effects": [{"type": "damage", "min": 4, "max": 6}, {"type": "burn"}] },
+  { "id": "poing-scorie", "name": "Poing de scorie", "element": "roche", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 6, "max": 8}] },
+  { "id": "eclat-scorie", "name": "Éclat de scorie", "element": "roche", "ap": 3, "minRange": 2, "maxRange": 3, "perTurn": 1, "effects": [{"type": "damage", "min": 4, "max": 5}] },
+  { "id": "ailes-braise", "name": "Ailes de braise", "element": "feu", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 5, "max": 6}, {"type": "burn"}] },
+  { "id": "coup-defenses", "name": "Coup de défenses", "element": "roche", "ap": 3, "minRange": 1, "maxRange": 1, "effects": [{"type": "damage", "min": 7, "max": 9}, {"type": "push", "cells": 1}] },
+  { "id": "souffle-lave", "name": "Souffle de lave", "element": "feu", "ap": 3, "minRange": 1, "maxRange": 4, "straightLine": true, "perTurn": 1, "effects": [{"type": "damage", "min": 4, "max": 5}, {"type": "burn"}] },
+  { "id": "pietinement", "name": "Piétinement", "element": "roche", "ap": 4, "minRange": 0, "maxRange": 0, "area": "around", "radius": 2, "everyTurns": 3, "effects": [{"type": "damage", "min": 7, "max": 9, "who": "foes"}, {"type": "slow", "who": "foes"}] }
 ]

@@ -1,18 +1,18 @@
 import { Client } from "@colyseus/sdk";
 import type { Room } from "@colyseus/sdk";
 import { loadContent, loadWorld } from "@mmo/content";
-import { canPay, canTravel, canUpgrade, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
+import { canPay, canPray, canTravel, canUpgrade, characterStats, currentQuest, doorOf, gemPoints, hasRanks, nextRoom, openCenters, questLoot, questProgress, skillPoints, statPoints, validSpells } from "@mmo/game-core";
 import type { Character, Stat } from "@mmo/game-core";
 import { cleanName, EXPIRED, NAME, OUTDATED, PARTY_MAX, PORT, validName, WORLD_ROOM } from "@mmo/protocol";
 import type { JoinOptions, ToClient, ToServer, WorldView } from "@mmo/protocol";
 import { ownSpells, toggleSpell } from "./cards.ts";
 import { FightUi } from "./fight-ui.ts";
-import { berryArt, coinArt, gemArt, itemArt, lootArt, oreArt, spriteUrl } from "./sprites.ts";
-import { describeSpell, rangeText } from "./text.ts";
+import { berryArt, coinArt, gemArt, itemArt, lootArt, oreArt, talentArt, spriteUrl } from "./sprites.ts";
+import { describeSpell, describeTalent, rangeText } from "./text.ts";
 import { startWorld } from "./world-scene.ts";
 import type { Spot } from "./world-scene.ts";
 
-const DIALOGS = ["book", "people", "talk", "bag", "shop", "bench"];
+const DIALOGS = ["book", "people", "talk", "bag", "shop", "bench", "shrine"];
 const content = loadContent();
 const world = loadWorld(content);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -83,7 +83,7 @@ async function connect(options: JoinOptions): Promise<boolean> {
       $<HTMLInputElement>("autojoin").checked = w.autoJoin;
       if (!w.durable) toast("Attention : la progression n'est pas encore sauvegardée.");
     });
-    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); drawBag(); drawShop(); drawBench(); } });
+    listen(r, "hero", (h) => { hero = h; memory.set("nom", h.name); memory.set("compte", "1"); memory.set("creature", h.creature); if (!ui.open) { drawHero(); drawAct(); if ($<HTMLDialogElement>("book").open) drawBook(); drawBag(); drawShop(); drawBench(); drawShrine(); } });
     listen(r, "fight", (u) => { if (u.fresh) { for (const id of DIALOGS) $<HTMLDialogElement>(id).close(); scene.sleep(); } ui.receive(u); });
     listen(r, "fightLeft", () => ui.close());
     listen(r, "refused", (why) => { if (ui.open) ui.refused(why); else toast(why === "combat-full" ? "Ce combat est complet." : why === "too-far" ? "Tu es trop loin." : "Trop tard, le combat a commencé."); });
@@ -203,6 +203,10 @@ function questPlace(): { x: number; y: number } | null {
   // Un gardien caché se trouve en cherchant, pas sur la carte.
   if (goal.type === "boss" && goal.hidden) return null;
   if (goal.type === "boss") return world.groups.find((g) => g.encounter === goal.encounter)!;
+  if (goal.type === "shrine") {
+    const next = goal.encounters.find((e) => !hero!.quests[now.quest.id]!.seen?.includes(e));
+    return next ? world.groups.find((g) => g.encounter === next)! : doorOf(world.buildings.find((b) => b.kind === "statue")!);
+  }
   if (goal.type === "upgrade") return world.buildings.filter((b) => b.kind === "bench").map(doorOf)[0]!;
   if (goal.type === "travel") return world.buildings.filter((b) => b.kind === "capsule").map(doorOf).sort((a, b) => far(a) - far(b))[0]!;
   return null;
@@ -234,6 +238,7 @@ function actionAt(spot: Spot): Action | null {
   }
   if (b.kind === "capsule") return { name: b.name, text: canTravel(hero, content) ? "Voyage vers un autre centre de soin." : "Une étrange bulle de verre.", label: canTravel(hero, content) ? "Voyager" : "Regarder", run: () => travel(b.center!) };
   if (b.kind === "bench") return { name: b.name, text: canUpgrade(hero, content) ? "Améliore tes gemmes avec des minerais." : "Un établi, une loupe et des pinces minuscules.", label: canUpgrade(hero, content) ? "Améliorer" : "Regarder", run: openBench };
+  if (b.kind === "statue") return { name: b.name, text: canPray(hero, content) ? "Elle réveille les talents endormis." : "Un visage voilé, une flamme entre les mains.", label: canPray(hero, content) ? "Prier" : "Regarder", run: openShrine };
   if (b.kind === "temple") {
     const spent = Object.values(hero.stats).some((n) => n > 0) || Object.values(hero.ranks).some((n) => n > 1) || skillPoints(hero, content) < (hero.level - 1) * content.rules.skillPointsPerLevel;
     return spent ? { name: b.name, text: "Reprends tous tes points pour les répartir autrement.", label: "Reprendre", run: confirmRespec } : null;
@@ -347,6 +352,26 @@ $("bagitems").addEventListener("click", (e) => {
   if (id === "baie") send("berry", null); else if (id) send("use", id);
 });
 
+// ---------- Statue : talents ----------
+
+function openShrine() {
+  if (!hero) return;
+  if (!canPray(hero, content)) return say({ name: "Statue de la déesse", sprite: "leuvernis" }, ["Une silhouette de pierre, une flamme entre les mains. Le vernis s'écaille un peu. L'endroit est trop agité pour prier : il faudrait d'abord chasser les monstres de la grotte."], [{ label: "S'éloigner" }]);
+  scene.halt();
+  $<HTMLDialogElement>("shrine").showModal();
+  drawShrine();
+}
+const talentCard = (id: string, button: string) => { const t = content.talents[id]!; return good(talentArt(t.element), t.name, `${describeTalent(t, content)}.`, button); };
+function drawShrine() {
+  if (!hero || !$<HTMLDialogElement>("shrine").open) return;
+  const h = hero, element = content.creatures[h.creature]!.element;
+  $("shrinetext").textContent = h.talent ? `Ton talent : ${content.talents[h.talent]!.name}. Tu peux en changer ici quand tu veux.` : "Tu fermes les yeux. Quelque chose s'éveille en toi. Que choisis-tu ? Tu pourras revenir en changer.";
+  redraw("shrinetalents", Object.values(content.talents).filter((t) => t.element === element).map((t) =>
+    talentCard(t.id, h.talent === t.id ? "<b>Choisi</b>" : `<button id="talent-${t.id}" data-talent="${t.id}" class="go" aria-label="Choisir : ${t.name}">Choisir</button>`).replace('class="good"', h.talent === t.id ? 'class="good chosen"' : 'class="good"')).join(""));
+}
+$("closeshrine").addEventListener("click", () => $<HTMLDialogElement>("shrine").close());
+$("shrinetalents").addEventListener("click", (e) => { const id = (e.target as Element).closest<HTMLButtonElement>("button")?.dataset.talent; if (id) send("pray", id); });
+
 // ---------- Table de sertissage ----------
 
 /** Dernière amélioration demandée : réussie quand on possède une gemme de plus. */
@@ -428,7 +453,7 @@ function drawHero() {
   $("openbook").classList.toggle("go", free > 0 || gem);
   const now = currentQuest(hero, content);
   $("goal").textContent = !now ? "" : now.status === "available" ? `Va voir ${npc(now.quest.giver).name}${npc(now.quest.giver).place ? `, ${npc(now.quest.giver).place}` : ""}.`
-    : now.status === "ready" ? `${now.quest.back}.` : `${now.quest.objective}${progress()}.`;
+    : now.status === "ready" ? `${now.quest.back}.` : now.quest.goal.type === "shrine" && canPray(hero, content) ? `${now.quest.goal.then}.` : `${now.quest.objective}${progress()}.`;
   for (const n of world.npcs) scene.mark(n.id, !now || waiting(now) !== n.id ? "" : now.status === "available" ? "!" : now.status === "ready" ? "?" : "");
 }
 
@@ -449,6 +474,8 @@ function drawBook() {
     const [name, effect] = STAT_TEXT[s](rules.statValue[s]);
     return `<button id="stat-${s}" data-stat="${s}" class="${free > 0 ? "can" : ""}" ${free > 0 ? "" : "disabled"}><span>${name} : ${value[s]}</span><small>${effect} par point (${h.stats[s]}${gemPoints(h, s, content) ? ` + ${gemPoints(h, s, content)} en gemmes` : ""})</small></button>`;
   }).join("");
+  $("gift").hidden = h.talent === null;
+  if (h.talent) $("gifttalent").innerHTML = talentCard(h.talent, "<span></span>");
   $("bracelet").hidden = h.bracelet === null;
   if (h.bracelet) {
     const full = h.bracelet.length >= rules.braceletSlots, owned = gemsOwned(h);
@@ -497,7 +524,7 @@ const base = document.createElement("canvas");
 base.width = world.width;
 base.height = world.height;
 const paint = base.getContext("2d")!;
-const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4", shore: "#5f9474", sand: "#d3c293", water: "#3f7088", scree: "#9b928a", snow: "#eef4fb", cliff: "#5f5a68", snowPine: "#6f9499", fir: "#3f6650", willow: "#3f6f6a", reed: "#87a75c", fog: "#8d84a3" };
+const TINTS: Record<string, string> = { grass: "#86bf62", path: "#d8bd8c", blight: "#5d4a63", road: "#7a7886", tree: "#3f7f4c", deadTree: "#3c2f45", ruin: "#a49eae", forest: "#42684f", pine: "#1f4a38", stump: "#6d4d3a", rock: "#2f2936", cave: "#6a6079", rubble: "#847d8e", acid: "#c25bc4", shore: "#5f9474", sand: "#d3c293", water: "#3f7088", ash: "#6b5a5e", lava: "#ff8a3c", basalt: "#3a3138", charred: "#4a3c40", scree: "#9b928a", snow: "#eef4fb", cliff: "#5f5a68", snowPine: "#6f9499", fir: "#3f6650", willow: "#3f6f6a", reed: "#87a75c", fog: "#8d84a3" };
 world.terrain.forEach((row, y) => row.forEach((t, x) => { paint.fillStyle = TINTS[t]!; paint.fillRect(x, y, 1, 1); }));
 for (const b of world.buildings) { paint.fillStyle = "#fff0c8"; paint.fillRect(b.x, b.y, b.w, b.h); }
 

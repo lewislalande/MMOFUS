@@ -29,6 +29,10 @@ export const PROPS: Record<string, { w: number; h: number; src: string }> = Obje
   "cliff-2": [62, 82, `<path d="M3 80V40l11-18 17-8 17 8 10 20v38z" fill="#7d7987" stroke="${INK}" stroke-width="3"/><path d="M14 22l17-8 17 8-10 14-16 2z" fill="#b5b1be"/><path d="M12 60l12-10 14 8 12-8" stroke="#c9785a" stroke-width="6" fill="none"/><path d="M12 60l12-10 14 8 12-8" stroke="#f0b090" stroke-width="2" fill="none"/>`],
   "snowpine-0": [84, 116, `<path d="M37 92h10l4 21H33z" fill="#54392c" stroke="${INK}" stroke-width="3"/><path d="M42 3l19 30h-8l17 24H59l17 33H8l17-33H14l17-24h-8z" fill="#2f5a5e" stroke="${INK}" stroke-width="3"/><path d="M42 5L25 32h7l5-6 6 7 6-6 5 6h6zM31 34L16 56h9l6-7 9 8 9-8 6 7h9L53 34zM25 58L10 88h9l8-9 10 9 9-9 10 9h12L59 58z" fill="#eaf4ff"/>`],
   "snowpine-1": [84, 116, `<path d="M38 94h9l3 19H34z" fill="#4c342a" stroke="${INK}" stroke-width="3"/><path d="M43 12l16 26h-7l16 24H57l16 30H12l16-30H18l16-24h-7z" fill="#3a666a" stroke="${INK}" stroke-width="3"/><path d="M43 14L29 37h6l6-5 7 6h10zM34 40L20 61h9l8-7 8 7 9-6 4 6h8L52 40z" fill="#f4faff"/><path d="M28 64L14 90h12l8-8 9 8 9-7 6 7h13L57 64z" fill="#dcebfa"/>`],
+  "basalt-0": [58, 92, `<path d="M3 90V46l12-7 12 7v44zM15 90V24l13-8 13 8v66zM35 90V52l10-7 10 7v38z" fill="#4a4048" stroke="${INK}" stroke-width="3"/><path d="M15 24l13-8 13 8-13 8zM3 46l12-7 12 7-6 5H9zM35 52l10-7 10 7-10 6z" fill="#7a6c76"/><path d="M28 34v54M45 60v28" stroke="${INK}" stroke-width="2.5"/>`],
+  "basalt-1": [58, 92, `<path d="M3 90V60l11-7 12 7v30zM32 90V34l12-8 11 8v56zM18 90V44l11-7 11 7v46z" fill="#433a42" stroke="${INK}" stroke-width="3"/><path d="M32 34l12-8 11 8-11 7zM3 60l11-7 12 7-12 6zM18 44l11-7 8 5-8 8z" fill="#71636d"/><path d="M10 86l6-14 5 8 8-18" stroke="#ff8a3c" stroke-width="4" fill="none"/><path d="M10 86l6-14 5 8 8-18" stroke="#ffe08a" stroke-width="1.5" fill="none"/>`],
+  "charred-0": [64, 84, `<path d="M26 82c3-16 2-24-1-33-6-3-11-9-13-19 5 6 9 9 14 10-2-11-1-20 3-32 2 12 3 19 4 27 5-3 9-8 11-16 2 11-2 20-9 26-2 9-2 20 4 37z" fill="#2f262c" stroke="${INK}" stroke-width="3"/><path d="M31 72c-1-8-1-16 1-25M29 46l-7-6" stroke="#ff8a3c" stroke-width="2.5" fill="none"/>`],
+  "charred-1": [64, 84, `<path d="M24 82c4-12 4-22 2-30L10 38c8 1 13 3 17 6l2-22-8-12c7 3 11 7 12 12l10-14c0 12-4 19-9 25l-1 13 16-8c-4 9-9 13-15 16-1 10 1 19 5 28z" fill="#372d33" stroke="${INK}" stroke-width="3"/><path d="M30 78c1-8 1-14 0-22" stroke="#ff8a3c" stroke-width="2.5" fill="none"/>`],
   "rubble": [56, 44, `<path d="M4 40l6-16 13-8 11 6 10-4 9 13-1 9z" fill="#8a8494" stroke="${INK}" stroke-width="3"/><path d="M23 16l-5 13 8 11M34 22l4 9" stroke="${INK}" stroke-width="2" fill="none"/><path d="M10 24l13-8 11 6-14 6z" fill="#b3adbd"/>`],
 } satisfies Record<string, [number, number, string]>).map(([id, [w, h, body]]) => [id, { w, h, src: url(w, h, body) }]));
 
@@ -54,6 +58,10 @@ export function buildingArt(b: Building): { w: number; h: number; src: string } 
     abandoned: () => `${house("#8f8592", "#5b4a6b", "#7a6690")}${door("#1c1426")}${win(40, "#2a1d38")}${win(w - 40, "#2a1d38")}
       <path d="M${m - 27} ${h - 38}l54 14M${m - 26} ${h - 16}l52-14M26 ${h - 52}l28 20M${w - 54} ${h - 34}l28-14" stroke="#a87b4f" stroke-width="7"/>
       <path d="M${m + 22} 26l-16 22 22 10-14 20" stroke="${INK}" stroke-width="4" fill="none"/><path d="M12 ${h - 10}c16-18 22 4 34-10M${w - 12} ${h - 8}c-14-16-22 2-32-8" stroke="#e05bd0" stroke-width="5" fill="none"/>`,
+    // Statue de la déesse : une silhouette voilée, sans visage, une flamme entre les mains.
+    statue: () => `<path d="M14 ${h - 18}h${w - 28}v15H14zM30 ${h - 34}h${w - 60}v16H30z" fill="#8a8494" ${line}/><path d="M${m - 32} ${h - 34}c4-24 8-36 14-46-6-14 2-30 18-30s24 16 18 30c6 10 10 22 14 46z" fill="#e6dfe8" ${line}/>
+      <path d="M${m - 11} ${h - 88}c0-10 4-15 11-15s11 5 11 15c-2 8-6 12-11 12s-9-4-11-12z" fill="#b9aec0" ${line}/><path d="M${m - 20} ${h - 38}c2-14 4-22 8-30M${m + 20} ${h - 38}c-2-14-4-22-8-30" stroke="#b9aec0" stroke-width="5" fill="none"/>
+      <path d="M${m - 16} ${h - 60}q16 12 32 0" stroke="${INK}" stroke-width="4" fill="none"/><path d="M${m} ${h - 78}c9 9 9 18 0 24-9-6-9-15 0-24z" fill="#ff8a3c" stroke="${INK}" stroke-width="3"/><path d="M${m} ${h - 70}c4 5 4 9 0 13-4-4-4-8 0-13z" fill="#ffe08a"/>`,
     // Table de sertissage : établi de pierre, loupe et gemmes.
     bench: () => `<path d="M10 ${h - 26}h${w - 20}v23H10z" fill="#6f5a4a" ${line}/><path d="M4 ${h - 44}h${w - 8}v18H4z" fill="#b08a5c" ${line}/><path d="M22 ${h - 46}l8-14h12l8 14z" fill="#8f6cf0" ${line}/><path d="M60 ${h - 46}v-26" ${line}/><circle cx="60" cy="${h - 82}" r="13" fill="#bfeaf5" ${line}/><path d="M72 ${h - 46}l4-9h8l4 9z" fill="#f0567a" stroke="${INK}" stroke-width="3"/><path d="M20 ${h - 15}h${w - 40}" stroke="#d9a441" stroke-width="4"/>`,
     // Capsule des humains : une bulle de verre qui relie les centres de soin.
@@ -74,15 +82,16 @@ function noise(x: number, y: number) {
   return top + (low - top) * s(fy);
 }
 
-const COLORS: Record<"grass" | "path" | "blight" | "road" | "acid" | "forest" | "cave" | "shore" | "sand" | "water" | "fog" | "scree" | "snow", [number[], number[]]> = {
+const COLORS: Record<"grass" | "path" | "blight" | "road" | "acid" | "forest" | "cave" | "shore" | "sand" | "water" | "fog" | "scree" | "snow" | "ash" | "lava", [number[], number[]]> = {
   grass: [[118, 176, 88], [146, 200, 104]], path: [[205, 172, 122], [222, 193, 145]],
   blight: [[82, 66, 88], [110, 87, 104]], road: [[72, 70, 82], [88, 86, 98]], acid: [[118, 42, 132], [172, 66, 172]],
   forest: [[52, 88, 68], [74, 116, 80]], cave: [[66, 59, 78], [86, 78, 98]],
   shore: [[84, 128, 104], [116, 158, 122]], sand: [[190, 172, 134], [214, 197, 158]], water: [[48, 82, 104], [66, 104, 124]], fog: [[126, 118, 148], [176, 168, 194]],
   scree: [[134, 126, 122], [160, 151, 142]], snow: [[214, 226, 240], [240, 246, 252]],
+  ash: [[88, 74, 78], [112, 96, 96]], lava: [[232, 82, 34], [255, 158, 58]],
 };
 const ground = (t: Terrain | undefined): keyof typeof COLORS =>
-  t === "tree" ? "grass" : t === "pine" || t === "stump" ? "forest" : t === "rock" ? "cave" : t === "willow" || t === "reed" ? "shore" : t === "cliff" || t === "fir" ? "scree" : t === "snowPine" ? "snow" : t === "scree" || t === "snow" || t === "shore" || t === "sand" || t === "water" || t === "fog" || t === "forest" || t === "cave" || t === "path" || t === "grass" || t === "road" || t === "acid" ? t : "blight";
+  t === "tree" ? "grass" : t === "pine" || t === "stump" ? "forest" : t === "rock" ? "cave" : t === "willow" || t === "reed" ? "shore" : t === "basalt" || t === "charred" ? "ash" : t === "cliff" || t === "fir" ? "scree" : t === "snowPine" ? "snow" : t === "scree" || t === "snow" || t === "ash" || t === "lava" || t === "shore" || t === "sand" || t === "water" || t === "fog" || t === "forest" || t === "cave" || t === "path" || t === "grass" || t === "road" || t === "acid" ? t : "blight";
 
 /** Peint un morceau du sol, coin (`x0`, `y0`), côté `size` tuiles. Les limites entre terrains sont irrégulières pour ne pas voir la grille. */
 export function paintGround(c: CanvasRenderingContext2D, w: World, x0: number, y0: number, size: number) {
@@ -151,6 +160,15 @@ export function paintGround(c: CanvasRenderingContext2D, w: World, x0: number, y
     }
     if (free(x, y, "snow") && r > 0.75) {
       c.strokeStyle = "rgba(150,178,214,.7)"; c.lineWidth = 3; c.beginPath(); c.moveTo(px + 8, py + 30); c.quadraticCurveTo(px + 20 + r * 6, py + 22, px + 38, py + 29); c.stroke();
+    }
+    if (free(x, y, "ash")) {
+      if (r > 0.86) { c.fillStyle = "rgba(255,150,70,.75)"; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(px + 10 + hash(x + i, y) * 28, py + 10 + hash(x, y + i) * 28, 2.4, 0, 7); c.fill(); } }
+      else if (r > 0.62) { c.fillStyle = "#6a585c"; c.beginPath(); c.ellipse(px + 24, py + 26, 5 + r * 8, 4, 0.2, 0, 7); c.fill(); }
+      else if (r < 0.06) { c.lineCap = "round"; for (const [width, color] of [[7, "rgba(255,120,50,.35)"], [2.5, "#ffb060"]] as const) { c.lineWidth = width; c.strokeStyle = color; c.beginPath(); c.moveTo(px + 4, py + 30); c.lineTo(px + 18, py + 20); c.lineTo(px + 28, py + 30); c.lineTo(px + 44, py + 16); c.stroke(); } }
+    }
+    if (w.terrain[y]![x] === "lava") {
+      if (r > 0.6) { c.fillStyle = "rgba(96,40,34,.7)"; c.beginPath(); c.ellipse(px + 24, py + 24, 7 + r * 9, 5 + r * 4, r * 3, 0, 7); c.fill(); }
+      else if (r < 0.4) { c.strokeStyle = "#ffe08a"; c.lineWidth = 3.5; c.beginPath(); c.moveTo(px + 8, py + 26); c.quadraticCurveTo(px + 20, py + 16 + r * 20, px + 38, py + 25); c.stroke(); }
     }
     if (free(x, y, "sand") && r > 0.7) {
       c.fillStyle = r > 0.9 ? "#8f9aa0" : "#a8946a"; c.beginPath(); c.ellipse(px + 10 + r * 26, py + 28, 3 + (r - 0.7) * 16, 3, 0, 0, 7); c.fill();

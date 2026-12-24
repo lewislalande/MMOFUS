@@ -18,6 +18,7 @@ function goalReached(c: Character, q: Quest, content: Content): boolean {
     case "rooms": return step >= goal.encounters.length;
     case "center": return c.centers.includes(goal.building);
     case "travel": case "upgrade": case "boss": return step >= 1;
+    case "shrine": return goal.encounters.every((e) => seen.includes(e)) && c.talent !== null;
     case "hunt": return goal.monsters.every((m) => seen.includes(m));
     case "points": {
       const { statPointsPerLevel, skillPointsPerLevel } = content.rules;
@@ -33,6 +34,7 @@ export function questProgress(c: Character, content: Content): { done: number; t
   if (!state) return null;
   const { goal } = current.quest;
   if (goal.type === "rooms") return { done: state.step, total: goal.encounters.length };
+  if (goal.type === "shrine") return { done: state.seen?.length ?? 0, total: goal.encounters.length };
   if (goal.type === "hunt") return { done: goal.monsters.filter((m) => state.seen?.includes(m)).length, total: goal.monsters.length };
   return null;
 }
@@ -55,6 +57,7 @@ export function recordWin(c: Character, encounter: string, content: Content) {
   const { quest: { id, goal } } = current;
   const state = c.quests[id]!;
   if (goal.type === "boss" && goal.encounter === encounter) state.step = 1;
+  if (goal.type === "shrine" && goal.encounters.includes(encounter)) state.seen = [...new Set([...(state.seen ?? []), encounter])];
   if (goal.type === "hunt") state.seen = [...new Set([...(state.seen ?? []), ...content.encounters[encounter]!.monsters.filter((m) => goal.monsters.includes(m))])];
 }
 /** A-t-il accepté une quête de cette sorte ? C'est elle qui apprend. */
@@ -63,6 +66,17 @@ const learned = (c: Character, content: Content, test: (goal: Quest["goal"]) => 
 export const canTravel = (c: Character, content: Content) => learned(c, content, (g) => g.type === "travel");
 /** Sait-il se servir de la table de sertissage ? */
 export const canUpgrade = (c: Character, content: Content) => learned(c, content, (g) => g.type === "upgrade");
+/** La statue répond à qui a nettoyé la grotte. */
+export const canPray = (c: Character, content: Content) => content.quests.some(({ id, goal }) => {
+  const state = c.quests[id];
+  return goal.type === "shrine" && state !== undefined && (state.done || goal.encounters.every((e) => state.seen?.includes(e)));
+});
+/** Choisit un talent de son élément, ou en change. */
+export function chooseTalent(c: Character, id: string, content: Content): boolean {
+  if (!canPray(c, content) || c.talent === id || !Object.hasOwn(content.talents, id) || content.talents[id]!.element !== content.creatures[c.creature]!.element) return false;
+  c.talent = id;
+  return true;
+}
 /** Minerais ramassés après une victoire, une fois qu'on sait les reconnaître. */
 export function gatherOres(c: Character, encounter: string, content: Content): string[] {
   if (!learned(c, content, (g) => g.type === "hunt" && g.monsters.some((m) => content.monsters[m]!.ore))) return [];

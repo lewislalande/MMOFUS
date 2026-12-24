@@ -221,6 +221,7 @@ export class Board extends Phaser.Scene {
         v.hp -= e.amount; v.shield = Math.max(0, v.shield - e.absorbed);
         this.paintBar(v);
         this.float(v, e.amount ? `-${e.amount}` : "Bloqué", e.amount ? "#ff8b7d" : "#e9dcc4");
+        if (e.cause === "thorns") this.burst(v.box.x, v.box.y, ELEMENT_COLORS.plante!);
         if (e.cause === "burn") this.burst(v.box.x, v.box.y, ELEMENT_COLORS.feu!);
         await this.tween({ targets: v.art, x: v.art.x + 6, duration: 45, yoyo: true, repeat: 2 });
         v.art.x = 0;
@@ -459,7 +460,29 @@ function paintMountain(c: Paint, arena: Arena) {
     poly(c, px, py, [[38, 30], [46, 12], [58, 32], [59, 56], [42, 56]], "#56515f");
   });
 }
-const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake, mountain: paintMountain };
+/** Volcan : cendre, orgues de basalte et coulées de lave. */
+function paintVolcano(c: Paint, arena: Arena) {
+  eachTile(arena, (tile, px, py, n) => {
+    c.fillStyle = (px / CELL + py / CELL) % 2 ? "#6b5a5e" : "#76646a";
+    c.fillRect(px, py, CELL, CELL);
+    if (tile === "floor" && n > 0.74) { c.fillStyle = "#594a4e"; c.beginPath(); c.ellipse(px + 32, py + 36, 5 + n * 9, 5, 0.2, 0, 7); c.fill(); }
+    if (tile === "floor" && n < 0.09) { c.lineCap = "round"; for (const [width, color] of [[8, "rgba(255,120,50,.3)"], [3, "#ffb060"]] as const) { c.lineWidth = width; c.strokeStyle = color; c.beginPath(); c.moveTo(px + 8, py + 42); c.lineTo(px + 24, py + 28); c.lineTo(px + 36, py + 40); c.lineTo(px + 55, py + 22); c.stroke(); } }
+    if (tile === "hole") {
+      c.fillStyle = "#f0702c"; c.fillRect(px, py, CELL, CELL);
+      c.fillStyle = "#ffab4a"; c.beginPath(); c.ellipse(px + 20 + n * 24, py + 34, 16, 8, 0.2, 0, 7); c.fill();
+      if (n > 0.55) { c.fillStyle = "#5e2a26"; c.beginPath(); c.ellipse(px + 40 - n * 14, py + 18, 11, 6, -0.2, 0, 7); c.fill(); }
+      if (arena.tiles[py / CELL - 1]?.[px / CELL] === "floor") { c.fillStyle = "#4a3a3e"; c.fillRect(px, py, CELL, 8); }
+    }
+    if (tile !== "rock") return;
+    c.fillStyle = "rgba(20,14,18,.45)"; c.beginPath(); c.ellipse(px + 34, py + 55, 28, 8, 0, 0, 7); c.fill();
+    for (const [x, top, wide] of [[4, 26, 20], [40, 20, 20], [20, 4, 24]] as const) {
+      poly(c, px, py, [[x, 56], [x, top + 6], [x + wide / 2, top], [x + wide, top + 6], [x + wide, 56]], "#3f363e");
+      poly(c, px, py, [[x, top + 6], [x + wide / 2, top], [x + wide, top + 6], [x + wide / 2, top + 13]], "#81717c");
+      c.strokeStyle = "#221a20"; c.lineWidth = 2; c.beginPath(); c.moveTo(px + x + wide / 2, py + top + 13); c.lineTo(px + x + wide / 2, py + 56); c.stroke();
+    }
+  });
+}
+const PAINTERS: Record<Arena["theme"], (c: Paint, arena: Arena) => void> = { blight: paintBlight, house: paintHouse, forest: paintForest, cave: paintCave, lake: paintLake, mountain: paintMountain, volcano: paintVolcano };
 
 export function startBoard(parent: HTMLElement, content: Content): Promise<Board> {
   return new Promise((resolve) => {

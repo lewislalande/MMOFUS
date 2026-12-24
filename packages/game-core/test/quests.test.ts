@@ -1,6 +1,6 @@
 import {
   acceptQuest, characterStats, clearRoom, createCharacter, currentQuest, equipSpells, finishQuest, improveSpell, learnSpell, nextRoom,
-  previewCast, canTravel, canUpgrade, gatherOres, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints, upgradeGem,
+  previewCast, canPray, canTravel, canUpgrade, chooseTalent, gatherOres, questLoot, questProgress, recordTravel, recordWin, repairCharacter, resetPoints, skillPoints, spendStat, statPoints, upgradeGem,
 } from "@mmo/game-core";
 import type { Character } from "@mmo/game-core";
 import { expect, test } from "vitest";
@@ -169,7 +169,33 @@ test("la suite de la montagne : minerais, cristal oublié, puis une gemme améli
   expect(upgradeGem(c, "vitalite", content)).toBe(true);
   expect(c).toMatchObject({ gems: { "vitalite-2": 1 }, ores: {} });
   expect(finishQuest(c, "sertir", content)).toBe(true);
-  expect(currentQuest(c, content)).toBeNull();
+  expect(currentQuest(c, content)!.quest.id).toBe("volcan");
   // La table reste utilisable ensuite.
   expect(canUpgrade(c, content)).toBe(true);
+});
+
+test("la suite du volcan : deux combats, une prière, un talent qu'on peut changer", () => {
+  const c = fresh();
+  for (const q of content.quests) if (q.id !== "volcan" && q.id !== "talent") c.quests[q.id] = { step: 0, done: true };
+  acceptQuest(c, "volcan", content);
+  c.centers.push("soin-volcan");
+  expect(finishQuest(c, "volcan", content)).toBe(true);
+  acceptQuest(c, "talent", content);
+  expect(chooseTalent(c, "sang-brulant", content)).toBe(false);
+  recordWin(c, "volcan-trio", content);
+  recordWin(c, "accueil-volcan", content);
+  recordWin(c, "accueil-volcan", content);
+  expect(questProgress(c, content)).toEqual({ done: 1, total: 2 });
+  expect(canPray(c, content)).toBe(false);
+  recordWin(c, "gardien-volcan", content);
+  expect(canPray(c, content)).toBe(true);
+  // Les combats gagnés ne suffisent pas : il faut choisir, et parmi les talents de son élément.
+  expect(finishQuest(c, "talent", content)).toBe(false);
+  for (const id of ["epines", "lune", "toString"]) expect(chooseTalent(c, id, content)).toBe(false);
+  expect(chooseTalent(c, "sang-brulant", content)).toBe(true);
+  expect(chooseTalent(c, "sang-brulant", content)).toBe(false);
+  expect(finishQuest(c, "talent", content)).toBe(true);
+  expect(currentQuest(c, content)).toBeNull();
+  expect(chooseTalent(c, "braises-tenaces", content)).toBe(true);
+  expect(c.talent).toBe("braises-tenaces");
 });

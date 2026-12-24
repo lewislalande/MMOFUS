@@ -2,7 +2,7 @@ import { DIRECTIONS, distance, hasLineOfSight, isWalkable, posKey, reachable, sa
 import { characterStats } from "./character.ts";
 import { nextRandom, randomInt } from "./rng.ts";
 import type {
-  Action, Character, CombatEvent, CombatState, Content, Effect, Pos, Refusal, Result, Side, Spell, Unit,
+  Action, Character, CombatEvent, CombatState, Content, Effect, Pos, Refusal, Result, Side, Spell, TalentEffect, Unit,
 } from "./types.ts";
 
 const refuse = (reason: Refusal): Result => ({ ok: false, reason });
@@ -14,6 +14,12 @@ export const findUnit = (s: CombatState, id: string) => s.units.find((u) => u.id
 export const unitAt = (s: CombatState, p: Pos) => activeUnits(s).find((u) => samePos(u.pos, p));
 export const currentUnit = (s: CombatState): Unit | undefined =>
   s.phase === "active" ? findUnit(s, s.order[s.turnIndex]!) : undefined;
+
+/** L'effet du talent de ce combattant, s'il est de cette sorte. */
+function talentOf<T extends TalentEffect["type"]>(content: Content, unit: Unit, type: T) {
+  const effect = unit.talent ? content.talents[unit.talent]?.effect : undefined;
+  return effect?.type === type ? effect as Extract<TalentEffect, { type: T }> : undefined;
+}
 
 // ---------- Préparation ----------
 
@@ -48,7 +54,7 @@ function newUnit(id: string, name: string, side: Side, pos: Pos, content: Conten
   return {
     id, name, side, pos: { ...pos }, element: "", hp: 0, maxHp: 0, ap: content.rules.ap, mp: content.rules.mp, maxMp: content.rules.mp,
     initiative: 0, power: 0, resistances: {}, spells: [], ranks: {}, ready: false, left: false, turns: 0, casts: {},
-    burnTurns: 0, slowed: 0, hasted: 0, shield: 0,
+    burnTurns: 0, slowed: 0, hasted: 0, shield: 0, talent: null,
   };
 }
 
@@ -66,7 +72,7 @@ export function joinCombat(s: CombatState, content: Content, character: Characte
   s.units = s.units.filter((u) => u.id !== character.id);
   s.units.push({
     ...newUnit(character.id, character.name, "players", start, content),
-    ...stats, creature: character.creature, hp: Math.min(character.hp, stats.maxHp), spells: [...character.spells], ranks: { ...character.ranks },
+    ...stats, creature: character.creature, hp: Math.min(character.hp, stats.maxHp), spells: [...character.spells], ranks: { ...character.ranks }, talent: character.talent,
   });
   return accept([{ type: "joined", unit: character.id }]);
 }
@@ -107,6 +113,10 @@ export function startCombat(s: CombatState, content: Content): Result {
     .map((u) => u.id);
   s.turnIndex = 0;
   const events: CombatEvent[] = [{ type: "started", order: [...s.order] }];
+  for (const unit of activeUnits(s)) {
+    unit.shield = talentOf(content, unit, "startShield")?.amount ?? 0;
+    if (unit.shield > 0) events.push({ type: "shielded", unit: unit.id, amount: unit.shield });
+  }
   beginTurn(s, content, events);
   return accept(events);
 }
@@ -124,8 +134,12 @@ function beginTurn(s: CombatState, content: Content, events: CombatEvent[]) {
       unit.ap = content.rules.ap;
       unit.mp = Math.max(0, unit.maxMp + unit.hasted - unit.slowed);
       unit.slowed = unit.hasted = 0;
-      unit.shield = 0;
+      // Un bouclier dure jusqu'au tour suivant ; celui du début de combat protège aussi pendant le premier.
+      if (unit.turns > 1) unit.shield = 0;
       events.push({ type: "turnStarted", unit: unit.id, round: s.round });
+      const start = unit.turns === 1 ? talentOf(content, unit, "firstMp") : undefined;
+      if (start) { unit.mp += start.mp; events.push({ type: "status", unit: unit.id, status: "haste" }); }
+      heal(unit, talentOf(content, unit, "regen")?.hp ?? 0, events);
       if (unit.burnTurns > 0) {
         unit.burnTurns--;
         hurt(unit, content.rules.burnDamage, "burn", events);
@@ -283,10 +297,12 @@ function applyEffect(
       const amount = computeDamage(content, caster, target, spell.element, randomInt(s, effect.min, effect.max) * rank);
       const lost = hurt(target, amount, "spell", events);
       if (effect.lifesteal) heal(caster, Math.floor(lost * effect.lifesteal), events);
+      const thorns = talentOf(content, target, "thorns");
+      if (thorns && isActive(target) && caster.side !== target.side && distance(caster.pos, target.pos) === 1) hurt(caster, thorns.damage, "thorns", events);
       break;
     }
     case "heal":
-      heal(target, scaled(randomInt(s, effect.min, effect.max) * native * rank), events);
+      heal(target, scaled(randomInt(s, effect.min, effect.max) * native * rank * (1 + (talentOf(content, caster, "healing")?.percent ?? 0) / 100)), events);
       break;
     case "shield":
       target.shield = Math.max(target.shield, scaled(effect.amount * native * rank));
@@ -296,7 +312,7 @@ function applyEffect(
       push(s, content, caster, target, effect.cells, events);
       break;
     case "burn":
-      target.burnTurns = rules.burnTurns;
+      target.burnTurns = Math.max(target.burnTurns, rules.burnTurns + (talentOf(content, caster, "burn")?.turns ?? 0));
       events.push({ type: "status", unit: target.id, status: "burn" });
       break;
     case "slow":
@@ -328,12 +344,14 @@ export function affinity(content: Content, attack: string, defense: string): num
 export function computeDamage(content: Content, caster: Unit, target: Unit, element: string, base: number): number {
   const resistance = Math.min(target.resistances[element] ?? 0, content.rules.maxResistance);
   const native = caster.element === element ? content.rules.nativeBonus : 1;
-  const value = base * (1 + caster.power / 100) * native * affinity(content, element, target.element) * (1 - resistance / 100);
+  const rage = talentOf(content, caster, "rage");
+  const fury = rage && caster.hp < caster.maxHp * rage.below ? 1 + rage.percent / 100 : 1;
+  const value = base * (1 + caster.power / 100) * native * fury * affinity(content, element, target.element) * (1 - resistance / 100);
   return Math.max(1, scaled(value));
 }
 
 /** Applique le bouclier puis les PV. Renvoie les PV réellement perdus. */
-function hurt(unit: Unit, amount: number, cause: "spell" | "burn" | "collision", events: CombatEvent[]): number {
+function hurt(unit: Unit, amount: number, cause: "spell" | "burn" | "collision" | "thorns", events: CombatEvent[]): number {
   const absorbed = Math.min(unit.shield, amount);
   const lost = Math.min(unit.hp, amount - absorbed);
   unit.shield -= absorbed;
@@ -354,7 +372,7 @@ function heal(unit: Unit, amount: number, events: CombatEvent[]) {
 function push(s: CombatState, content: Content, caster: Unit, target: Unit, cells: number, events: CombatEvent[]) {
   const dx = target.pos.x - caster.pos.x;
   const dy = target.pos.y - caster.pos.y;
-  if (dx === 0 && dy === 0) return;
+  if ((dx === 0 && dy === 0) || talentOf(content, target, "steady")) return;
   const step = Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
   const ground = terrain(s);
   let moved = 0;

@@ -5,7 +5,7 @@ import raw from "../data/world.json" with { type: "json" };
 
 const LEGEND: Record<string, Terrain> = {
   ".": "grass", ":": "path", ",": "blight", ";": "road", T: "tree", x: "deadTree", r: "ruin", o: "rubble", "~": "acid", f: "forest", P: "pine", s: "stump", "#": "rock", c: "cave",
-  l: "shore", a: "sand", w: "water", W: "willow", e: "reed", V: "fog", m: "scree", n: "snow", M: "cliff", S: "snowPine", F: "fir",
+  l: "shore", a: "sand", w: "water", W: "willow", e: "reed", V: "fog", m: "scree", n: "snow", M: "cliff", S: "snowPine", F: "fir", h: "ash", L: "lava", B: "basalt", K: "charred",
 };
 const int = z.int().min(0);
 const schema = z.strictObject({
@@ -14,11 +14,11 @@ const schema = z.strictObject({
   zones: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), x: int, y: int, w: int, h: int, safe: z.boolean() })).min(1),
   tracks: z.array(z.strictObject({ x: z.number(), y: z.number() })).default([]),
   buildings: z.array(z.strictObject({
-    id: z.string(), kind: z.enum(["temple", "care", "shop", "abandoned", "house", "capsule", "bench"]), name: z.string(), x: int, y: int, w: int, h: int, open: z.boolean().optional(), center: z.string().optional(),
+    id: z.string(), kind: z.enum(["temple", "care", "shop", "abandoned", "house", "capsule", "bench", "statue"]), name: z.string(), x: int, y: int, w: int, h: int, open: z.boolean().optional(), center: z.string().optional(),
   })),
   npcs: z.array(z.strictObject({ id: z.string(), name: z.string().min(1), sprite: z.string(), role: z.string().optional(), place: z.string().optional(), x: z.number(), y: z.number(), sells: z.array(z.string()).optional(), idle: z.array(z.string()).min(1) })),
   groups: z.array(z.strictObject({ id: z.string(), encounter: z.string(), x: z.number(), y: z.number(), radius: z.number().min(0) })),
-  rows: z.array(z.string().regex(/^[.:,;Txro~fPs#clawWeVmnMSF]+$/)).min(1),
+  rows: z.array(z.string().regex(/^[.:,;Txro~fPs#clawWeVmnMSFhLBK]+$/)).min(1),
 });
 
 /** Vérifie la carte : dimensions, rencontres connues, et tout ce qui compte est accessible à pied. */
@@ -57,6 +57,8 @@ export function loadWorld(content: Content, input: unknown = raw): World {
     const { goal } = q;
     if (goal.type === "center" && !world.buildings.some((b) => b.id === goal.building && b.kind === "care")) fail(`la quête « ${q.name} » cherche un centre absent`);
     if (goal.type === "upgrade" && !world.buildings.some((b) => b.kind === "bench")) fail(`la quête « ${q.name} » cherche une table de sertissage absente`);
+    if (goal.type === "shrine" && !world.buildings.some((b) => b.kind === "statue")) fail(`la quête « ${q.name} » cherche une statue absente`);
+    if (goal.type === "shrine") for (const e of goal.encounters) if (!world.groups.some((g) => g.encounter === e)) fail(`la quête « ${q.name} » cherche un combat absent : ${e}`);
     if (goal.type === "boss" && !world.groups.some((g) => g.encounter === goal.encounter)) fail(`la quête « ${q.name} » cherche un gardien absent`);
     if (goal.type === "hunt") for (const m of goal.monsters) if (!world.groups.some((g) => content.encounters[g.encounter]!.monsters.includes(m))) fail(`la quête « ${q.name} » cherche une espèce absente : ${m}`);
     if (goal.type === "rooms" && !world.buildings.some((b) => b.id === goal.building)) fail(`la quête « ${q.name} » cherche un bâtiment absent`);

@@ -49,6 +49,8 @@ export type ToServer = {
   takeGem: number;
   /** À la table de sertissage : améliorer cette gemme. */
   upgrade: string;
+  /** À la statue : choisir ce talent. */
+  pray: string;
   heal: null;
   /** Depuis une capsule, vers celle d'un autre centre de soin débloqué. */
   travel: string;

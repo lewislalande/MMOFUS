@@ -1,5 +1,5 @@
 import { rankBonus } from "@mmo/game-core";
-import type { CombatEvent, CombatState, Content, Refusal, Spell } from "@mmo/game-core";
+import type { CombatEvent, CombatState, Content, Refusal, Spell, Talent } from "@mmo/game-core";
 
 export const REFUSALS: Partial<Record<Refusal, string>> = {
   "unreachable": "Cette case est inaccessible.",
@@ -36,6 +36,18 @@ export function describeSpell(spell: Spell, content: Content, rank = 1): string 
   if (spell.everyTurns) parts.push(`1 fois tous les ${spell.everyTurns} tours`);
   return parts.join(", ");
 }
+export function describeTalent({ effect: e }: Talent, content: Content): string {
+  switch (e.type) {
+    case "burn": return `Tes brûlures durent ${content.rules.burnTurns + e.turns} tours au lieu de ${content.rules.burnTurns}`;
+    case "rage": return `+${e.percent} % de dégâts quand il te reste moins de ${e.below * 100} % de tes PV`;
+    case "healing": return `Tes sorts de soin rendent ${e.percent} % de PV en plus`;
+    case "firstMp": return `+${e.mp} PM à ton premier tour`;
+    case "thorns": return `Qui te frappe au contact perd ${e.damage} PV`;
+    case "regen": return `Tu récupères ${e.hp} PV au début de chaque tour, en combat`;
+    case "steady": return "Rien ne peut te pousser";
+    case "startShield": return `Tu commences chaque combat avec un bouclier de ${e.amount}, jusqu'à ton deuxième tour`;
+  }
+}
 export const rangeText = (s: Spell) =>
   s.area === "around" ? `jusqu'à ${s.radius} cases autour de soi` : s.maxRange === 0 ? "sur soi" : `portée ${s.minRange === s.maxRange ? s.minRange : `${s.minRange}–${s.maxRange}`}`;
 
@@ -45,7 +57,7 @@ export function describeEvent(e: CombatEvent, s: CombatState, content: Content):
     case "turnStarted": return `Tour ${e.round} : ${n(e.unit)}`;
     case "cast": return `${n(e.unit)} lance ${content.spells[e.spell]!.name}.`;
     case "damaged": {
-      const why = e.cause === "burn" ? " (brûlure)" : e.cause === "collision" ? " (choc)" : "";
+      const why = e.cause === "burn" ? " (brûlure)" : e.cause === "collision" ? " (choc)" : e.cause === "thorns" ? " (épines)" : "";
       return `${n(e.unit)} perd ${e.amount} PV${why}${e.absorbed ? `, ${e.absorbed} absorbés` : ""}.`;
     }
     case "healed": return `${n(e.unit)} récupère ${e.amount} PV.`;
