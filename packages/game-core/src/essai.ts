@@ -1,12 +1,12 @@
 /**
- * Essai d'un combat sans PA : une seule action par tour. Tous les joueurs choisissent en même temps,
- * leurs actions partent ensemble, puis tous les monstres jouent. Règles pures, sans affichage,
+ * Essai d'un combat rapide : 6 PA par tour, à partager entre pas et attaques. Tous les joueurs préparent
+ * leur tour en même temps, les tours partent ensemble, puis tous les monstres jouent. Règles pures, sans affichage,
  * et sans lien avec le combat du vrai jeu.
  */
 export type Pos = { x: number; y: number };
 export type State = "burn" | "soak" | "slow";
 export type Skill = {
-  id: string; name: string; text: string; range: number; dmg: number; cd: number;
+  id: string; name: string; text: string; range: number; dmg: number; cd: number; ap: number;
   /** « foe » : un ennemi. « cross » : une croix. « around » : autour de soi. « ally » : soi ou un allié. */
   aim: "foe" | "cross" | "around" | "ally";
   /** Se jette au contact de la cible avant de frapper. */
@@ -18,13 +18,15 @@ export type Skill = {
 };
 export type Unit = {
   id: string; name: string; sprite: string; element: string; side: "heroes" | "foes"; hp: number; max: number; pos: Pos; move: number;
-  skills: Skill[]; cds: Record<string, number>; burn: number; soak: number; slow: number; shield: number; shieldFor: number; berries: number;
+  skills: Skill[]; cds: Record<string, number>; /** PA restants, et a-t-il déjà frappé ce tour ? */ ap: number; struck: boolean; burn: number; soak: number; slow: number; shield: number; shieldFor: number; berries: number;
   /** Monstres : distance couverte juste avant de frapper au contact, et tours assommés. */
   lunge: number; stun: number; brain: "melee" | "shooter" | "boss"; plan: Plan | null;
 };
 /** Attaque annoncée : frappe ces cases au prochain tour des monstres. */
 export type Plan = { cells: Pos[]; dmg: number; kind: "slam" | "charge" | "shot" };
-export type Action = { type: "move"; to: Pos } | { type: "skill"; skill: string; target: Pos } | { type: "berry" } | { type: "wait" };
+/** `who` : la créature visée, pour la suivre si elle a bougé. */
+export type Step = { type: "move"; to: Pos } | { type: "skill"; skill: string; target: Pos; who?: string | undefined } | { type: "berry" };
+export type Order = { id: string; steps: Step[] };
 export type Event =
   | { t: "move"; id: string; to: Pos; fast?: boolean } | { t: "cast"; id: string; name: string; target: Pos; far: boolean; cells: Pos[] }
   | { t: "hit"; id: string; n: number; why?: string } | { t: "heal"; id: string; n: number } | { t: "shield"; id: string; n: number }
@@ -34,6 +36,9 @@ export type Fight = { units: Unit[]; rocks: Pos[]; round: number; rng: number; o
 
 export const SIZE = 9;
 const RULES = { burn: 4, burnFor: 3, stateFor: 2, slowBy: 2, collision: 6, berry: 22, berries: 2, tired: 9, strong: 1.25, weak: 0.8, stunBonus: 1.5 };
+export const AP = 6, BERRY_AP = 3, MAX_STEPS = 8;
+/** Reculer après avoir frappé coûte double : c'est ce qui casse le « tire et recule ». */
+export const stepCost = (u: Unit) => (u.struck ? 2 : 1);
 const BEATS: Record<string, string> = { feu: "plante", plante: "eau", eau: "roche", roche: "feu" };
 
 const same = (a: Pos, b: Pos) => a.x === b.x && a.y === b.y;
@@ -55,12 +60,12 @@ export const fork = (f: Fight): Fight => ({ ...f, units: f.units.map((u) => ({ .
 
 // ---------- Créatures, monstres et combats ----------
 
-const s = (id: string, name: string, text: string, range: number, dmg: number, cd: number, more: Partial<Skill> = {}): Skill => ({ id, name, text, range, dmg, cd, aim: "foe", ...more });
+const s = (id: string, name: string, text: string, range: number, dmg: number, cd: number, more: Partial<Skill> = {}): Skill => ({ id, name, text, range, dmg, cd, ap: 3, aim: "foe", ...more });
 export const HEROES: Record<string, { name: string; element: string; hp: number; skills: Skill[] }> = {
   cendrel: { name: "Kelly", element: "feu", hp: 52, skills: [
     s("tison", "Tison", "Frappe de près ou de loin", 3, 9, 0),
     s("brasier", "Brasier", "En croix, met en feu", 3, 6, 3, { aim: "cross", leaves: "burn" }),
-    s("bond", "Bond ardent", "Saute sur la cible", 4, 10, 3, { dash: true }),
+    s("bond", "Bond ardent", "Saute sur la cible", 4, 12, 3, { ap: 4, dash: true }),
     s("embrasement", "Embrasement", "Doublé sur une cible en feu", 3, 12, 4, { combo: { on: "burn", times: 2 } }),
   ] },
   ondil: { name: "Ondil", element: "eau", hp: 66, skills: [
@@ -71,24 +76,24 @@ export const HEROES: Record<string, { name: string; element: string; hp: number;
   ] },
   frondin: { name: "Frondin", element: "plante", hp: 62, skills: [
     s("ronces", "Ronces", "Ralentit la cible", 2, 10, 0, { leaves: "slow" }),
-    s("grappin", "Grappin de liane", "Attire la cible contre toi", 4, 10, 3, { pull: true, leaves: "slow" }),
+    s("grappin", "Grappin de liane", "Attire la cible contre toi", 4, 10, 3, { ap: 4, pull: true, leaves: "slow" }),
     s("lien", "Lien de sève", "Te soigne, bien plus si elle est ralentie", 1, 14, 3, { drain: 0.5, combo: { on: "slow", times: 1.5, drain: 1 } }),
     s("floraison", "Floraison", "En croix, plus forte si ralentie", 3, 10, 4, { aim: "cross", combo: { on: "slow", times: 1.6 } }),
   ] },
   ammon: { name: "Ammon", element: "roche", hp: 72, skills: [
     s("corne", "Coup de corne", "Au contact", 1, 11, 0),
-    s("charge", "Charge", "Fonce sur la cible et la pousse", 4, 10, 3, { dash: true, push: 2 }),
+    s("charge", "Charge", "Fonce sur la cible et la pousse", 4, 13, 3, { ap: 4, dash: true, push: 2 }),
     s("rempart", "Rempart", "Bouclier de 16 pour 2 tours", 0, 0, 4, { aim: "ally", shield: 16 }),
-    s("seisme", "Séisme", "Autour de toi", 2, 14, 4, { aim: "around" }),
+    s("seisme", "Séisme", "Autour de toi", 2, 17, 3, { ap: 4, aim: "around" }),
   ] },
 };
 type Foe = { name: string; element: string; hp: number; dmg: number; range: number; move: number; lunge: number; brain: Unit["brain"]; leaves?: State };
 const FOES: Record<string, Foe> = {
-  "jeune-epineux": { name: "Jeune Épineux", element: "plante", hp: 17, dmg: 5, range: 1, move: 3, lunge: 2, brain: "melee" },
-  epineux: { name: "Épineux", element: "plante", hp: 28, dmg: 7, range: 1, move: 3, lunge: 2, brain: "melee" },
-  suiflore: { name: "Suiflore", element: "feu", hp: 22, dmg: 7, range: 1, move: 4, lunge: 3, brain: "melee" },
-  crapierre: { name: "Crapierre", element: "roche", hp: 24, dmg: 5, range: 4, move: 2, lunge: 0, brain: "shooter" },
-  roncours: { name: "Ronçours", element: "plante", hp: 105, dmg: 9, range: 1, move: 3, lunge: 2, brain: "boss" },
+  "jeune-epineux": { name: "Jeune Épineux", element: "plante", hp: 26, dmg: 5, range: 1, move: 3, lunge: 2, brain: "melee" },
+  epineux: { name: "Épineux", element: "plante", hp: 46, dmg: 7, range: 1, move: 3, lunge: 2, brain: "melee" },
+  suiflore: { name: "Suiflore", element: "feu", hp: 36, dmg: 7, range: 1, move: 4, lunge: 3, brain: "melee" },
+  crapierre: { name: "Crapierre", element: "roche", hp: 38, dmg: 5, range: 4, move: 2, lunge: 0, brain: "shooter" },
+  roncours: { name: "Ronçours", element: "plante", hp: 190, dmg: 9, range: 1, move: 3, lunge: 2, brain: "boss" },
 };
 export const FIGHTS: { id: string; name: string; text: string; foes: string[]; rocks: Pos[] }[] = [
   { id: "facile", name: "Une rencontre", text: "Facile. Deux monstres qui foncent.", foes: ["epineux", "jeune-epineux"], rocks: [{ x: 2, y: 4 }, { x: 6, y: 4 }] },
@@ -96,17 +101,17 @@ export const FIGHTS: { id: string; name: string; text: string; foes: string[]; r
   { id: "gardien", name: "Ronçours, le gardien", text: "Difficile. Lis ses attaques rouges : fais-le charger dans un rocher pour l'assommer.", foes: ["roncours", "jeune-epineux"], rocks: [{ x: 1, y: 2 }, { x: 7, y: 2 }, { x: 1, y: 6 }, { x: 7, y: 6 }] },
 ];
 
-export function start(fightId: string, team: string[], seed: number): Fight {
+export function start(fightId: string, team: string[], seed: number, names: string[] = []): Fight {
   const fight = FIGHTS.find((x) => x.id === fightId)!;
-  const base = { cds: {}, burn: 0, soak: 0, slow: 0, shield: 0, shieldFor: 0, stun: 0, plan: null, lunge: 0 };
+  const base = { cds: {}, ap: AP, struck: false, burn: 0, soak: 0, slow: 0, shield: 0, shieldFor: 0, stun: 0, plan: null, lunge: 0 };
   const column = (n: number, i: number) => 4 + (n === 1 ? 0 : (i - (n - 1) / 2) * 2);
   const heroes = team.map((id, i): Unit => {
     const h = HEROES[id]!;
-    return { ...base, cds: {}, id: `h${i}`, name: h.name, sprite: id, element: h.element, side: "heroes", hp: h.hp, max: h.hp, pos: { x: Math.floor(column(team.length, i)), y: 6 }, move: 3, skills: h.skills, berries: RULES.berries, brain: "melee" };
+    return { ...base, cds: {}, id: `h${i}`, name: names[i] || h.name, sprite: id, element: h.element, side: "heroes", hp: h.hp, max: h.hp, pos: { x: Math.floor(column(team.length, i)), y: 6 }, move: 3, skills: h.skills, berries: RULES.berries, brain: "melee" };
   });
   const foes = fight.foes.map((id, i): Unit => {
-    const m = FOES[id]!, hp = Math.round(m.hp * (1 + 0.7 * (team.length - 1)));
-    const skill: Skill = { id: "frappe", name: "Frappe", text: "", range: m.range, dmg: m.dmg, cd: 0, aim: "foe" };
+    const m = FOES[id]!, hp = Math.round(m.hp * (1 + 0.75 * (team.length - 1)));
+    const skill: Skill = { id: "frappe", name: "Frappe", text: "", range: m.range, dmg: m.dmg, cd: 0, ap: 0, aim: "foe" };
     return { ...base, cds: {}, id: `m${i}`, name: m.name, sprite: id, element: m.element, side: "foes", hp, max: hp, pos: { x: Math.floor(column(fight.foes.length, i)), y: 2 }, move: m.move, lunge: m.lunge, skills: [skill], berries: 0, brain: m.brain };
   });
   return { units: [...heroes, ...foes], rocks: fight.rocks, round: 1, rng: seed >>> 0, over: null };
@@ -115,7 +120,7 @@ export function start(fightId: string, team: string[], seed: number): Fight {
 // ---------- Déplacements et visée ----------
 
 /** Cases atteignables, avec leur distance. On traverse ses alliés, mais on ne s'arrête pas dessus. */
-export function reach(f: Fight, u: Unit, steps = Math.max(1, u.move + haste(f, u) - (u.slow > 0 ? RULES.slowBy : 0))): Map<string, { pos: Pos; cost: number; from: string | null }> {
+export function reach(f: Fight, u: Unit, steps = u.side === "heroes" ? Math.floor(u.ap / stepCost(u)) : Math.max(1, u.move + haste(f, u) - (u.slow > 0 ? RULES.slowBy : 0))): Map<string, { pos: Pos; cost: number; from: string | null }> {
   const seen = new Map<string, { pos: Pos; cost: number; from: string | null }>([[key(u.pos), { pos: u.pos, cost: 0, from: null }]]);
   const queue = [u.pos];
   for (let i = 0; i < queue.length; i++) {
@@ -141,7 +146,7 @@ export function sees(f: Fight, a: Pos, b: Pos): boolean {
 const landing = (f: Fight, u: Unit, target: Pos) => dist(u.pos, target) === 1 ? u.pos
   : DIRS.map((d) => ({ x: target.x + d.x, y: target.y + d.y })).filter((p) => free(f, p)).sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
 export function canCast(f: Fight, u: Unit, skill: Skill, target: Pos): boolean {
-  if ((u.cds[skill.id] ?? 0) > 0) return false;
+  if ((u.cds[skill.id] ?? 0) > 0 || (u.side === "heroes" && u.ap < skill.ap)) return false;
   if (skill.aim === "around") return same(target, u.pos) && alive(f).some((x) => x.side !== u.side && dist(x.pos, u.pos) <= skill.range);
   if (dist(u.pos, target) > skill.range || !inside(target) || !sees(f, u.pos, target)) return false;
   const who = at(f, target);
@@ -154,10 +159,6 @@ export function cellsOf(skill: Skill, target: Pos): Pos[] {
   if (skill.aim !== "around") return [target];
   return Array.from({ length: SIZE * SIZE }, (_, i) => ({ x: i % SIZE, y: Math.floor(i / SIZE) })).filter((p) => dist(p, target) <= skill.range && !same(p, target));
 }
-export const legal = (f: Fight, u: Unit, a: Action): boolean =>
-  a.type === "wait" ? true : a.type === "berry" ? u.berries > 0 && u.hp < u.max
-    : a.type === "move" ? free(f, a.to) && reach(f, u).has(key(a.to)) : u.skills.some((x) => x.id === a.skill && canCast(f, u, x, a.target));
-
 // ---------- Effets ----------
 
 /** Les combats qui traînent deviennent dangereux : +15 % de dégâts ennemis par tour après le neuvième. */
@@ -204,6 +205,7 @@ function mark(u: Unit, state: State, ev: Event[]) {
 function cast(f: Fight, u: Unit, skill: Skill, target: Pos, ev: Event[]) {
   // Compté dès ce tour : « 3 tours » veut dire libre trois tours plus tard.
   if (skill.cd > 0) u.cds[skill.id] = skill.cd;
+  if (u.side === "heroes") { u.ap -= skill.ap; u.struck = true; }
   const who = at(f, target), cells = cellsOf(skill, target);
   if (skill.dash && who) {
     const spot = landing(f, u, target)!;
@@ -239,6 +241,7 @@ function walk(f: Fight, u: Unit, to: Pos, ev: Event[]) {
     const c = map.get(k);
     if (!c || c.cost === 0) return;
     if (at(f, c.pos)) continue;
+    if (u.side === "heroes") u.ap -= c.cost * stepCost(u);
     u.pos = { ...c.pos };
     ev.push({ t: "move", id: u.id, to: u.pos });
     return;
@@ -247,28 +250,50 @@ function walk(f: Fight, u: Unit, to: Pos, ev: Event[]) {
 
 function judge(f: Fight) { if (!f.over) f.over = alive(f, "heroes").length === 0 ? "lost" : alive(f, "foes").length === 0 ? "won" : null; }
 
-/** Les joueurs, dans l'ordre où ils ont validé. Une attaque suit sa cible si elle est encore à portée. */
-export function playHeroes(f: Fight, orders: { id: string; action: Action }[]): Event[] {
-  const ev: Event[] = [];
-  const aimed = orders.map(({ action }) => (action.type === "skill" ? at(f, action.target)?.id : undefined));
-  orders.forEach(({ id, action }, i) => {
-    const u = f.units.find((x) => x.id === id)!;
-    if (u.hp <= 0 || f.over) return;
-    if (action.type === "move") walk(f, u, action.to, ev);
-    if (action.type === "berry" && u.berries > 0) { u.berries--; mend(u, RULES.berry, ev); }
-    if (action.type === "skill") {
-      const skill = u.skills.find((x) => x.id === action.skill), prey = f.units.find((x) => x.id === aimed[i] && x.hp > 0);
-      const target = prey && skill?.aim !== "around" ? prey.pos : action.target;
-      if (skill && canCast(f, u, skill, target)) cast(f, u, skill, { ...target }, ev);
-      else {
-        // Sa cible vient de tomber : il frappe un autre ennemi à portée plutôt que de perdre son tour.
-        const other = alive(f, "foes").find((x) => canCast(f, u, u.skills[0]!, x.pos));
-        if (other) cast(f, u, u.skills[0]!, { ...other.pos }, ev);
-      }
+function doStep(f: Fight, u: Unit, step: Step, ev: Event[]) {
+  if (u.hp <= 0 || f.over) return;
+  if (step.type === "move") walk(f, u, step.to, ev);
+  else if (step.type === "berry") { if (u.berries > 0 && u.ap >= BERRY_AP) { u.berries--; u.ap -= BERRY_AP; mend(u, RULES.berry, ev); } }
+  else {
+    const skill = u.skills.find((x) => x.id === step.skill), prey = f.units.find((x) => x.id === step.who && x.hp > 0);
+    const target = skill?.aim === "around" ? u.pos : prey ? prey.pos : step.target;
+    if (skill && canCast(f, u, skill, target)) cast(f, u, skill, { ...target }, ev);
+    else {
+      // Sa cible est tombée ou partie : il frappe un autre ennemi à portée plutôt que de perdre ses PA.
+      const other = alive(f, "foes").find((x) => canCast(f, u, u.skills[0]!, x.pos));
+      if (other) cast(f, u, u.skills[0]!, { ...other.pos }, ev);
     }
-    judge(f);
-  });
+  }
+  judge(f);
+}
+/** Les tours des joueurs partent ensemble : tous les premiers pas, puis les actions, une chacun à la fois. */
+export function playHeroes(f: Fight, orders: Order[]): Event[] {
+  const ev: Event[] = [];
+  const queue = orders.map(({ id, steps }) => ({ u: f.units.find((x) => x.id === id)!, steps: steps.slice(0, MAX_STEPS) }));
+  for (const { u } of queue) { u.ap = AP; u.struck = false; }
+  for (const q of queue) while (q.steps[0]?.type === "move") doStep(f, q.u, q.steps.shift()!, ev);
+  while (queue.some((q) => q.steps.length)) for (const q of queue) { const step = q.steps.shift(); if (step) doStep(f, q.u, step, ev); }
   return ev;
+}
+/** Où l'on en sera après ces étapes, si tout se passe comme prévu. Personne ne tombe, pour ne rien révéler. */
+export function ghost(f: Fight, id: string, steps: Step[]): Fight {
+  const g = fork(f);
+  g.rng = 1;
+  for (const u of g.units) if (u.side === "foes" && u.hp > 0) u.hp = u.max = 1e6;
+  playHeroes(g, [{ id, steps }]);
+  return g;
+}
+/** Étapes reçues d'un joueur : rien d'autre que ce format. */
+export function cleanSteps(raw: unknown): Step[] {
+  if (!Array.isArray(raw)) return [];
+  const cell = (p: unknown): Pos | null => { const q = p as Pos | null; return q && Number.isInteger(q.x) && Number.isInteger(q.y) && inside(q) ? { x: q.x, y: q.y } : null; };
+  return raw.slice(0, MAX_STEPS).flatMap((s): Step[] => {
+    if (s?.type === "berry") return [{ type: "berry" }];
+    if (s?.type === "move") { const to = cell(s.to); return to ? [{ type: "move", to }] : []; }
+    if (s?.type !== "skill" || typeof s.skill !== "string") return [];
+    const target = cell(s.target);
+    return target ? [{ type: "skill", skill: s.skill, target, ...(typeof s.who === "string" ? { who: s.who } : {}) }] : [];
+  });
 }
 
 /** Tous les monstres, puis la fin du tour. */
@@ -284,6 +309,8 @@ export function playFoes(f: Fight): Event[] {
   }
   for (const u of alive(f)) {
     if (f.over) break;
+    u.ap = AP;
+    u.struck = false;
     if (u.burn > 0) { u.burn--; hurt(f, u, RULES.burn, ev, "feu"); }
     if (u.soak > 0) u.soak--;
     if (u.slow > 0) u.slow--;
@@ -351,61 +378,106 @@ function strike(f: Fight, m: Unit, ev: Event[]) {
 
 // ---------- Robots ----------
 
-export function options(f: Fight, u: Unit): Action[] {
-  const out: Action[] = [];
-  for (const k of u.skills) {
-    const spots = k.aim === "around" ? [u.pos] : k.aim === "ally" ? alive(f, u.side).map((x) => x.pos) : k.aim === "foe" ? alive(f, "foes").map((x) => x.pos) : alive(f, "foes").flatMap((x) => cellsOf(k, x.pos));
-    for (const target of spots) if (canCast(f, u, k, target)) out.push({ type: "skill", skill: k.id, target: { ...target } });
-  }
-  if (u.berries > 0 && u.max - u.hp >= 18) out.push({ type: "berry" });
-  for (const c of stops(f, u)) if (c.cost > 0) out.push({ type: "move", to: c.pos });
-  return out.length ? out : [{ type: "wait" }];
+const near = (f: Fight, p: Pos) => Math.min(99, ...alive(f, "foes").map((m) => dist(m.pos, p)));
+function casts(f: Fight, u: Unit): Step[] {
+  return u.skills.flatMap((k): Step[] => {
+    const spots = k.aim === "around" ? [u.pos] : alive(f, k.aim === "ally" ? "heroes" : "foes").map((x) => x.pos);
+    return spots.filter((p) => canCast(f, u, k, p)).map((p) => ({ type: "skill", skill: k.id, target: { ...p }, who: at(f, p)?.id }));
+  });
 }
-/** Bon joueur : essaie chaque action, laisse passer les monstres, garde la meilleure situation. Sert aussi d'allié. */
-export function smart(f: Fight, id: string): Action {
-  let best: Action = { type: "wait" }, top = -Infinity;
-  const me = f.units.find((u) => u.id === id)!;
-  for (const action of options(f, me)) {
-    const g = fork(f);
-    playHeroes(g, [{ id, action }]);
-    if (!g.over) playFoes(g);
+/** Joue des étapes sur une copie. */
+const after = (f: Fight, id: string, steps: Step[]) => { const g = fork(f); playHeroes(g, [{ id, steps }]); return g; };
+/** Bon joueur : essaie des tours complets, laisse passer les monstres sur les meilleurs, garde la meilleure situation. Sert aussi d'allié. */
+export function smart(f: Fight, id: string): Step[] {
+  const me = f.units.find((x) => x.id === id)!;
+  const found: { steps: Step[]; g: Fight; score: number }[] = [];
+  const value = (g: Fight) => {
     const u = g.units.find((x) => x.id === id)!;
     let score = g.over === "won" ? 1000 : g.over === "lost" ? -1000 : 0;
     score += u.hp + 0.4 * u.shield - (u.hp <= 0 ? 60 : 0) + 8 * u.berries;
     for (const a of alive(g, "heroes")) if (a.id !== id) score += 0.6 * a.hp;
-    for (const m of g.units) if (m.side === "foes" && m.hp > 0) {
-      score -= m.hp + 14 - Math.min(m.hp, m.burn * RULES.burn) - (m.stun > 0 ? 12 : 0) + 1.5 * dist(m.pos, u.pos);
-      if (u.skills.some((k) => k.combo && m[k.combo.on] > 0 && (u.cds[k.id] ?? 0) === 0)) score += 4;
-    }
+    for (const m of alive(g, "foes")) score -= m.hp + 14 - Math.min(m.hp, m.burn * RULES.burn) - (m.stun > 0 ? 12 : 0) + 1.5 * dist(m.pos, u.pos);
     for (const k of u.skills) score -= 0.8 * (u.cds[k.id] ?? 0);
-    if (score > top) { top = score; best = action; }
+    return score;
+  };
+  const add = (steps: Step[]) => { const g = after(f, id, steps); found.push({ steps, g, score: value(g) }); return g; };
+  const more = (steps: Step[], g: Fight) => {
+    const u = g.units.find((x) => x.id === id)!;
+    if (g.over || u.hp <= 0) return;
+    if (u.ap >= 3) for (const c of casts(g, u)) more([...steps, c], add([...steps, c]));
+    if (u.ap >= BERRY_AP && u.berries > 0 && u.max - u.hp >= 18) more([...steps, { type: "berry" }], add([...steps, { type: "berry" }]));
+    // Avec les PA qui restent, s'écarter d'un pas.
+    if (steps.some((x) => x.type !== "move")) {
+      const back = stops(g, u).filter((c) => c.cost > 0).sort((a, b) => near(g, b.pos) - near(g, a.pos))[0];
+      if (back) add([...steps, { type: "move", to: back.pos }]);
+    }
+  };
+  more([], f);
+  const danger = f.units.flatMap((m) => (m.hp > 0 && m.plan ? m.plan.cells : []));
+  const cells = stops(f, me).filter((c) => c.cost > 0).map((c) => {
+    const u = { ...me, pos: c.pos, ap: AP - c.cost };
+    return { ...c, rank: 2 * casts(f, u).length - 0.5 * c.cost - (danger.some((d) => same(d, c.pos)) ? 3 : 0) - 0.2 * near(f, c.pos) };
+  }).sort((a, b) => b.rank - a.rank).slice(0, 9);
+  for (const c of cells) more([{ type: "move", to: c.pos }], add([{ type: "move", to: c.pos }]));
+  const best = found.sort((a, b) => b.score - a.score).slice(0, 14).map((x) => { if (!x.g.over) playFoes(x.g); return { steps: x.steps, score: value(x.g) }; }).sort((a, b) => b.score - a.score)[0];
+  return best?.steps ?? [];
+}
+/** Tire de loin, puis recule avec ce qu'il lui reste : le « kite and run » d'aujourd'hui. */
+export function runner(f: Fight, id: string): Step[] {
+  const u = f.units.find((x) => x.id === id)!, basic = u.skills[0]!;
+  const from = stops(f, u).filter((c) => c.cost <= AP - basic.ap && alive(f, "foes").some((m) => dist(m.pos, c.pos) <= basic.range && sees(f, c.pos, m.pos)))
+    .sort((a, b) => near(f, b.pos) - near(f, a.pos) || a.cost - b.cost)[0];
+  const go = (spot: Pos): Step[] => (same(spot, u.pos) ? [] : [{ type: "move", to: { ...spot } }]);
+  if (!from) return go(stops(f, u).sort((a, b) => near(f, a.pos) - near(f, b.pos))[0]!.pos);
+  const prey = alive(f, "foes").filter((m) => dist(m.pos, from.pos) <= basic.range && sees(f, from.pos, m.pos)).sort((a, b) => a.hp - b.hp)[0]!;
+  const steps: Step[] = [...go(from.pos), { type: "skill", skill: basic.id, target: { ...prey.pos }, who: prey.id }];
+  const g = after(f, id, steps), v = g.units.find((x) => x.id === id)!;
+  const back = stops(g, v).sort((a, b) => near(g, b.pos) - near(g, a.pos))[0];
+  return back && back.cost > 0 ? [...steps, { type: "move", to: back.pos }] : steps;
+}
+/** Attaque au hasard tant qu'il peut, avance sinon. */
+export function wild(f: Fight, id: string): Step[] {
+  const steps: Step[] = [];
+  for (let i = 0, g = f; i < 4; i++) {
+    const u = g.units.find((x) => x.id === id)!, all = casts(g, u);
+    if (all.length) steps.push(all[(f.rng >>> (5 + i)) % all.length]!);
+    else {
+      const c = stops(g, u).filter((x) => x.cost > 0 && x.cost <= 3).sort((a, b) => near(g, a.pos) - near(g, b.pos))[0];
+      if (steps.length || !c) break;
+      steps.push({ type: "move", to: c.pos });
+    }
+    g = after(f, id, steps);
+    if (g.over) break;
   }
-  return best;
+  return steps;
 }
-/** Tire dès qu'il peut, et recule dès qu'on l'approche : le « kite and run » d'aujourd'hui. */
-export function runner(f: Fight, id: string): Action {
-  const u = f.units.find((x) => x.id === id)!, near = (p: Pos) => Math.min(...alive(f, "foes").map((m) => dist(m.pos, p)));
-  const all = options(f, u), hits = all.filter((a) => a.type === "skill"), moves = all.filter((a) => a.type === "move");
-  if (near(u.pos) <= 2 && moves.length) {
-    const back = moves.sort((a, b) => near((b as { to: Pos }).to) - near((a as { to: Pos }).to))[0] as { type: "move"; to: Pos };
-    if (near(back.to) > near(u.pos)) return back;
-  }
-  return hits[0] ?? moves.sort((a, b) => near((a as { to: Pos }).to) - near((b as { to: Pos }).to))[0] ?? { type: "wait" };
-}
-/** Attaque au hasard, avance sinon. */
-export function wild(f: Fight, id: string): Action {
-  const u = f.units.find((x) => x.id === id)!, near = (p: Pos) => Math.min(...alive(f, "foes").map((m) => dist(m.pos, p)));
-  const all = options(f, u), hits = all.filter((a) => a.type === "skill");
-  if (hits.length) return hits[(f.rng >>> 5) % hits.length]!;
-  return all.filter((a) => a.type === "move").sort((a, b) => near((a as { to: Pos }).to) - near((b as { to: Pos }).to))[0] ?? { type: "wait" };
-}
-export type Bot = (f: Fight, id: string) => Action;
+export type Bot = (f: Fight, id: string) => Step[];
 export function simulate(fight: string, team: string[], seed: number, bot: Bot): Fight {
   const f = start(fight, team, seed);
   while (!f.over && f.round <= 60) {
     // Choix simultanés : chacun décide sans connaître celui des autres.
-    playHeroes(f, alive(f, "heroes").map((u) => ({ id: u.id, action: bot(f, u.id) })));
+    playHeroes(f, alive(f, "heroes").map((u) => ({ id: u.id, steps: bot(f, u.id) })));
     if (!f.over) playFoes(f);
   }
   return f;
+}
+
+// ---------- Échanges avec le salon en ligne ----------
+
+export const ESSAI_ROOM = "essai", ESSAI_MAX = 4, CHOOSE_MS = 10_000;
+export type Lobby = { code: string; fight: string; playing: boolean; players: { id: string; name: string; hero: string; online: boolean }[] };
+/** Un tour joué. `before` : la situation de départ, pour rejouer les deux moitiés dans l'ordre. */
+export type Played = { before: Fight; heroes: Event[]; mid: Fight; foes: Event[]; after: Fight };
+export type Started = { fight: Fight; fightId: string; /** Créature de chaque joueur : identifiant de session → identifiant dans le combat. */ units: Record<string, string> };
+/** Tour par défaut quand le temps est écoulé : l'attaque de base, si un ennemi est à portée. */
+export function fallback(f: Fight, id: string): Step[] {
+  const u = f.units.find((x) => x.id === id);
+  const prey = u && alive(f, "foes").filter((m) => canCast(f, u, u.skills[0]!, m.pos)).sort((a, b) => a.hp - b.hp)[0];
+  return u && prey ? [{ type: "skill", skill: u.skills[0]!.id, target: { ...prey.pos }, who: prey.id }] : [];
+}
+/** Joue un tour entier sur `f` et garde ce qu'il faut pour le montrer. Le tirage au sort reste secret. */
+export function playRound(f: Fight, orders: Order[]): Played {
+  const shown = (g: Fight): Fight => ({ ...structuredClone(g), rng: 0 });
+  const before = shown(f), heroes = playHeroes(f, orders), mid = shown(f), foes = f.over ? [] : playFoes(f);
+  return { before, heroes, mid, foes, after: shown(f) };
 }
